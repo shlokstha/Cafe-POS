@@ -1,0 +1,49 @@
+# Development: only PostgreSQL runs in Docker. Run the API (npm run dev) and
+# Vite (npm run dev) on the host for hot reload.
+# Usage: docker compose -f docker-compose.dev.yml up -d
+name: cafe-pos-dev
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cafe_pos
+      POSTGRES_USER: cafe_pos
+      POSTGRES_PASSWORD: cafe_pos_dev
+    ports:
+      # Bound to loopback only — not reachable from other machines.
+      - "127.0.0.1:${DEV_DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata-dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cafe_pos -d cafe_pos"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Database GUI at http://localhost:5050 (no login in dev). Register the server
+  # once in the UI: host "db", port 5432, user/password cafe_pos / cafe_pos_dev.
+  # Optional and on demand only — not started by a plain `up -d`:
+  #   start: docker compose -f docker-compose.dev.yml up -d pgadmin
+  #   stop:  docker compose -f docker-compose.dev.yml stop pgadmin
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    profiles: ["tools"]
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@local.dev
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      # Bound to loopback only — not reachable from other machines.
+      - "127.0.0.1:${DEV_PGADMIN_PORT:-5050}:80"
+    volumes:
+      - pgadmin-dev:/var/lib/pgadmin
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata-dev:
+  pgadmin-dev:

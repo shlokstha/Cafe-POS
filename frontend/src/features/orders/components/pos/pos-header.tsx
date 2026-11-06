@@ -1,0 +1,113 @@
+import { useState } from "react";
+import { Link } from "react-router";
+import {
+  ClipboardList,
+  Clock,
+  Coffee,
+  LayoutDashboard,
+  LogOut,
+  ShoppingBag,
+  Truck,
+  UtensilsCrossed,
+} from "lucide-react";
+import { Button, SegmentedControl } from "@/components/ui";
+import { useAuth, useLogout } from "@/features/auth";
+import { OpenShiftDialog, useCurrentShift } from "@/features/payments";
+import { cn } from "@/lib/cn";
+import type { OrderType } from "@/types/api";
+import { useActiveOrders } from "../../hooks/use-orders";
+
+interface PosHeaderProps {
+  orderType: OrderType;
+  onOrderTypeChange: (t: OrderType) => void;
+  orderTypeLocked: boolean;
+  onShowActive: () => void;
+}
+
+export function PosHeader({
+  orderType,
+  onOrderTypeChange,
+  orderTypeLocked,
+  onShowActive,
+}: PosHeaderProps) {
+  const { user, can } = useAuth();
+  const logout = useLogout();
+  const active = useActiveOrders();
+  const shift = useCurrentShift();
+  const [shiftOpen, setShiftOpen] = useState(false);
+  const activeCount = active.data?.length ?? 0;
+
+  return (
+    <header className="flex flex-wrap items-center gap-3 border-b border-stone-200 bg-white px-4 py-2.5">
+      <Link
+        to={can("reports:read") ? "/" : "/orders"}
+        className="flex items-center gap-2 rounded-lg pr-2"
+        aria-label="Back to admin"
+      >
+        <span className="bg-brand-600 rounded-lg p-1.5 text-white">
+          <Coffee className="size-5" />
+        </span>
+        <span className="hidden text-lg font-semibold md:inline">POS</span>
+      </Link>
+
+      <SegmentedControl<OrderType>
+        ariaLabel="Order type"
+        size="lg"
+        value={orderType}
+        onChange={(t) => !orderTypeLocked && onOrderTypeChange(t)}
+        className={cn(orderTypeLocked && "pointer-events-none opacity-60")}
+        options={[
+          { value: "DINE_IN", label: "Dine-in", icon: <UtensilsCrossed className="size-4" /> },
+          { value: "TAKEAWAY", label: "Takeaway", icon: <ShoppingBag className="size-4" /> },
+          { value: "DELIVERY", label: "Delivery", icon: <Truck className="size-4" /> },
+        ]}
+      />
+
+      <div className="ml-auto flex items-center gap-2">
+        <Button
+          variant="outline"
+          onClick={onShowActive}
+          aria-label={`Open orders (${activeCount})`}
+        >
+          <ClipboardList className="size-4" />
+          <span className="hidden sm:inline">Open orders</span>
+          {activeCount > 0 && (
+            <span className="bg-brand-600 rounded-full px-2 py-0.5 text-xs text-white">
+              {activeCount}
+            </span>
+          )}
+        </Button>
+        {shift.data ? (
+          <Link to="/shifts">
+            <Button variant="ghost" className="text-emerald-700">
+              <Clock className="size-4" />
+              <span className="hidden lg:inline">Shift open</span>
+            </Button>
+          </Link>
+        ) : (
+          <Button
+            variant="ghost"
+            className="text-amber-700"
+            onClick={() => setShiftOpen(true)}
+            disabled={shift.isLoading}
+          >
+            <Clock className="size-4" />
+            <span className="hidden lg:inline">Open shift</span>
+          </Button>
+        )}
+        {can("reports:read") && (
+          <Link to="/" aria-label="Dashboard">
+            <Button variant="ghost" size="icon">
+              <LayoutDashboard className="size-5" />
+            </Button>
+          </Link>
+        )}
+        <span className="hidden text-sm text-stone-600 xl:inline">{user?.name}</span>
+        <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => logout.mutate()}>
+          <LogOut className="size-5" />
+        </Button>
+      </div>
+      <OpenShiftDialog open={shiftOpen} onClose={() => setShiftOpen(false)} />
+    </header>
+  );
+}
