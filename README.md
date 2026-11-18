@@ -262,6 +262,15 @@ hooks/          useListState (pagination/sort/search/filters), useDebouncedValue
 - **Every major route is lazy-loaded.**
 - **Permissions** come from `/auth/me` and only decide what is *shown*. The API enforces every permission independently.
 
+### Code naming
+
+- Use names that describe the business action or value: `listFloors`, `createFloor`, `tableOccupancyQuery`, `saveFloorMutation`, `selectedTable` and `isFloorDialogOpen`.
+- Write `request`, `response`, `transaction` and `queryClient` rather than unexplained abbreviations. Give collection callbacks domain names such as `order`, `table`, `payment` or `product` instead of single letters.
+- Use explicit shared types and helpers such as `TransactionClient`, `DatabaseClient`, `OrderTotalsInput` and `roundMoneyToTwoDecimals` instead of `Tx`, `Db`, `CalcInput` or `round2`.
+- Distinguish a managed **floor** from **table occupancy** (the live seating layout). Hooks and components should state which one they handle.
+- Name components and files after their responsibility, while keeping the feature-first structure. Leave already descriptive names and standard framework APIs alone.
+- API routes, JSON fields, database columns, permission names and cache-key values are compatibility contracts. Keep those stable during an internal naming refactor, using explicit property names or destructuring aliases when local variables change.
+
 ---
 
 ## 6. Business rules

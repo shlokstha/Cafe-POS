@@ -16,8 +16,8 @@ export const optionalMoneyString = (label = "Amount") =>
     .optional();
 
 /** Use with register(name, { valueAsNumber: true }). */
-export const intField = (min = 0, label = "Value") =>
+export const intField = (minimumValue = 0, label = "Value") =>
   z
     .number({ error: `${label} must be a number` })
     .int("Whole numbers only")
-    .min(min, `${label} must be at least ${min}`);
+    .min(minimumValue, `${label} must be at least ${minimumValue}`);

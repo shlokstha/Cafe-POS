@@ -4,9 +4,9 @@ import { prisma } from "../db.js";
 import { audit } from "../lib/audit.js";
 import {
   ApiError,
-  sendCreated,
-  sendPage,
-  sendSuccess,
+  sendCreatedResponse,
+  sendPaginatedResponse,
+  sendSuccessResponse,
   validBody,
   validParams,
   validQuery,
@@ -16,20 +16,20 @@ import { money } from "../lib/money.js";
 import { paginate } from "../lib/validation.js";
 import {
   toVariantDto,
-  variantInclude as include,
+  variantInclude as variantRelations,
   type CreateVariantInput,
   type UpdateVariantInput,
   type VariantListQuery,
 } from "../models/variants.model.js";
 
-async function findOrThrow(id: string) {
-  const variant = await prisma.productVariant.findUnique({ where: { id }, include });
+async function findVariantOrThrow(id: string) {
+  const variant = await prisma.productVariant.findUnique({ where: { id }, include: variantRelations });
   if (!variant || variant.archivedAt) throw ApiError.notFound("Variant");
   return variant;
 }
 
-async function assertUniqueName(productId: string, name: string, excludeId?: string) {
-  const clash = await prisma.productVariant.findFirst({
+async function assertUniqueVariantName(productId: string, name: string, excludeId?: string) {
+  const conflictingVariant = await prisma.productVariant.findFirst({
     where: {
       productId,
       archivedAt: null,
@@ -37,81 +37,81 @@ async function assertUniqueName(productId: string, name: string, excludeId?: str
       ...(excludeId ? { id: { not: excludeId } } : {}),
     },
   });
-  if (clash) {
+  if (conflictingVariant) {
     throw ApiError.conflict("This product already has a variant with that name", [
       { field: "name", message: "Variant name must be unique per product" },
     ]);
   }
 }
 
-export async function list(req: Request, res: Response) {
-  const query = validQuery<VariantListQuery>(req);
+export async function listVariants(request: Request, response: Response) {
+  const variantQuery = validQuery<VariantListQuery>(request);
   const where: Prisma.ProductVariantWhereInput = {
     archivedAt: null,
-    ...(query.productId ? { productId: query.productId } : {}),
-    ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
-    ...(query.search
+    ...(variantQuery.productId ? { productId: variantQuery.productId } : {}),
+    ...(variantQuery.isActive !== undefined ? { isActive: variantQuery.isActive } : {}),
+    ...(variantQuery.search
       ? {
           OR: [
-            { name: { contains: query.search, mode: "insensitive" } },
-            { product: { name: { contains: query.search, mode: "insensitive" } } },
+            { name: { contains: variantQuery.search, mode: "insensitive" } },
+            { product: { name: { contains: variantQuery.search, mode: "insensitive" } } },
           ],
         }
       : {}),
   };
-  const [rows, total] = await prisma.$transaction([
+  const [matchingVariants, total] = await prisma.$transaction([
     prisma.productVariant.findMany({
       where,
-      include,
-      orderBy: [{ [query.sortBy]: query.sortOrder }, { name: "asc" }],
-      ...paginate(query),
+      include: variantRelations,
+      orderBy: [{ [variantQuery.sortBy]: variantQuery.sortOrder }, { name: "asc" }],
+      ...paginate(variantQuery),
     }),
     prisma.productVariant.count({ where }),
   ]);
-  sendPage(res, rows.map(toVariantDto), total, query, "Variants retrieved successfully");
+  sendPaginatedResponse(response, matchingVariants.map(toVariantDto), total, variantQuery, "Variants retrieved successfully");
 }
 
-export async function create(req: Request, res: Response) {
-  const input = validBody<CreateVariantInput>(req);
+export async function createVariant(request: Request, response: Response) {
+  const input = validBody<CreateVariantInput>(request);
   const product = await prisma.product.findUnique({ where: { id: input.productId } });
   if (!product || product.archivedAt) throw ApiError.notFound("Product");
-  await assertUniqueName(input.productId, input.name);
+  await assertUniqueVariantName(input.productId, input.name);
 
-  const variant = await prisma.$transaction(async (tx) => {
+  const variant = await prisma.$transaction(async (transaction) => {
     // The first variant of a product always becomes its default.
     const isFirst =
-      (await tx.productVariant.count({
+      (await transaction.productVariant.count({
         where: { productId: input.productId, archivedAt: null },
       })) === 0;
     const isDefault = input.isDefault || isFirst;
     if (isDefault) {
-      await tx.productVariant.updateMany({
+      await transaction.productVariant.updateMany({
         where: { productId: input.productId },
         data: { isDefault: false },
       });
     }
-    const created = await tx.productVariant.create({ data: { ...input, isDefault }, include });
+    const created = await transaction.productVariant.create({ data: { ...input, isDefault }, include: variantRelations });
     const metadata = { productId: input.productId, name: input.name, price: input.price };
-    await audit(req, "variant.created", "ProductVariant", created.id, metadata, tx);
+    await audit(request, "variant.created", "ProductVariant", created.id, metadata, transaction);
     return created;
   });
-  sendCreated(res, toVariantDto(variant), "Variant created");
+  sendCreatedResponse(response, toVariantDto(variant), "Variant created");
 }
 
-export async function update(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const input = validBody<UpdateVariantInput>(req);
-  const existing = await findOrThrow(id);
-  if (input.name) await assertUniqueName(existing.productId, input.name, id);
+export async function updateVariant(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const input = validBody<UpdateVariantInput>(request);
+  const existing = await findVariantOrThrow(id);
+  if (input.name) await assertUniqueVariantName(existing.productId, input.name, id);
 
-  const variant = await prisma.$transaction(async (tx) => {
+  const variant = await prisma.$transaction(async (transaction) => {
     if (input.isDefault) {
-      await tx.productVariant.updateMany({
+      await transaction.productVariant.updateMany({
         where: { productId: existing.productId },
         data: { isDefault: false },
       });
     }
-    const updated = await tx.productVariant.update({ where: { id }, data: input, include });
+    const updated = await transaction.productVariant.update({ where: { id }, data: input, include: variantRelations });
     const priceChanged = input.price !== undefined && !money(input.price).eq(money(existing.price));
     const action = priceChanged ? "variant.price_changed" : "variant.updated";
     const metadata = {
@@ -119,42 +119,42 @@ export async function update(req: Request, res: Response) {
       fields: Object.keys(input),
       ...(priceChanged ? { from: existing.price.toFixed(2), to: input.price } : {}),
     };
-    await audit(req, action, "ProductVariant", id, metadata, tx);
+    await audit(request, action, "ProductVariant", id, metadata, transaction);
     return updated;
   });
-  sendSuccess(res, toVariantDto(variant), "Variant updated");
+  sendSuccessResponse(response, toVariantDto(variant), "Variant updated");
 }
 
 /** Archives a variant. Historical order items keep their snapshot names and prices. */
-export async function archive(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const existing = await findOrThrow(id);
-  await prisma.$transaction(async (tx) => {
-    const product = await tx.product.findUniqueOrThrow({ where: { id: existing.productId } });
-    const remaining = await tx.productVariant.count({
+export async function archiveVariant(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const existing = await findVariantOrThrow(id);
+  await prisma.$transaction(async (transaction) => {
+    const product = await transaction.product.findUniqueOrThrow({ where: { id: existing.productId } });
+    const remainingVariantCount = await transaction.productVariant.count({
       where: { productId: existing.productId, archivedAt: null, id: { not: id } },
     });
-    if (product.pricingMode === "VARIANT_REQUIRED" && remaining === 0) {
+    if (product.pricingMode === "VARIANT_REQUIRED" && remainingVariantCount === 0) {
       throw ApiError.conflict(
         "This product requires a variant. Add another variant or switch it to base price first.",
       );
     }
-    await tx.productVariant.update({
+    await transaction.productVariant.update({
       where: { id },
       data: { archivedAt: new Date(), isActive: false, isDefault: false },
     });
     // Hand the default on to the next variant.
-    if (existing.isDefault && remaining > 0) {
-      const next = await tx.productVariant.findFirst({
+    if (existing.isDefault && remainingVariantCount > 0) {
+      const nextDefaultVariant = await transaction.productVariant.findFirst({
         where: { productId: existing.productId, archivedAt: null },
         orderBy: { displayOrder: "asc" },
       });
-      if (next) {
-        await tx.productVariant.update({ where: { id: next.id }, data: { isDefault: true } });
+      if (nextDefaultVariant) {
+        await transaction.productVariant.update({ where: { id: nextDefaultVariant.id }, data: { isDefault: true } });
       }
     }
     const metadata = { productId: existing.productId, name: existing.name };
-    await audit(req, "variant.archived", "ProductVariant", id, metadata, tx);
+    await audit(request, "variant.archived", "ProductVariant", id, metadata, transaction);
   });
-  sendSuccess(res, null, "Variant archived");
+  sendSuccessResponse(response, null, "Variant archived");
 }

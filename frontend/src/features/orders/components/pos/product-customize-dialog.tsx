@@ -12,13 +12,13 @@ import {
   type LineCustomization,
 } from "../../utils/cart";
 
-interface Props {
+interface ProductCustomizeDialogProps {
   product: CatalogProduct | null;
   /** Existing customization when editing a line. */
   initial?: LineCustomization | null;
   confirmLabel?: string;
   pending?: boolean;
-  onConfirm: (c: LineCustomization) => void;
+  onConfirm: (customization: LineCustomization) => void;
   onClose: () => void;
 }
 
@@ -30,48 +30,48 @@ export function ProductCustomizeDialog({
   pending,
   onConfirm,
   onClose,
-}: Props) {
+}: ProductCustomizeDialogProps) {
   const { money } = useFormatters();
-  const [c, setC] = useState<LineCustomization | null>(null);
+  const [customization, setCustomization] = useState<LineCustomization | null>(null);
   const [touched, setTouched] = useState(false);
 
   useEffect(() => {
     if (product) {
-      setC(initial ?? defaultCustomization(product));
+      setCustomization(initial ?? defaultCustomization(product));
       setTouched(false);
     }
   }, [product, initial]);
 
-  if (!product || !c) return null;
+  if (!product || !customization) return null;
 
-  const countIn = (g: CatalogAddonGroup) => c.addons.filter((a) => a.addonGroupId === g.id).length;
-  const errors = Object.fromEntries(
-    product.addonGroups.map((g) => [g.id, groupSelectionError(g, countIn(g))]),
+  const countSelectedAddons = (addonGroup: CatalogAddonGroup) => customization.addons.filter((addon) => addon.addonGroupId === addonGroup.id).length;
+  const addonGroupErrors = Object.fromEntries(
+    product.addonGroups.map((addonGroup) => [addonGroup.id, groupSelectionError(addonGroup, countSelectedAddons(addonGroup))]),
   );
-  const variantMissing = product.pricingMode === "VARIANT_REQUIRED" && !c.variantId;
-  const invalid = variantMissing || Object.values(errors).some(Boolean);
-  const unit = estimateUnitPrice(product, c);
+  const variantMissing = product.pricingMode === "VARIANT_REQUIRED" && !customization.variantId;
+  const isCustomizationInvalid = variantMissing || Object.values(addonGroupErrors).some(Boolean);
+  const estimatedUnitPrice = estimateUnitPrice(product, customization);
 
-  const toggleAddon = (g: CatalogAddonGroup, addonId: string) => {
-    setC((prev) => {
-      if (!prev) return prev;
-      const selected = prev.addons.some((a) => a.addonGroupId === g.id && a.addonId === addonId);
-      if (g.selectionType === "SINGLE") {
-        const others = prev.addons.filter((a) => a.addonGroupId !== g.id);
+  const toggleAddon = (addonGroup: CatalogAddonGroup, addonId: string) => {
+    setCustomization((previousCustomization) => {
+      if (!previousCustomization) return previousCustomization;
+      const selected = previousCustomization.addons.some((addon) => addon.addonGroupId === addonGroup.id && addon.addonId === addonId);
+      if (addonGroup.selectionType === "SINGLE") {
+        const otherGroupAddons = previousCustomization.addons.filter((addon) => addon.addonGroupId !== addonGroup.id);
         // Required single-select groups cannot be cleared, only switched.
-        if (selected && g.isRequired) return prev;
+        if (selected && addonGroup.isRequired) return previousCustomization;
         return {
-          ...prev,
-          addons: selected ? others : [...others, { addonGroupId: g.id, addonId }],
+          ...previousCustomization,
+          addons: selected ? otherGroupAddons : [...otherGroupAddons, { addonGroupId: addonGroup.id, addonId }],
         };
       }
       if (selected)
         return {
-          ...prev,
-          addons: prev.addons.filter((a) => !(a.addonGroupId === g.id && a.addonId === addonId)),
+          ...previousCustomization,
+          addons: previousCustomization.addons.filter((addon) => !(addon.addonGroupId === addonGroup.id && addon.addonId === addonId)),
         };
-      if (g.maxSelections !== null && countIn(g) >= g.maxSelections) return prev;
-      return { ...prev, addons: [...prev.addons, { addonGroupId: g.id, addonId }] };
+      if (addonGroup.maxSelections !== null && countSelectedAddons(addonGroup) >= addonGroup.maxSelections) return previousCustomization;
+      return { ...previousCustomization, addons: [...previousCustomization.addons, { addonGroupId: addonGroup.id, addonId }] };
     });
   };
 
@@ -90,8 +90,8 @@ export function ProductCustomizeDialog({
               variant="outline"
               size="icon"
               aria-label="Decrease quantity"
-              disabled={c.quantity <= 1}
-              onClick={() => setC({ ...c, quantity: c.quantity - 1 })}
+              disabled={customization.quantity <= 1}
+              onClick={() => setCustomization({ ...customization, quantity: customization.quantity - 1 })}
             >
               <Minus className="size-4" />
             </Button>
@@ -99,13 +99,13 @@ export function ProductCustomizeDialog({
               className="w-10 text-center text-lg font-semibold tabular-nums"
               aria-live="polite"
             >
-              {c.quantity}
+              {customization.quantity}
             </span>
             <Button
               variant="outline"
               size="icon"
               aria-label="Increase quantity"
-              onClick={() => setC({ ...c, quantity: Math.min(999, c.quantity + 1) })}
+              onClick={() => setCustomization({ ...customization, quantity: Math.min(999, customization.quantity + 1) })}
             >
               <Plus className="size-4" />
             </Button>
@@ -115,10 +115,10 @@ export function ProductCustomizeDialog({
             loading={pending}
             onClick={() => {
               setTouched(true);
-              if (!invalid) onConfirm(c);
+              if (!isCustomizationInvalid) onConfirm(customization);
             }}
           >
-            {confirmLabel} · {money(unit * c.quantity)}
+            {confirmLabel} · {money(estimatedUnitPrice * customization.quantity)}
           </Button>
         </div>
       }
@@ -138,44 +138,44 @@ export function ProductCustomizeDialog({
               </span>
             </legend>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {product.variants.map((v) => (
+              {product.variants.map((variant) => (
                 <OptionTile
-                  key={v.id}
+                  key={variant.id}
                   type="radio"
                   name="variant"
-                  checked={c.variantId === v.id}
-                  onChange={() => setC({ ...c, variantId: v.id })}
-                  label={v.name}
-                  price={money(v.price)}
+                  checked={customization.variantId === variant.id}
+                  onChange={() => setCustomization({ ...customization, variantId: variant.id })}
+                  label={variant.name}
+                  price={money(variant.price)}
                 />
               ))}
             </div>
           </fieldset>
         )}
 
-        {product.addonGroups.map((g) => (
-          <fieldset key={g.id}>
+        {product.addonGroups.map((addonGroup) => (
+          <fieldset key={addonGroup.id}>
             <legend className="mb-2 flex w-full items-center justify-between text-sm font-semibold">
-              {g.name}
+              {addonGroup.name}
               <span
                 className={cn(
                   "text-xs font-normal",
-                  touched && errors[g.id] ? "text-red-600" : "text-stone-500",
+                  touched && addonGroupErrors[addonGroup.id] ? "text-red-600" : "text-stone-500",
                 )}
               >
-                {touched && errors[g.id] ? errors[g.id] : groupRuleText(g)}
+                {touched && addonGroupErrors[addonGroup.id] ? addonGroupErrors[addonGroup.id] : groupRuleText(addonGroup)}
               </span>
             </legend>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {g.addons.map((a) => (
+              {addonGroup.addons.map((addon) => (
                 <OptionTile
-                  key={a.id}
-                  type={g.selectionType === "SINGLE" ? "radio" : "checkbox"}
-                  name={`group-${g.id}`}
-                  checked={c.addons.some((s) => s.addonGroupId === g.id && s.addonId === a.id)}
-                  onChange={() => toggleAddon(g, a.id)}
-                  label={a.name}
-                  price={Number(a.price) > 0 ? `+${money(a.price)}` : "Free"}
+                  key={addon.id}
+                  type={addonGroup.selectionType === "SINGLE" ? "radio" : "checkbox"}
+                  name={`group-${addonGroup.id}`}
+                  checked={customization.addons.some((addonSelection) => addonSelection.addonGroupId === addonGroup.id && addonSelection.addonId === addon.id)}
+                  onChange={() => toggleAddon(addonGroup, addon.id)}
+                  label={addon.name}
+                  price={Number(addon.price) > 0 ? `+${money(addon.price)}` : "Free"}
                 />
               ))}
             </div>
@@ -191,8 +191,8 @@ export function ProductCustomizeDialog({
             rows={2}
             maxLength={300}
             placeholder="e.g. Less sugar, extra hot"
-            value={c.notes ?? ""}
-            onChange={(e) => setC({ ...c, notes: e.target.value || null })}
+            value={customization.notes ?? ""}
+            onChange={(event) => setCustomization({ ...customization, notes: event.target.value || null })}
           />
         </div>
       </div>

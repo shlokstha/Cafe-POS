@@ -3,7 +3,7 @@ import type { SortingState } from "@tanstack/react-table";
 import type { SortOrder } from "@/types/api";
 import { useDebouncedValue } from "./use-debounced-value";
 
-interface Options<F> {
+interface ListStateOptions<F> {
   sortBy: string;
   sortOrder?: SortOrder;
   limit?: number;
@@ -15,7 +15,7 @@ interface Options<F> {
  * Produces API params; changing search/filters resets to page 1.
  */
 export function useListState<F extends Record<string, unknown> = Record<string, never>>(
-  options: Options<F>,
+  options: ListStateOptions<F>,
 ) {
   const [page, setPage] = useState(1);
   const [limit, setLimitState] = useState(options.limit ?? 10);
@@ -27,13 +27,13 @@ export function useListState<F extends Record<string, unknown> = Record<string, 
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
 
   const params = useMemo(() => {
-    const sort = sorting[0];
+    const primarySort = sorting[0];
     return {
       page,
       limit,
       search: debouncedSearch || undefined,
-      sortBy: sort?.id ?? options.sortBy,
-      sortOrder: (sort ? (sort.desc ? "desc" : "asc") : (options.sortOrder ?? "asc")) as SortOrder,
+      sortBy: primarySort?.id ?? options.sortBy,
+      sortOrder: (primarySort ? (primarySort.desc ? "desc" : "asc") : (options.sortOrder ?? "asc")) as SortOrder,
       ...filters,
     };
   }, [page, limit, debouncedSearch, sorting, filters, options.sortBy, options.sortOrder]);
@@ -43,23 +43,23 @@ export function useListState<F extends Record<string, unknown> = Record<string, 
     page,
     setPage,
     limit,
-    setLimit: (l: number) => {
-      setLimitState(l);
+    setLimit: (pageSize: number) => {
+      setLimitState(pageSize);
       setPage(1);
     },
     sorting,
-    setSorting: (s: SortingState) => {
-      setSortingState(s);
+    setSorting: (nextSorting: SortingState) => {
+      setSortingState(nextSorting);
       setPage(1);
     },
     search,
-    setSearch: (s: string) => {
-      setSearchState(s);
+    setSearch: (searchTerm: string) => {
+      setSearchState(searchTerm);
       setPage(1);
     },
     filters,
     setFilter: <K extends keyof F>(key: K, value: F[K]) => {
-      setFilters((f) => ({ ...f, [key]: value }));
+      setFilters((previousFilters) => ({ ...previousFilters, [key]: value }));
       setPage(1);
     },
   };

@@ -33,7 +33,7 @@ const SettingsPage = lazy(() => import("@/features/settings/pages/settings-page"
 const AuditLogsPage = lazy(() => import("@/features/audit-logs/pages/audit-logs-page"));
 
 const withSuspense = (node: ReactNode) => <Suspense fallback={<PageLoader />}>{node}</Suspense>;
-const guarded = (permission: Permission, node: ReactNode) => (
+const withPermissionGuard = (permission: Permission, node: ReactNode) => (
   <RequirePermission permission={permission}>{node}</RequirePermission>
 );
 
@@ -43,7 +43,7 @@ export const router = createBrowserRouter([
   {
     // The POS is full-screen and separate from the admin shell.
     path: "/pos",
-    element: <RequireAuth>{withSuspense(guarded("orders:create", <PosPage />))}</RequireAuth>,
+    element: <RequireAuth>{withSuspense(withPermissionGuard("orders:create", <PosPage />))}</RequireAuth>,
   },
   {
     path: "/",
@@ -55,27 +55,27 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomeRedirect dashboard={<DashboardPage />} /> },
       { path: "account", element: <AccountPage /> },
-      { path: "orders", element: guarded("orders:read", <OrdersPage />) },
-      { path: "orders/:id", element: guarded("orders:read", <OrderDetailPage />) },
-      { path: "shifts", element: guarded("payments:record", <ShiftsPage />) },
-      { path: "categories", element: guarded("menu:write", <CategoriesPage />) },
-      { path: "products", element: guarded("menu:write", <ProductsPage />) },
-      { path: "products/new", element: guarded("menu:write", <ProductFormPage />) },
-      { path: "products/:id", element: guarded("menu:write", <ProductFormPage />) },
-      { path: "variants", element: guarded("menu:write", <VariantsPage />) },
-      { path: "addons", element: guarded("menu:write", <AddonsPage />) },
-      { path: "addons/groups/new", element: guarded("menu:write", <AddonGroupFormPage />) },
-      { path: "addons/groups/:id", element: guarded("menu:write", <AddonGroupFormPage />) },
-      { path: "tables", element: guarded("tables:write", <TablesPage />) },
-      { path: "customers", element: guarded("customers:read", <CustomersPage />) },
-      { path: "customers/:id", element: guarded("customers:read", <CustomerDetailPage />) },
-      { path: "payments", element: guarded("reports:read", <PaymentsPage />) },
-      { path: "expenses", element: guarded("expenses:read", <ExpensesPage />) },
-      { path: "inventory", element: guarded("inventory:read", <InventoryPurchasesPage />) },
-      { path: "reports", element: guarded("reports:read", <ReportsPage />) },
-      { path: "staff", element: guarded("staff:read", <StaffPage />) },
-      { path: "settings", element: guarded("settings:write", <SettingsPage />) },
-      { path: "audit-logs", element: guarded("audit:read", <AuditLogsPage />) },
+      { path: "orders", element: withPermissionGuard("orders:read", <OrdersPage />) },
+      { path: "orders/:id", element: withPermissionGuard("orders:read", <OrderDetailPage />) },
+      { path: "shifts", element: withPermissionGuard("payments:record", <ShiftsPage />) },
+      { path: "categories", element: withPermissionGuard("menu:write", <CategoriesPage />) },
+      { path: "products", element: withPermissionGuard("menu:write", <ProductsPage />) },
+      { path: "products/new", element: withPermissionGuard("menu:write", <ProductFormPage />) },
+      { path: "products/:id", element: withPermissionGuard("menu:write", <ProductFormPage />) },
+      { path: "variants", element: withPermissionGuard("menu:write", <VariantsPage />) },
+      { path: "addons", element: withPermissionGuard("menu:write", <AddonsPage />) },
+      { path: "addons/groups/new", element: withPermissionGuard("menu:write", <AddonGroupFormPage />) },
+      { path: "addons/groups/:id", element: withPermissionGuard("menu:write", <AddonGroupFormPage />) },
+      { path: "tables", element: withPermissionGuard("tables:write", <TablesPage />) },
+      { path: "customers", element: withPermissionGuard("customers:read", <CustomersPage />) },
+      { path: "customers/:id", element: withPermissionGuard("customers:read", <CustomerDetailPage />) },
+      { path: "payments", element: withPermissionGuard("reports:read", <PaymentsPage />) },
+      { path: "expenses", element: withPermissionGuard("expenses:read", <ExpensesPage />) },
+      { path: "inventory", element: withPermissionGuard("inventory:read", <InventoryPurchasesPage />) },
+      { path: "reports", element: withPermissionGuard("reports:read", <ReportsPage />) },
+      { path: "staff", element: withPermissionGuard("staff:read", <StaffPage />) },
+      { path: "settings", element: withPermissionGuard("settings:write", <SettingsPage />) },
+      { path: "audit-logs", element: withPermissionGuard("audit:read", <AuditLogsPage />) },
       { path: "*", element: <Navigate to="/" replace /> },
     ],
   },

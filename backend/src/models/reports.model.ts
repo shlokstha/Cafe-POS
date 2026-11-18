@@ -13,7 +13,7 @@ export const rangeQuerySchema = z
     to: dateOnly.optional(),
     orderType: orderType.optional(),
   })
-  .refine((v) => !v.from || !v.to || v.from <= v.to, {
+  .refine((reportQuery) => !reportQuery.from || !reportQuery.to || reportQuery.from <= reportQuery.to, {
     path: ["to"],
     message: "End date must be on or after start date",
   });
@@ -26,7 +26,7 @@ export const salesQuerySchema = z
     orderType: orderType.optional(),
     groupBy: z.enum(["day", "week", "month"]).default("day"),
   })
-  .refine((v) => !v.from || !v.to || v.from <= v.to, {
+  .refine((reportQuery) => !reportQuery.from || !reportQuery.to || reportQuery.from <= reportQuery.to, {
     path: ["to"],
     message: "End date must be on or after start date",
   });

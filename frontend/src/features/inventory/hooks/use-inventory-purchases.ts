@@ -7,54 +7,54 @@ import type {
 } from "../types/inventory-purchase.types";
 
 function useInvalidateInventoryPurchases() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return () => {
-    void qc.invalidateQueries({ queryKey: inventoryPurchaseKeys.all });
+    void queryClient.invalidateQueries({ queryKey: inventoryPurchaseKeys.all });
     // Dashboard keys are also under the reports prefix.
-    void qc.invalidateQueries({ queryKey: ["reports"] });
+    void queryClient.invalidateQueries({ queryKey: ["reports"] });
   };
 }
 
-export function useInventoryPurchases(params: InventoryPurchaseQueryParams) {
+export function useInventoryPurchases(inventoryPurchaseQueryParams: InventoryPurchaseQueryParams) {
   return useQuery({
-    queryKey: inventoryPurchaseKeys.list(params),
-    queryFn: ({ signal }) => inventoryPurchaseApi.list(params, signal),
+    queryKey: inventoryPurchaseKeys.list(inventoryPurchaseQueryParams),
+    queryFn: ({ signal }) => inventoryPurchaseApi.list(inventoryPurchaseQueryParams, signal),
     placeholderData: keepPreviousData,
   });
 }
 
 export function useCreateInventoryPurchase() {
-  const invalidate = useInvalidateInventoryPurchases();
+  const invalidateInventoryPurchasesQueries = useInvalidateInventoryPurchases();
   return useMutation({
     mutationFn: (body: InventoryPurchasePayload) => inventoryPurchaseApi.create(body),
     meta: { skipErrorToast: true },
     onSuccess: () => {
       toast.success("Purchase recorded");
-      invalidate();
+      invalidateInventoryPurchasesQueries();
     },
   });
 }
 
 export function useUpdateInventoryPurchase() {
-  const invalidate = useInvalidateInventoryPurchases();
+  const invalidateInventoryPurchasesQueries = useInvalidateInventoryPurchases();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: Partial<InventoryPurchasePayload> }) =>
       inventoryPurchaseApi.update(id, body),
     meta: { skipErrorToast: true },
     onSuccess: () => {
       toast.success("Purchase updated");
-      invalidate();
+      invalidateInventoryPurchasesQueries();
     },
   });
 }
 
 export function useDeleteInventoryPurchase() {
-  const invalidate = useInvalidateInventoryPurchases();
+  const invalidateInventoryPurchasesQueries = useInvalidateInventoryPurchases();
   return useMutation({
     mutationFn: inventoryPurchaseApi.remove,
     onSuccess: () => {
       toast.success("Purchase deleted");
-      invalidate();
+      invalidateInventoryPurchasesQueries();
     },
   });
 }

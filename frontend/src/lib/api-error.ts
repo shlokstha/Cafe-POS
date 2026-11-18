@@ -22,7 +22,7 @@ export class AppError extends Error {
   }
 }
 
-interface ErrorBody {
+interface ApiErrorResponseBody {
   message?: string;
   code?: string;
   errors?: FieldError[];
@@ -41,11 +41,11 @@ export function toAppError(error: unknown): AppError {
         "NETWORK",
       );
     }
-    const body = (error.response.data ?? {}) as ErrorBody;
+    const responseBody = (error.response.data ?? {}) as ApiErrorResponseBody;
     const status = error.response.status;
-    const fallback = status >= 500 ? "Something went wrong on the server" : "Request failed";
+    const fallbackMessage = status >= 500 ? "Something went wrong on the server" : "Request failed";
     // Never surface raw server internals; the API already sends safe messages.
-    return new AppError(body.message ?? fallback, status, body.code, body.errors ?? []);
+    return new AppError(responseBody.message ?? fallbackMessage, status, responseBody.code, responseBody.errors ?? []);
   }
   return new AppError(error instanceof Error ? error.message : "Unexpected error", 0);
 }

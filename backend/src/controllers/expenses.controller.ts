@@ -5,9 +5,9 @@ import { audit } from "../lib/audit.js";
 import {
   ApiError,
   currentUser,
-  sendCreated,
-  sendPage,
-  sendSuccess,
+  sendCreatedResponse,
+  sendPaginatedResponse,
+  sendSuccessResponse,
   validBody,
   validParams,
   validQuery,
@@ -16,7 +16,7 @@ import {
 import { money, toMoneyString } from "../lib/money.js";
 import { paginate } from "../lib/validation.js";
 import {
-  expenseInclude as include,
+  expenseInclude as expenseRelations,
   toExpenseDate,
   toExpenseDto,
   type CreateExpenseInput,
@@ -26,7 +26,7 @@ import {
   type UpdateExpenseInput,
 } from "../models/expenses.model.js";
 
-async function assertCategory(id: string) {
+async function assertExpenseCategoryExists(id: string) {
   const category = await prisma.expenseCategory.findUnique({ where: { id } });
   if (!category) {
     throw ApiError.unprocessable("Validation failed", [
@@ -35,124 +35,124 @@ async function assertCategory(id: string) {
   }
 }
 
-async function findOrThrow(id: string) {
+async function findExpenseOrThrow(id: string) {
   const expense = await prisma.expense.findUnique({ where: { id } });
   if (!expense) throw ApiError.notFound("Expense");
   return expense;
 }
 
-export async function list(req: Request, res: Response) {
-  const query = validQuery<ExpenseListQuery>(req);
+export async function listExpenses(request: Request, response: Response) {
+  const expenseQuery = validQuery<ExpenseListQuery>(request);
   const where: Prisma.ExpenseWhereInput = {
-    ...(query.categoryId ? { categoryId: query.categoryId } : {}),
-    ...(query.paymentMethod ? { paymentMethod: query.paymentMethod } : {}),
-    ...(query.from || query.to
+    ...(expenseQuery.categoryId ? { categoryId: expenseQuery.categoryId } : {}),
+    ...(expenseQuery.paymentMethod ? { paymentMethod: expenseQuery.paymentMethod } : {}),
+    ...(expenseQuery.from || expenseQuery.to
       ? {
           expenseDate: {
-            ...(query.from ? { gte: toExpenseDate(query.from) } : {}),
-            ...(query.to ? { lte: toExpenseDate(query.to) } : {}),
+            ...(expenseQuery.from ? { gte: toExpenseDate(expenseQuery.from) } : {}),
+            ...(expenseQuery.to ? { lte: toExpenseDate(expenseQuery.to) } : {}),
           },
         }
       : {}),
-    ...(query.search
+    ...(expenseQuery.search
       ? {
           OR: [
-            { description: { contains: query.search, mode: "insensitive" } },
-            { vendor: { contains: query.search, mode: "insensitive" } },
+            { description: { contains: expenseQuery.search, mode: "insensitive" } },
+            { vendor: { contains: expenseQuery.search, mode: "insensitive" } },
           ],
         }
       : {}),
   };
-  const [rows, total, sum] = await prisma.$transaction([
+  const [matchingExpenses, total, expenseAmountTotals] = await prisma.$transaction([
     prisma.expense.findMany({
       where,
-      include,
-      orderBy: [{ [query.sortBy]: query.sortOrder }, { createdAt: "desc" }],
-      ...paginate(query),
+      include: expenseRelations,
+      orderBy: [{ [expenseQuery.sortBy]: expenseQuery.sortOrder }, { createdAt: "desc" }],
+      ...paginate(expenseQuery),
     }),
     prisma.expense.count({ where }),
     prisma.expense.aggregate({ where, _sum: { amount: true } }),
   ]);
   // The total of the filtered set is returned next to `meta`.
-  sendPage(res, rows.map(toExpenseDto), total, query, "Expenses retrieved successfully", {
-    totalAmount: toMoneyString(money(sum._sum.amount)),
+  sendPaginatedResponse(response, matchingExpenses.map(toExpenseDto), total, expenseQuery, "Expenses retrieved successfully", {
+    totalAmount: toMoneyString(money(expenseAmountTotals._sum.amount)),
   });
 }
 
-export async function create(req: Request, res: Response) {
-  const input = validBody<CreateExpenseInput>(req);
-  await assertCategory(input.categoryId);
+export async function createExpense(request: Request, response: Response) {
+  const input = validBody<CreateExpenseInput>(request);
+  await assertExpenseCategoryExists(input.categoryId);
   const expense = await prisma.expense.create({
     data: {
       ...input,
       expenseDate: toExpenseDate(input.expenseDate),
-      createdById: currentUser(req).id,
+      createdById: currentUser(request).id,
     },
-    include,
+    include: expenseRelations,
   });
   const metadata = { amount: input.amount, description: input.description };
-  await audit(req, "expense.created", "Expense", expense.id, metadata);
-  sendCreated(res, toExpenseDto(expense), "Expense recorded");
+  await audit(request, "expense.created", "Expense", expense.id, metadata);
+  sendCreatedResponse(response, toExpenseDto(expense), "Expense recorded");
 }
 
-export async function update(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const input = validBody<UpdateExpenseInput>(req);
-  const existing = await findOrThrow(id);
-  if (input.categoryId) await assertCategory(input.categoryId);
+export async function updateExpense(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const input = validBody<UpdateExpenseInput>(request);
+  const existing = await findExpenseOrThrow(id);
+  if (input.categoryId) await assertExpenseCategoryExists(input.categoryId);
   const expense = await prisma.expense.update({
     where: { id },
     data: {
       ...input,
       ...(input.expenseDate ? { expenseDate: toExpenseDate(input.expenseDate) } : {}),
     },
-    include,
+    include: expenseRelations,
   });
-  await audit(req, "expense.updated", "Expense", id, {
+  await audit(request, "expense.updated", "Expense", id, {
     fields: Object.keys(input),
     ...(input.amount ? { from: existing.amount.toFixed(2), to: input.amount } : {}),
   });
-  sendSuccess(res, toExpenseDto(expense), "Expense updated");
+  sendSuccessResponse(response, toExpenseDto(expense), "Expense updated");
 }
 
-export async function remove(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const existing = await findOrThrow(id);
+export async function deleteExpense(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const existing = await findExpenseOrThrow(id);
   await prisma.expense.delete({ where: { id } });
-  await audit(req, "expense.deleted", "Expense", id, {
+  await audit(request, "expense.deleted", "Expense", id, {
     amount: existing.amount.toFixed(2),
     description: existing.description,
   });
-  sendSuccess(res, null, "Expense deleted");
+  sendSuccessResponse(response, null, "Expense deleted");
 }
 
 // ─── Expense categories ──────────────────────────────────────────────────────
 
-export async function listCategories(_req: Request, res: Response) {
-  const rows = await prisma.expenseCategory.findMany({
+export async function listExpenseCategories(_request: Request, response: Response) {
+  const expenseCategories = await prisma.expenseCategory.findMany({
     orderBy: { name: "asc" },
     include: { _count: { select: { expenses: true } } },
   });
-  sendSuccess(
-    res,
-    rows.map(({ _count, ...c }) => ({ ...c, expenseCount: _count.expenses })),
+  sendSuccessResponse(
+    response,
+    expenseCategories.map(({ _count, ...expenseCategory }) => ({ ...expenseCategory, expenseCount: _count.expenses })),
     "Expense categories retrieved",
   );
 }
 
-export async function createCategory(req: Request, res: Response) {
+export async function createExpenseCategory(request: Request, response: Response) {
   const category = await prisma.expenseCategory.create({
-    data: validBody<ExpenseCategoryInput>(req),
+    data: validBody<ExpenseCategoryInput>(request),
   });
-  sendCreated(res, category, "Expense category created");
+  sendCreatedResponse(response, category, "Expense category created");
 }
 
-export async function updateCategory(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const input = validBody<UpdateExpenseCategoryInput>(req);
+export async function updateExpenseCategory(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const input = validBody<UpdateExpenseCategoryInput>(request);
   if (!(await prisma.expenseCategory.findUnique({ where: { id } }))) {
     throw ApiError.notFound("Expense category");
   }
   const category = await prisma.expenseCategory.update({ where: { id }, data: input });
-  sendSuccess(res, category, "Expense category updated");
+  sendSuccessResponse(response, category, "Expense category updated");
 }

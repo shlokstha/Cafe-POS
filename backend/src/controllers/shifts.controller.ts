@@ -6,9 +6,9 @@ import { audit } from "../lib/audit.js";
 import {
   ApiError,
   currentUser,
-  sendCreated,
-  sendPage,
-  sendSuccess,
+  sendCreatedResponse,
+  sendPaginatedResponse,
+  sendSuccessResponse,
   validBody,
   validParams,
   validQuery,
@@ -27,86 +27,86 @@ import {
 } from "../models/shifts.model.js";
 
 /** Staff may see their own shifts; shifts:read_all sees everyone's. */
-function assertCanSee(shift: Shift, user: AuthUser) {
+function assertCanViewShift(shift: Shift, user: AuthUser) {
   if (shift.userId !== user.id && !hasPermission(user.role, "shifts:read_all")) {
     throw ApiError.forbidden();
   }
 }
 
-export async function current(req: Request, res: Response) {
+export async function getCurrentShift(request: Request, response: Response) {
   const shift = await prisma.shift.findFirst({
-    where: { userId: currentUser(req).id, status: "OPEN" },
+    where: { userId: currentUser(request).id, status: "OPEN" },
   });
-  sendSuccess(res, shift ? await summarizeShift(shift.id) : null, "Current shift");
+  sendSuccessResponse(response, shift ? await summarizeShift(shift.id) : null, "Current shift");
 }
 
-export async function list(req: Request, res: Response) {
-  const query = validQuery<ShiftListQuery>(req);
-  const user = currentUser(req);
-  const canSeeAll = hasPermission(user.role, "shifts:read_all");
+export async function listShifts(request: Request, response: Response) {
+  const shiftQuery = validQuery<ShiftListQuery>(request);
+  const user = currentUser(request);
+  const canViewAllShifts = hasPermission(user.role, "shifts:read_all");
   const where: Prisma.ShiftWhereInput = {
-    ...(canSeeAll ? (query.userId ? { userId: query.userId } : {}) : { userId: user.id }),
-    ...(query.status ? { status: query.status } : {}),
-    ...(query.search ? { user: { name: { contains: query.search, mode: "insensitive" } } } : {}),
+    ...(canViewAllShifts ? (shiftQuery.userId ? { userId: shiftQuery.userId } : {}) : { userId: user.id }),
+    ...(shiftQuery.status ? { status: shiftQuery.status } : {}),
+    ...(shiftQuery.search ? { user: { name: { contains: shiftQuery.search, mode: "insensitive" } } } : {}),
   };
-  const [rows, total] = await prisma.$transaction([
+  const [matchingShifts, total] = await prisma.$transaction([
     prisma.shift.findMany({
       where,
       include: shiftInclude,
-      orderBy: { [query.sortBy]: query.sortOrder },
-      ...paginate(query),
+      orderBy: { [shiftQuery.sortBy]: shiftQuery.sortOrder },
+      ...paginate(shiftQuery),
     }),
     prisma.shift.count({ where }),
   ]);
-  sendPage(res, rows.map(toShiftDto), total, query, "Shifts retrieved");
+  sendPaginatedResponse(response, matchingShifts.map(toShiftDto), total, shiftQuery, "Shifts retrieved");
 }
 
-export async function summary(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
+export async function getShiftSummary(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
   const shift = await prisma.shift.findUnique({ where: { id } });
   if (!shift) throw ApiError.notFound("Shift");
-  assertCanSee(shift, currentUser(req));
-  sendSuccess(res, await summarizeShift(id), "Shift summary");
+  assertCanViewShift(shift, currentUser(request));
+  sendSuccessResponse(response, await summarizeShift(id), "Shift summary");
 }
 
-export async function open(req: Request, res: Response) {
-  const input = validBody<OpenShiftInput>(req);
-  const userId = currentUser(req).id;
+export async function openShift(request: Request, response: Response) {
+  const input = validBody<OpenShiftInput>(request);
+  const userId = currentUser(request).id;
   const existing = await prisma.shift.findFirst({ where: { userId, status: "OPEN" } });
   if (existing) throw ApiError.conflict("You already have an open shift");
   const shift = await prisma.shift.create({
     data: { userId, openingCash: input.openingCash, notes: input.notes ?? null },
   });
-  await audit(req, "shift.opened", "Shift", shift.id, { openingCash: input.openingCash });
-  sendCreated(res, await summarizeShift(shift.id), "Shift opened");
+  await audit(request, "shift.opened", "Shift", shift.id, { openingCash: input.openingCash });
+  sendCreatedResponse(response, await summarizeShift(shift.id), "Shift opened");
 }
 
 /** Closes a shift: records counted cash and the variance against expected cash. */
-export async function close(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const input = validBody<CloseShiftInput>(req);
-  const result = await prisma.$transaction(async (tx) => {
-    const shift = await tx.shift.findUnique({ where: { id } });
+export async function closeShift(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const input = validBody<CloseShiftInput>(request);
+  const closedShiftSummary = await prisma.$transaction(async (transaction) => {
+    const shift = await transaction.shift.findUnique({ where: { id } });
     if (!shift) throw ApiError.notFound("Shift");
-    assertCanSee(shift, currentUser(req));
+    assertCanViewShift(shift, currentUser(request));
     if (shift.status === "CLOSED") throw ApiError.conflict("This shift is already closed");
-    const expected = money((await summarizeShift(id, tx)).expectedCash);
-    const counted = money(input.closingCash);
-    const variance = counted.minus(expected).toFixed(2);
-    await tx.shift.update({
+    const expectedCash = money((await summarizeShift(id, transaction)).expectedCash);
+    const countedCash = money(input.closingCash);
+    const variance = countedCash.minus(expectedCash).toFixed(2);
+    await transaction.shift.update({
       where: { id },
       data: {
         status: "CLOSED",
         closedAt: new Date(),
-        closingCash: counted.toFixed(2),
-        expectedCash: expected.toFixed(2),
+        closingCash: countedCash.toFixed(2),
+        expectedCash: expectedCash.toFixed(2),
         variance,
         notes: input.notes ?? shift.notes,
       },
     });
-    const metadata = { expected: expected.toFixed(2), counted: counted.toFixed(2), variance };
-    await audit(req, "shift.closed", "Shift", id, metadata, tx);
-    return summarizeShift(id, tx);
+    const metadata = { expected: expectedCash.toFixed(2), counted: countedCash.toFixed(2), variance };
+    await audit(request, "shift.closed", "Shift", id, metadata, transaction);
+    return summarizeShift(id, transaction);
   });
-  sendSuccess(res, result, "Shift closed");
+  sendSuccessResponse(response, closedShiftSummary, "Shift closed");
 }

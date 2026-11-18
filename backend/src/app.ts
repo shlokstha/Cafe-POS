@@ -31,17 +31,17 @@ export function createApp() {
   app.use(
     pinoHttp({
       logger,
-      autoLogging: { ignore: (req) => req.url === "/api/v1/health" },
-      customLogLevel: (_req, res, err) =>
-        err || res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info",
+      autoLogging: { ignore: (request) => request.url === "/api/v1/health" },
+      customLogLevel: (_request, response, requestError) =>
+        requestError || response.statusCode >= 500 ? "error" : response.statusCode >= 400 ? "warn" : "info",
     }),
   );
 
   // 3. Body parsing with size limits
   app.use(express.json({ limit: "200kb" }));
   app.use(cookieParser());
-  app.use((req, _res, next) => {
-    req.valid = {};
+  app.use((request, _response, next) => {
+    request.valid = {};
     next();
   });
 
@@ -52,7 +52,7 @@ export function createApp() {
       index: false,
       dotfiles: "deny",
       maxAge: "7d",
-      setHeaders: (res) => res.setHeader("Content-Security-Policy", "default-src 'none'"),
+      setHeaders: (response) => response.setHeader("Content-Security-Policy", "default-src 'none'"),
     }),
   );
 

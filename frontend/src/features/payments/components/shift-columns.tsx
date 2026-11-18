@@ -4,12 +4,12 @@ import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import type { Shift } from "../types/payment.types";
 
-interface Options {
-  money: (v: string | number | null | undefined) => string;
+interface ShiftColumnsOptions {
+  money: (amount: string | number | null | undefined) => string;
   timeZone?: string;
 }
 
-export function shiftColumns({ money, timeZone }: Options): ColumnDef<Shift, unknown>[] {
+export function shiftColumns({ money, timeZone }: ShiftColumnsOptions): ColumnDef<Shift, unknown>[] {
   return [
     {
       id: "cashier",
@@ -58,18 +58,18 @@ export function shiftColumns({ money, timeZone }: Options): ColumnDef<Shift, unk
       id: "variance",
       header: "Variance",
       cell: ({ row }) => {
-        const v = row.original.variance;
-        if (v === null) return "—";
-        const n = Number(v);
+        const variance = row.original.variance;
+        if (variance === null) return "—";
+        const numericVariance = Number(variance);
         return (
           <span
             className={cn(
               "font-medium tabular-nums",
-              n < 0 ? "text-red-700" : n > 0 ? "text-amber-700" : "text-emerald-700",
+              numericVariance < 0 ? "text-red-700" : numericVariance > 0 ? "text-amber-700" : "text-emerald-700",
             )}
           >
-            {n > 0 ? "+" : ""}
-            {money(v)}
+            {numericVariance > 0 ? "+" : ""}
+            {money(variance)}
           </span>
         );
       },

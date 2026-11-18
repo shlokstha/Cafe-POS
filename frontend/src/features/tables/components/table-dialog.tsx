@@ -17,11 +17,11 @@ export function TableDialog({
   table: RestaurantTable | null;
   onClose: () => void;
 }) {
-  const save = useSaveTable();
-  const floors = useFloors(open);
+  const saveTableMutation = useSaveTable();
+  const floorsQuery = useFloors(open);
   const { can } = useAuth();
-  const canWrite = can("tables:write");
-  const form = useForm<TableFormValues>({
+  const canManageTables = can("tables:write");
+  const tableForm = useForm<TableFormValues>({
     resolver: zodResolver(tableSchema),
     values: {
       name: table?.name ?? "",
@@ -31,18 +31,18 @@ export function TableDialog({
       isActive: table?.isActive ?? true,
     },
   });
-  const { errors } = form.formState;
+  const { errors } = tableForm.formState;
 
-  const submit = form.handleSubmit(
+  const saveTable = tableForm.handleSubmit(
     (values) =>
-      canWrite &&
-      save.mutate(
+      canManageTables &&
+      saveTableMutation.mutate(
         { id: table?.id, body: { ...values, section: values.section || null } },
         {
           onSuccess: onClose,
-          onError: (err) => {
-            if (!applyServerErrors(err, form.setError))
-              form.setError("root", { message: err.message });
+          onError: (error) => {
+            if (!applyServerErrors(error, tableForm.setError))
+              tableForm.setError("root", { message: error.message });
           },
         },
       ),
@@ -54,34 +54,34 @@ export function TableDialog({
       onClose={onClose}
       title={table ? `Edit table ${table.name}` : "New table"}
       size="sm"
-      dismissible={!save.isPending}
+      dismissible={!saveTableMutation.isPending}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={save.isPending}>
+          <Button variant="outline" onClick={onClose} disabled={saveTableMutation.isPending}>
             Cancel
           </Button>
           <Button
             type="submit"
             form="table-form"
-            loading={save.isPending}
-            disabled={!canWrite || floors.isLoading || !!floors.error}
+            loading={saveTableMutation.isPending}
+            disabled={!canManageTables || floorsQuery.isLoading || !!floorsQuery.error}
           >
             {table ? "Save" : "Create table"}
           </Button>
         </>
       }
     >
-      <form id="table-form" onSubmit={submit} className="space-y-4" noValidate>
+      <form id="table-form" onSubmit={saveTable} className="space-y-4" noValidate>
         {errors.root && (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
             {errors.root.message}
           </p>
         )}
         <FormField label="Name / number" error={errors.name?.message} required>
-          <Input autoFocus placeholder="e.g. T7" {...form.register("name")} />
+          <Input autoFocus placeholder="e.g. T7" {...tableForm.register("name")} />
         </FormField>
         <Controller
-          control={form.control}
+          control={tableForm.control}
           name="section"
           render={({ field }) => (
             <FormField
@@ -92,10 +92,10 @@ export function TableDialog({
               <Select
                 {...field}
                 value={field.value ?? ""}
-                disabled={floors.isLoading || !!floors.error}
+                disabled={floorsQuery.isLoading || !!floorsQuery.error}
               >
                 <option value="">Unassigned</option>
-                {floors.data
+                {floorsQuery.data
                   ?.filter((floor) => floor.isActive || floor.name === table?.section)
                   .map((floor) => (
                     <option key={floor.id} value={floor.name}>
@@ -107,8 +107,8 @@ export function TableDialog({
             </FormField>
           )}
         />
-        {floors.isLoading && <p className="text-sm text-stone-500">Loading floors…</p>}
-        {floors.error && <ErrorState error={floors.error} onRetry={() => void floors.refetch()} />}
+        {floorsQuery.isLoading && <p className="text-sm text-stone-500">Loading floors…</p>}
+        {floorsQuery.error && <ErrorState error={floorsQuery.error} onRetry={() => void floorsQuery.refetch()} />}
         {table?.floorIsActive === false && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
             Inactive floor: this table is hidden from the POS even when the table is active.
@@ -116,14 +116,14 @@ export function TableDialog({
         )}
         <div className="grid grid-cols-2 gap-4">
           <FormField label="Seats" error={errors.capacity?.message} required>
-            <Input type="number" min={1} {...form.register("capacity", { valueAsNumber: true })} />
+            <Input type="number" min={1} {...tableForm.register("capacity", { valueAsNumber: true })} />
           </FormField>
           <FormField label="Sort order" error={errors.sortOrder?.message}>
-            <Input type="number" min={0} {...form.register("sortOrder", { valueAsNumber: true })} />
+            <Input type="number" min={0} {...tableForm.register("sortOrder", { valueAsNumber: true })} />
           </FormField>
         </div>
         <Controller
-          control={form.control}
+          control={tableForm.control}
           name="isActive"
           render={({ field }) => (
             <Switch

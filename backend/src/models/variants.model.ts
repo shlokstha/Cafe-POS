@@ -33,17 +33,17 @@ export type VariantRow = Prisma.ProductVariantGetPayload<{
   include: { product: { select: { id: true; name: true } } };
 }>;
 
-export function toVariantDto(v: VariantRow) {
+export function toVariantDto(variant: VariantRow) {
   return {
-    id: v.id,
-    productId: v.productId,
-    product: v.product,
-    name: v.name,
-    price: toMoneyString(v.price),
-    isDefault: v.isDefault,
-    isActive: v.isActive,
-    displayOrder: v.displayOrder,
-    createdAt: v.createdAt,
-    updatedAt: v.updatedAt,
+    id: variant.id,
+    productId: variant.productId,
+    product: variant.product,
+    name: variant.name,
+    price: toMoneyString(variant.price),
+    isDefault: variant.isDefault,
+    isActive: variant.isActive,
+    displayOrder: variant.displayOrder,
+    createdAt: variant.createdAt,
+    updatedAt: variant.updatedAt,
   };
 }

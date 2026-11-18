@@ -5,7 +5,7 @@ import type { Expense } from "../types/expense.types";
 import { ExpenseForm } from "./expense-form";
 
 export function ExpenseDialog({
-  open,
+  open: isExpenseDialogOpen,
   expense,
   onClose,
 }: {
@@ -13,29 +13,29 @@ export function ExpenseDialog({
   expense: Expense | null;
   onClose: () => void;
 }) {
-  const create = useCreateExpense();
-  const update = useUpdateExpense();
-  const pending = create.isPending || update.isPending;
+  const createExpenseMutation = useCreateExpense();
+  const updateExpenseMutation = useUpdateExpense();
+  const isSavingExpense = createExpenseMutation.isPending || updateExpenseMutation.isPending;
 
   return (
     <Dialog
-      open={open}
+      open={isExpenseDialogOpen}
       onClose={onClose}
       title={expense ? "Edit expense" : "Record expense"}
-      dismissible={!pending}
+      dismissible={!isSavingExpense}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
+          <Button variant="outline" onClick={onClose} disabled={isSavingExpense}>
             Cancel
           </Button>
-          <Button type="submit" form="expense-form" loading={pending}>
+          <Button type="submit" form="expense-form" loading={isSavingExpense}>
             {expense ? "Save changes" : "Record expense"}
           </Button>
         </>
       }
     >
       <ExpenseForm
-        key={expense?.id ?? `new-${open}`}
+        key={expense?.id ?? `new-${isExpenseDialogOpen}`}
         id="expense-form"
         expense={expense}
         onSubmit={(values, form) => {
@@ -47,8 +47,8 @@ export function ExpenseDialog({
                 form.setError("root", { message: (err as Error).message });
             },
           };
-          if (expense) update.mutate({ id: expense.id, body }, options);
-          else create.mutate(body, options);
+          if (expense) updateExpenseMutation.mutate({ id: expense.id, body }, options);
+          else createExpenseMutation.mutate(body, options);
         }}
       />
     </Dialog>

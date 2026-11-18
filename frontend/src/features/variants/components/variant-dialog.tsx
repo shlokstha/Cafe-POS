@@ -12,23 +12,23 @@ interface VariantDialogProps {
   onClose: () => void;
 }
 
-export function VariantDialog({ open, variant, productId, onClose }: VariantDialogProps) {
-  const create = useCreateVariant();
-  const update = useUpdateVariant();
-  const pending = create.isPending || update.isPending;
+export function VariantDialog({ open: isVariantDialogOpen, variant, productId, onClose }: VariantDialogProps) {
+  const createVariantMutation = useCreateVariant();
+  const updateVariantMutation = useUpdateVariant();
+  const isSavingVariant = createVariantMutation.isPending || updateVariantMutation.isPending;
 
   return (
     <Dialog
-      open={open}
+      open={isVariantDialogOpen}
       onClose={onClose}
       title={variant ? "Edit variant" : "New variant"}
-      dismissible={!pending}
+      dismissible={!isSavingVariant}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
+          <Button variant="outline" onClick={onClose} disabled={isSavingVariant}>
             Cancel
           </Button>
-          <Button type="submit" form="variant-form" loading={pending}>
+          <Button type="submit" form="variant-form" loading={isSavingVariant}>
             {variant ? "Save changes" : "Add variant"}
           </Button>
         </>
@@ -48,10 +48,10 @@ export function VariantDialog({ open, variant, productId, onClose }: VariantDial
             },
           };
           if (variant) {
-            const { productId: _p, ...body } = values;
-            update.mutate({ id: variant.id, body }, options);
+            const { productId: _productId, ...body } = values;
+            updateVariantMutation.mutate({ id: variant.id, body }, options);
           } else {
-            create.mutate(values, options);
+            createVariantMutation.mutate(values, options);
           }
         }}
       />

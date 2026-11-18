@@ -11,8 +11,8 @@ export function MoveProductsDialog({
   category: Category | null;
   onClose: () => void;
 }) {
-  const options = useCategoryOptions();
-  const move = useMoveProducts();
+  const categoryOptionsQuery = useCategoryOptions();
+  const moveProductsMutation = useMoveProducts();
   const [target, setTarget] = useState("");
 
   return (
@@ -26,18 +26,18 @@ export function MoveProductsDialog({
           : undefined
       }
       size="sm"
-      dismissible={!move.isPending}
+      dismissible={!moveProductsMutation.isPending}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={move.isPending}>
+          <Button variant="outline" onClick={onClose} disabled={moveProductsMutation.isPending}>
             Cancel
           </Button>
           <Button
             disabled={!target}
-            loading={move.isPending}
+            loading={moveProductsMutation.isPending}
             onClick={() =>
               category &&
-              move.mutate(
+              moveProductsMutation.mutate(
                 { id: category.id, body: { targetCategoryId: target } },
                 {
                   onSuccess: () => {
@@ -54,14 +54,14 @@ export function MoveProductsDialog({
       }
     >
       <FormField label="Target category" required>
-        <Select value={target} onChange={(e) => setTarget(e.target.value)}>
+        <Select value={target} onChange={(event) => setTarget(event.target.value)}>
           <option value="">Choose a category…</option>
-          {options.data
-            ?.filter((c) => c.id !== category?.id)
-            .map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-                {!c.isActive ? " (inactive)" : ""}
+          {categoryOptionsQuery.data
+            ?.filter((categoryOption) => categoryOption.id !== category?.id)
+            .map((categoryOption) => (
+              <option key={categoryOption.id} value={categoryOption.id}>
+                {categoryOption.name}
+                {!categoryOption.isActive ? " (inactive)" : ""}
               </option>
             ))}
         </Select>

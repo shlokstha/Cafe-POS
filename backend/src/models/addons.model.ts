@@ -38,12 +38,12 @@ export const addonGroupListQuerySchema = listQuerySchema(
 });
 export type AddonGroupListQuery = z.infer<typeof addonGroupListQuerySchema>;
 
-const groupItemSchema = z.object({
+const addonGroupItemSchema = z.object({
   addonId: z.uuid(),
   isDefault: z.boolean().default(false),
 });
 
-const groupBase = z.object({
+const addonGroupBaseSchema = z.object({
   name: z.string().trim().min(1, "Group name is required").max(80),
   description: optionalText(300),
   selectionType: z.enum(["SINGLE", "MULTIPLE"]),
@@ -52,41 +52,41 @@ const groupBase = z.object({
   maxSelections: z.coerce.number().int().min(1).max(50).nullable().default(null),
   isActive: z.boolean().default(true),
   /** Ordered list of add-ons; array order defines display order. */
-  items: z.array(groupItemSchema).max(100).default([]),
+  items: z.array(addonGroupItemSchema).max(100).default([]),
 });
 
-type GroupRules = Pick<
-  z.infer<typeof groupBase>,
+type AddonGroupSelectionRules = Pick<
+  z.infer<typeof addonGroupBaseSchema>,
   "selectionType" | "isRequired" | "minSelections" | "maxSelections" | "items"
 >;
 
 /** Cross-field selection rules, shared by create and (merged) update validation. */
-export function groupRuleIssues(g: GroupRules): { path: string; message: string }[] {
+export function addonGroupRuleIssues(selectionRules: AddonGroupSelectionRules): { path: string; message: string }[] {
   const issues: { path: string; message: string }[] = [];
-  const max = g.selectionType === "SINGLE" ? 1 : g.maxSelections;
-  if (g.selectionType === "SINGLE" && g.maxSelections !== null && g.maxSelections !== 1) {
+  const maximumSelections = selectionRules.selectionType === "SINGLE" ? 1 : selectionRules.maxSelections;
+  if (selectionRules.selectionType === "SINGLE" && selectionRules.maxSelections !== null && selectionRules.maxSelections !== 1) {
     issues.push({
       path: "maxSelections",
       message: "Single-select groups allow exactly one choice",
     });
   }
-  if (g.isRequired && g.minSelections < 1) {
+  if (selectionRules.isRequired && selectionRules.minSelections < 1) {
     issues.push({ path: "minSelections", message: "Required groups need a minimum of at least 1" });
   }
-  if (!g.isRequired && g.minSelections > 0) {
+  if (!selectionRules.isRequired && selectionRules.minSelections > 0) {
     issues.push({ path: "isRequired", message: "A minimum above 0 makes the group required" });
   }
-  if (max !== null && g.minSelections > max) {
+  if (maximumSelections !== null && selectionRules.minSelections > maximumSelections) {
     issues.push({ path: "minSelections", message: "Minimum cannot exceed maximum" });
   }
-  if (new Set(g.items.map((i) => i.addonId)).size !== g.items.length) {
+  if (new Set(selectionRules.items.map((addonGroupItem) => addonGroupItem.addonId)).size !== selectionRules.items.length) {
     issues.push({ path: "items", message: "Each add-on can appear only once in a group" });
   }
-  const defaults = g.items.filter((i) => i.isDefault).length;
-  if (max !== null && defaults > max) {
+  const defaultSelectionCount = selectionRules.items.filter((addonGroupItem) => addonGroupItem.isDefault).length;
+  if (maximumSelections !== null && defaultSelectionCount > maximumSelections) {
     issues.push({ path: "items", message: "More defaults selected than the maximum allows" });
   }
-  if (g.items.length > 0 && g.minSelections > g.items.length) {
+  if (selectionRules.items.length > 0 && selectionRules.minSelections > selectionRules.items.length) {
     issues.push({
       path: "minSelections",
       message: "Minimum exceeds the number of add-ons in the group",
@@ -95,28 +95,28 @@ export function groupRuleIssues(g: GroupRules): { path: string; message: string 
   return issues;
 }
 
-export const createAddonGroupSchema = groupBase.superRefine((g, ctx) => {
-  for (const issue of groupRuleIssues(g)) {
-    ctx.addIssue({ code: "custom", path: [issue.path], message: issue.message });
+export const createAddonGroupSchema = addonGroupBaseSchema.superRefine((addonGroup, validationContext) => {
+  for (const issue of addonGroupRuleIssues(addonGroup)) {
+    validationContext.addIssue({ code: "custom", path: [issue.path], message: issue.message });
   }
 });
 export type CreateAddonGroupInput = z.infer<typeof createAddonGroupSchema>;
 
-export const updateAddonGroupSchema = updateSchema(groupBase);
+export const updateAddonGroupSchema = updateSchema(addonGroupBaseSchema);
 export type UpdateAddonGroupInput = z.infer<typeof updateAddonGroupSchema>;
 
 // ─── DTOs ────────────────────────────────────────────────────────────────────
 
-export function toAddonDto(a: Addon & { _count?: { groups: number } }) {
+export function toAddonDto(addon: Addon & { _count?: { groups: number } }) {
   return {
-    id: a.id,
-    name: a.name,
-    price: toMoneyString(a.price),
-    isActive: a.isActive,
-    archivedAt: a.archivedAt,
-    groupCount: a._count?.groups ?? 0,
-    createdAt: a.createdAt,
-    updatedAt: a.updatedAt,
+    id: addon.id,
+    name: addon.name,
+    price: toMoneyString(addon.price),
+    isActive: addon.isActive,
+    archivedAt: addon.archivedAt,
+    groupCount: addon._count?.groups ?? 0,
+    createdAt: addon.createdAt,
+    updatedAt: addon.updatedAt,
   };
 }
 
@@ -127,27 +127,27 @@ export const addonGroupInclude = {
 
 export type AddonGroupRow = Prisma.AddonGroupGetPayload<{ include: typeof addonGroupInclude }>;
 
-export function toAddonGroupDto(g: AddonGroupRow) {
+export function toAddonGroupDto(addonGroup: AddonGroupRow) {
   return {
-    id: g.id,
-    name: g.name,
-    description: g.description,
-    selectionType: g.selectionType,
-    isRequired: g.isRequired,
-    minSelections: g.minSelections,
-    maxSelections: g.maxSelections,
-    isActive: g.isActive,
-    archivedAt: g.archivedAt,
-    productCount: g._count.products,
-    items: g.items.map((i) => ({
-      addonId: i.addonId,
-      name: i.addon.name,
-      price: toMoneyString(i.addon.price),
-      isDefault: i.isDefault,
-      displayOrder: i.displayOrder,
-      isActive: i.addon.isActive && !i.addon.archivedAt,
+    id: addonGroup.id,
+    name: addonGroup.name,
+    description: addonGroup.description,
+    selectionType: addonGroup.selectionType,
+    isRequired: addonGroup.isRequired,
+    minSelections: addonGroup.minSelections,
+    maxSelections: addonGroup.maxSelections,
+    isActive: addonGroup.isActive,
+    archivedAt: addonGroup.archivedAt,
+    productCount: addonGroup._count.products,
+    items: addonGroup.items.map((addonGroupItem) => ({
+      addonId: addonGroupItem.addonId,
+      name: addonGroupItem.addon.name,
+      price: toMoneyString(addonGroupItem.addon.price),
+      isDefault: addonGroupItem.isDefault,
+      displayOrder: addonGroupItem.displayOrder,
+      isActive: addonGroupItem.addon.isActive && !addonGroupItem.addon.archivedAt,
     })),
-    createdAt: g.createdAt,
-    updatedAt: g.updatedAt,
+    createdAt: addonGroup.createdAt,
+    updatedAt: addonGroup.updatedAt,
   };
 }

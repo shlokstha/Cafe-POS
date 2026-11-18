@@ -9,14 +9,14 @@ export interface CompletedPayment {
   change: string | null;
 }
 
-interface Props {
+interface PaymentCompleteDialogProps {
   result: CompletedPayment | null;
   onClose: () => void;
   onPrint: (orderId: string) => void;
 }
 
 /** Shown after an order is paid in full. The cart behind it is already cleared. */
-export function PaymentCompleteDialog({ result, onClose, onPrint }: Props) {
+export function PaymentCompleteDialog({ result, onClose, onPrint }: PaymentCompleteDialogProps) {
   const { money } = useFormatters();
   return (
     <Dialog open={Boolean(result)} onClose={onClose} title="Payment complete" size="sm">

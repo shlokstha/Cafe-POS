@@ -16,26 +16,26 @@ export const expenseRoutes = Router();
 const canRead = authorize("expenses:read");
 const canWrite = authorize("expenses:write");
 
-expenseRoutes.get("/categories", canRead, expenses.listCategories);
+expenseRoutes.get("/categories", canRead, expenses.listExpenseCategories);
 expenseRoutes.post(
   "/categories",
   canWrite,
   validate({ body: expenseCategorySchema }),
-  expenses.createCategory,
+  expenses.createExpenseCategory,
 );
 expenseRoutes.patch(
   "/categories/:id",
   canWrite,
   validate({ params: uuidParam, body: updateExpenseCategorySchema }),
-  expenses.updateCategory,
+  expenses.updateExpenseCategory,
 );
 
-expenseRoutes.get("/", canRead, validate({ query: expenseListQuerySchema }), expenses.list);
-expenseRoutes.post("/", canWrite, validate({ body: createExpenseSchema }), expenses.create);
+expenseRoutes.get("/", canRead, validate({ query: expenseListQuerySchema }), expenses.listExpenses);
+expenseRoutes.post("/", canWrite, validate({ body: createExpenseSchema }), expenses.createExpense);
 expenseRoutes.patch(
   "/:id",
   canWrite,
   validate({ params: uuidParam, body: updateExpenseSchema }),
-  expenses.update,
+  expenses.updateExpense,
 );
-expenseRoutes.delete("/:id", canWrite, validateId, expenses.remove);
+expenseRoutes.delete("/:id", canWrite, validateId, expenses.deleteExpense);

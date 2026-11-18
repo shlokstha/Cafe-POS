@@ -7,10 +7,10 @@ import type {
   UpdateStaffPayload,
 } from "../types/staff.types";
 
-export function useStaff(params: StaffQueryParams) {
+export function useStaff(staffQueryParams: StaffQueryParams) {
   return useQuery({
-    queryKey: staffKeys.list(params),
-    queryFn: ({ signal }) => staffApi.list(params, signal),
+    queryKey: staffKeys.list(staffQueryParams),
+    queryFn: ({ signal }) => staffApi.list(staffQueryParams, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -26,39 +26,39 @@ export function useStaffOptions(enabled = true) {
 }
 
 export function useCreateStaff() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: CreateStaffPayload) => staffApi.create(body),
     meta: { skipErrorToast: true },
-    onSuccess: (u) => {
-      toast.success(`${u.name} added. They must set a new password at first sign-in.`);
-      void qc.invalidateQueries({ queryKey: staffKeys.all });
+    onSuccess: (staffMember) => {
+      toast.success(`${staffMember.name} added. They must set a new password at first sign-in.`);
+      void queryClient.invalidateQueries({ queryKey: staffKeys.all });
     },
   });
 }
 
 export function useUpdateStaff() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: UpdateStaffPayload }) =>
       staffApi.update(id, body),
     meta: { skipErrorToast: true },
-    onSuccess: (u) => {
-      toast.success(`${u.name} updated`);
-      void qc.invalidateQueries({ queryKey: staffKeys.all });
+    onSuccess: (staffMember) => {
+      toast.success(`${staffMember.name} updated`);
+      void queryClient.invalidateQueries({ queryKey: staffKeys.all });
     },
   });
 }
 
 export function useResetStaffPassword() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, temporaryPassword }: { id: string; temporaryPassword: string }) =>
       staffApi.resetPassword(id, temporaryPassword),
     meta: { skipErrorToast: true },
     onSuccess: () => {
       toast.success("Temporary password set. The user's sessions were signed out.");
-      void qc.invalidateQueries({ queryKey: staffKeys.all });
+      void queryClient.invalidateQueries({ queryKey: staffKeys.all });
     },
   });
 }

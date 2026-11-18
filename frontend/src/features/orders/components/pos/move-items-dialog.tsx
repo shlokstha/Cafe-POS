@@ -5,7 +5,7 @@ import { Button, Dialog, Select } from "@/components/ui";
 import { useActiveOrders } from "../../hooks/use-orders";
 import type { OrderDetail } from "../../types/order.types";
 
-interface Props {
+interface MoveItemsDialogProps {
   order: OrderDetail | null;
   open: boolean;
   pending?: boolean;
@@ -14,26 +14,26 @@ interface Props {
 }
 
 /** Splits a bill by moving whole items or part of a quantity to another open order. */
-export function MoveItemsDialog({ order, open, pending, onClose, onMove }: Props) {
-  const active = useActiveOrders();
-  const [target, setTarget] = useState("");
-  const [qty, setQty] = useState<Record<string, number>>({});
+export function MoveItemsDialog({ order, open, pending, onClose, onMove }: MoveItemsDialogProps) {
+  const activeOrdersQuery = useActiveOrders();
+  const [targetOrderId, setTargetOrderId] = useState("");
+  const [quantitiesByItemId, setQuantitiesByItemId] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (open) {
-      setTarget("");
-      setQty({});
+      setTargetOrderId("");
+      setQuantitiesByItemId({});
     }
   }, [open]);
 
   if (!order) return null;
-  const targets = (active.data ?? []).filter(
-    (o) => o.id !== order.id && Number(o.amountPaid) === 0,
+  const targetOrders = (activeOrdersQuery.data ?? []).filter(
+    (targetOrder) => targetOrder.id !== order.id && Number(targetOrder.amountPaid) === 0,
   );
-  const moves = Object.entries(qty)
-    .filter(([, q]) => q > 0)
+  const itemsToMove = Object.entries(quantitiesByItemId)
+    .filter(([, quantity]) => quantity > 0)
     .map(([itemId, quantity]) => ({ itemId, quantity }));
-  const movesAll = order.items.every((i) => (qty[i.id] ?? 0) >= i.quantity);
+  const isMovingAllItems = order.items.every((orderItem) => (quantitiesByItemId[orderItem.id] ?? 0) >= orderItem.quantity);
 
   return (
     <Dialog
@@ -49,16 +49,16 @@ export function MoveItemsDialog({ order, open, pending, onClose, onMove }: Props
             Cancel
           </Button>
           <Button
-            disabled={!target || !moves.length || movesAll}
+            disabled={!targetOrderId || !itemsToMove.length || isMovingAllItems}
             loading={pending}
-            onClick={() => onMove(target, moves)}
+            onClick={() => onMove(targetOrderId, itemsToMove)}
           >
-            Move {moves.reduce((s, m) => s + m.quantity, 0)} item(s)
+            Move {itemsToMove.reduce((totalQuantity, itemToMove) => totalQuantity + itemToMove.quantity, 0)} item(s)
           </Button>
         </>
       }
     >
-      {targets.length === 0 ? (
+      {targetOrders.length === 0 ? (
         <EmptyState
           title="No other unpaid open orders"
           description="Create the other order first (e.g. seat the second table), then move items."
@@ -66,12 +66,12 @@ export function MoveItemsDialog({ order, open, pending, onClose, onMove }: Props
       ) : (
         <div className="space-y-4">
           <FormField label="Target order" required>
-            <Select value={target} onChange={(e) => setTarget(e.target.value)}>
+            <Select value={targetOrderId} onChange={(event) => setTargetOrderId(event.target.value)}>
               <option value="">Choose an order…</option>
-              {targets.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.orderNumber} —{" "}
-                  {o.table ? `Table ${o.table.name}` : (o.customerName ?? "Walk-in")}
+              {targetOrders.map((targetOrder) => (
+                <option key={targetOrder.id} value={targetOrder.id}>
+                  {targetOrder.orderNumber} —{" "}
+                  {targetOrder.table ? `Table ${targetOrder.table.name}` : (targetOrder.customerName ?? "Walk-in")}
                 </option>
               ))}
             </Select>
@@ -92,24 +92,24 @@ export function MoveItemsDialog({ order, open, pending, onClose, onMove }: Props
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
-              {order.items.map((i) => (
-                <tr key={i.id}>
+              {order.items.map((orderItem) => (
+                <tr key={orderItem.id}>
                   <td className="py-2">
-                    {i.productName}
-                    {i.variantName && <span className="text-stone-500"> · {i.variantName}</span>}
+                    {orderItem.productName}
+                    {orderItem.variantName && <span className="text-stone-500"> · {orderItem.variantName}</span>}
                   </td>
-                  <td className="py-2 text-right tabular-nums">{i.quantity}</td>
+                  <td className="py-2 text-right tabular-nums">{orderItem.quantity}</td>
                   <td className="py-2 text-right">
                     <input
                       type="number"
                       min={0}
-                      max={i.quantity}
-                      aria-label={`Quantity of ${i.productName} to move`}
-                      value={qty[i.id] ?? 0}
-                      onChange={(e) =>
-                        setQty({
-                          ...qty,
-                          [i.id]: Math.max(0, Math.min(i.quantity, Number(e.target.value) || 0)),
+                      max={orderItem.quantity}
+                      aria-label={`Quantity of ${orderItem.productName} to move`}
+                      value={quantitiesByItemId[orderItem.id] ?? 0}
+                      onChange={(event) =>
+                        setQuantitiesByItemId({
+                          ...quantitiesByItemId,
+                          [orderItem.id]: Math.max(0, Math.min(orderItem.quantity, Number(event.target.value) || 0)),
                         })
                       }
                       className="h-9 w-20 rounded-lg border border-stone-300 px-2 text-right"
@@ -119,7 +119,7 @@ export function MoveItemsDialog({ order, open, pending, onClose, onMove }: Props
               ))}
             </tbody>
           </table>
-          {movesAll && (
+          {isMovingAllItems && (
             <p className="text-sm text-amber-700">To move everything, merge the orders instead.</p>
           )}
         </div>

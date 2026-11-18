@@ -4,51 +4,51 @@ import { useFormatters } from "@/features/settings";
 import { PAYMENT_METHOD_LABEL } from "@/lib/format";
 import { usePaymentReport } from "../hooks/use-reports";
 import type { PaymentMethodRow, ReportRange } from "../types/report.types";
-import { HBarChart } from "./charts";
-import { SimpleTable, type SimpleColumn } from "./simple-table";
+import { HorizontalBarChart } from "./report-charts";
+import { ReportTable, type ReportTableColumn } from "./report-table";
 
 export function PaymentsTab({ range }: { range: ReportRange }) {
   const { money } = useFormatters();
   // Payments are not tied to an order type filter on the API.
-  const query = usePaymentReport({ from: range.from, to: range.to });
-  const rows = query.data?.methods ?? [];
-  const totals = query.data?.totals;
+  const paymentReportQuery = usePaymentReport({ from: range.from, to: range.to });
+  const rows = paymentReportQuery.data?.methods ?? [];
+  const totals = paymentReportQuery.data?.totals;
 
-  const columns: SimpleColumn<PaymentMethodRow>[] = [
-    { header: "Method", cell: (r) => PAYMENT_METHOD_LABEL[r.method], footer: "Total" },
+  const columns: ReportTableColumn<PaymentMethodRow>[] = [
+    { header: "Method", cell: (paymentMethodRow) => PAYMENT_METHOD_LABEL[paymentMethodRow.method], footer: "Total" },
     {
       header: "Payments",
       align: "right",
-      cell: (r) => r.paymentCount,
-      footer: rows.reduce((s, r) => s + r.paymentCount, 0),
+      cell: (paymentMethodRow) => paymentMethodRow.paymentCount,
+      footer: rows.reduce((totalAmount, paymentMethodRow) => totalAmount + paymentMethodRow.paymentCount, 0),
     },
     {
       header: "Collected",
       align: "right",
-      cell: (r) => money(r.collected),
+      cell: (paymentMethodRow) => money(paymentMethodRow.collected),
       footer: money(totals?.collected),
     },
     {
       header: "Refunds",
       align: "right",
-      cell: (r) => r.refundCount,
-      footer: rows.reduce((s, r) => s + r.refundCount, 0),
+      cell: (paymentMethodRow) => paymentMethodRow.refundCount,
+      footer: rows.reduce((totalAmount, paymentMethodRow) => totalAmount + paymentMethodRow.refundCount, 0),
     },
     {
       header: "Refunded",
       align: "right",
-      cell: (r) => money(r.refunded),
+      cell: (paymentMethodRow) => money(paymentMethodRow.refunded),
       footer: money(totals?.refunded),
     },
     {
       header: "Net",
       align: "right",
-      cell: (r) => <span className="font-medium">{money(r.net)}</span>,
+      cell: (paymentMethodRow) => <span className="font-medium">{money(paymentMethodRow.net)}</span>,
       footer: money(totals?.net),
     },
   ];
 
-  if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (paymentReportQuery.error) return <ErrorState error={paymentReportQuery.error} onRetry={() => void paymentReportQuery.refetch()} />;
 
   return (
     <div className="space-y-6">
@@ -61,11 +61,11 @@ export function PaymentsTab({ range }: { range: ReportRange }) {
         <Card className="lg:col-span-2">
           <CardHeader title="Net collections by method" />
           <CardBody>
-            <HBarChart
-              isLoading={query.isLoading}
-              data={rows.map((r) => ({
-                label: PAYMENT_METHOD_LABEL[r.method],
-                value: Number(r.net),
+            <HorizontalBarChart
+              isLoading={paymentReportQuery.isLoading}
+              data={rows.map((paymentMethodRow) => ({
+                label: PAYMENT_METHOD_LABEL[paymentMethodRow.method],
+                value: Number(paymentMethodRow.net),
               }))}
               ariaLabel="Net collections by payment method; values listed in the table"
               valueLabel="Net"
@@ -75,7 +75,7 @@ export function PaymentsTab({ range }: { range: ReportRange }) {
         </Card>
         <Card className="lg:col-span-3">
           <CardHeader title="Reconciliation" />
-          {query.isLoading ? (
+          {paymentReportQuery.isLoading ? (
             <CardBody>
               <Skeleton className="h-40 w-full" />
             </CardBody>
@@ -84,11 +84,11 @@ export function PaymentsTab({ range }: { range: ReportRange }) {
               No payments or refunds in this period.
             </CardBody>
           ) : (
-            <SimpleTable
+            <ReportTable
               caption="Payments by method"
               columns={columns}
               rows={rows}
-              rowKey={(r) => r.method}
+              rowKey={(paymentMethodRow) => paymentMethodRow.method}
               showFooter
             />
           )}

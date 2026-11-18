@@ -5,13 +5,13 @@ import { apiClient } from "./api-client";
 /** Removes empty values so they are not sent as query parameters. */
 export function cleanParams<T extends object>(params: T): Partial<T> {
   return Object.fromEntries(
-    Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ""),
+    Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ""),
   ) as Partial<T>;
 }
 
 export async function getData<T>(url: string, config?: AxiosRequestConfig) {
-  const res = await apiClient.get<ApiResponse<T>>(url, config);
-  return res.data.data;
+  const response = await apiClient.get<ApiResponse<T>>(url, config);
+  return response.data.data;
 }
 
 export async function getPage<T>(
@@ -19,29 +19,29 @@ export async function getPage<T>(
   params: object,
   config?: AxiosRequestConfig,
 ): Promise<Paginated<T>> {
-  const res = await apiClient.get<ApiResponse<T[]>>(url, {
+  const response = await apiClient.get<ApiResponse<T[]>>(url, {
     ...config,
     params: cleanParams(params),
   });
-  return { items: res.data.data, meta: res.data.meta! };
+  return { items: response.data.data, meta: response.data.meta! };
 }
 
 export async function postData<T>(url: string, body?: unknown, config?: AxiosRequestConfig) {
-  const res = await apiClient.post<ApiResponse<T>>(url, body, config);
-  return res.data.data;
+  const response = await apiClient.post<ApiResponse<T>>(url, body, config);
+  return response.data.data;
 }
 
 export async function patchData<T>(url: string, body?: unknown) {
-  const res = await apiClient.patch<ApiResponse<T>>(url, body);
-  return res.data.data;
+  const response = await apiClient.patch<ApiResponse<T>>(url, body);
+  return response.data.data;
 }
 
 export async function putData<T>(url: string, body?: unknown) {
-  const res = await apiClient.put<ApiResponse<T>>(url, body);
-  return res.data.data;
+  const response = await apiClient.put<ApiResponse<T>>(url, body);
+  return response.data.data;
 }
 
 export async function deleteData<T>(url: string) {
-  const res = await apiClient.delete<ApiResponse<T>>(url);
-  return res.data.data;
+  const response = await apiClient.delete<ApiResponse<T>>(url);
+  return response.data.data;
 }

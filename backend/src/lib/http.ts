@@ -43,37 +43,37 @@ export class ApiError extends Error {
 // ─── Request ─────────────────────────────────────────────────────────────────
 
 /** The signed-in user; only call this behind authenticate(). */
-export function currentUser(req: Request): AuthUser {
-  if (!req.user) throw ApiError.unauthorized();
-  return req.user;
+export function currentUser(request: Request): AuthUser {
+  if (!request.user) throw ApiError.unauthorized();
+  return request.user;
 }
 
 /** Input parsed by the validate() middleware. */
-export function validBody<T>(req: Request): T {
-  return req.valid.body as T;
+export function validBody<T>(request: Request): T {
+  return request.valid.body as T;
 }
-export function validQuery<T>(req: Request): T {
-  return req.valid.query as T;
+export function validQuery<T>(request: Request): T {
+  return request.valid.query as T;
 }
-export function validParams<T>(req: Request): T {
-  return req.valid.params as T;
+export function validParams<T>(request: Request): T {
+  return request.valid.params as T;
 }
 
 export type IdParams = { id: string };
 
 // ─── Response ────────────────────────────────────────────────────────────────
 
-export function sendSuccess<T>(res: Response, data: T, message = "OK", status = 200) {
-  return res.status(status).json({ success: true, message, data });
+export function sendSuccessResponse<T>(response: Response, data: T, message = "OK", statusCode = 200) {
+  return response.status(statusCode).json({ success: true, message, data });
 }
 
-export function sendCreated<T>(res: Response, data: T, message = "Created") {
-  return sendSuccess(res, data, message, 201);
+export function sendCreatedResponse<T>(response: Response, data: T, message = "Created") {
+  return sendSuccessResponse(response, data, message, 201);
 }
 
 /** A page of results plus `meta` (and any extra top-level fields, such as list totals). */
-export function sendPage<T>(
-  res: Response,
+export function sendPaginatedResponse<T>(
+  response: Response,
   data: T[],
   total: number,
   query: { page: number; limit: number },
@@ -86,5 +86,5 @@ export function sendPage<T>(
     total,
     totalPages: Math.ceil(total / query.limit),
   };
-  return res.status(200).json({ success: true, message, data, meta, ...extra });
+  return response.status(200).json({ success: true, message, data, meta, ...extra });
 }

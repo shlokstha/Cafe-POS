@@ -20,7 +20,7 @@ interface ExpenseFormProps {
 
 export function ExpenseForm({ id, expense, onSubmit }: ExpenseFormProps) {
   const { symbol, today } = useFormatters();
-  const categories = useExpenseCategories();
+  const expenseCategoriesQuery = useExpenseCategories();
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseSchema),
     defaultValues: {
@@ -38,7 +38,7 @@ export function ExpenseForm({ id, expense, onSubmit }: ExpenseFormProps) {
   return (
     <form
       id={id}
-      onSubmit={form.handleSubmit((v) => onSubmit(v, form))}
+      onSubmit={form.handleSubmit((formValues) => onSubmit(formValues, form))}
       className="space-y-4"
       noValidate
     >
@@ -50,11 +50,11 @@ export function ExpenseForm({ id, expense, onSubmit }: ExpenseFormProps) {
       <FormField label="Category" error={errors.categoryId?.message} required>
         <Select {...form.register("categoryId")}>
           <option value="">Choose a category…</option>
-          {categories.data
-            ?.filter((c) => c.isActive || c.id === expense?.category.id)
-            .map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
+          {expenseCategoriesQuery.data
+            ?.filter((expenseCategory) => expenseCategory.isActive || expenseCategory.id === expense?.category.id)
+            .map((expenseCategory) => (
+              <option key={expenseCategory.id} value={expenseCategory.id}>
+                {expenseCategory.name}
               </option>
             ))}
         </Select>

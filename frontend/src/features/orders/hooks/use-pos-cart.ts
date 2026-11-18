@@ -25,18 +25,18 @@ export function usePosCart(
   order: OrderDetail | undefined,
 ) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const productById = useMemo(() => new Map((catalog ?? []).map((p) => [p.id, p])), [catalog]);
+  const productById = useMemo(() => new Map((catalog ?? []).map((product) => [product.id, product])), [catalog]);
 
-  const updateItem = useOrderMutation((v: { id: string; itemId: string; c: LineCustomization }) =>
-    orderApi.updateItem(v.id, v.itemId, {
-      variantId: v.c.variantId,
-      quantity: v.c.quantity,
-      notes: v.c.notes,
-      addons: v.c.addons,
+  const updateItemMutation = useOrderMutation((mutationInput: { id: string; itemId: string; customization: LineCustomization }) =>
+    orderApi.updateItem(mutationInput.id, mutationInput.itemId, {
+      variantId: mutationInput.customization.variantId,
+      quantity: mutationInput.customization.quantity,
+      notes: mutationInput.customization.notes,
+      addons: mutationInput.customization.addons,
     }),
   );
-  const removeItem = useOrderMutation((v: { id: string; itemId: string }) =>
-    orderApi.removeItem(v.id, v.itemId),
+  const removeItemMutation = useOrderMutation((mutationInput: { id: string; itemId: string }) =>
+    orderApi.removeItem(mutationInput.id, mutationInput.itemId),
   );
 
   const quotePayload = order
@@ -49,12 +49,12 @@ export function usePosCart(
           ? { deliveryFee: state.deliveryFee }
           : {}),
       };
-  const quote = useOrderQuote(quotePayload && quotePayload.items.length ? quotePayload : null);
+  const orderQuoteQuery = useOrderQuote(quotePayload && quotePayload.items.length ? quotePayload : null);
 
-  const run = async (key: string, fn: () => Promise<unknown>) => {
+  const runCartMutation = async (key: string, mutateCart: () => Promise<unknown>) => {
     setBusyKey(key);
     try {
-      await fn();
+      await mutateCart();
     } catch {
       // Errors are toasted by the mutation cache.
     } finally {
@@ -63,26 +63,26 @@ export function usePosCart(
   };
 
   if (order) {
-    const lines: CartLineView[] = order.items.map((i) => ({
-      key: i.id,
-      name: i.productName,
-      variantName: i.variantName,
-      addonNames: i.addons.map((a) => a.addonName),
-      notes: i.notes,
-      quantity: i.quantity,
-      lineTotal: i.lineTotal,
+    const lines: CartLineView[] = order.items.map((orderItem) => ({
+      key: orderItem.id,
+      name: orderItem.productName,
+      variantName: orderItem.variantName,
+      addonNames: orderItem.addons.map((addon) => addon.addonName),
+      notes: orderItem.notes,
+      quantity: orderItem.quantity,
+      lineTotal: orderItem.lineTotal,
     }));
     const totals: CartTotalsView = { ...order };
-    const item = (key: string) => order.items.find((i) => i.id === key)!;
-    const setQty = (key: string, quantity: number) => {
-      const it = item(key);
+    const findOrderItem = (key: string) => order.items.find((orderItem) => orderItem.id === key)!;
+    const setItemQuantity = (key: string, quantity: number) => {
+      const orderItem = findOrderItem(key);
       if (quantity <= 0)
-        return run(key, () => removeItem.mutateAsync({ id: order.id, itemId: key }));
-      return run(key, () =>
-        updateItem.mutateAsync({
+        return runCartMutation(key, () => removeItemMutation.mutateAsync({ id: order.id, itemId: key }));
+      return runCartMutation(key, () =>
+        updateItemMutation.mutateAsync({
           id: order.id,
           itemId: key,
-          c: { ...itemCustomization(it), quantity },
+          customization: { ...itemCustomization(orderItem), quantity },
         }),
       );
     };
@@ -92,67 +92,67 @@ export function usePosCart(
       totalsLoading: false,
       totalsError: null,
       busyKey,
-      increment: (key: string) => void setQty(key, item(key).quantity + 1),
-      decrement: (key: string) => void setQty(key, item(key).quantity - 1),
+      increment: (key: string) => void setItemQuantity(key, findOrderItem(key).quantity + 1),
+      decrement: (key: string) => void setItemQuantity(key, findOrderItem(key).quantity - 1),
       remove: (key: string) =>
-        void run(key, () => removeItem.mutateAsync({ id: order.id, itemId: key })),
+        void runCartMutation(key, () => removeItemMutation.mutateAsync({ id: order.id, itemId: key })),
       editTarget: (key: string): EditTarget | null => {
-        const it = item(key);
-        const product = productById.get(it.productId);
+        const orderItem = findOrderItem(key);
+        const product = productById.get(orderItem.productId);
         if (!product) {
           toast.error(
             "This item is no longer on the menu for this order type and can't be edited.",
           );
           return null;
         }
-        return { product, initial: itemCustomization(it), key };
+        return { product, initial: itemCustomization(orderItem), key };
       },
-      saveEdit: (key: string, c: LineCustomization) =>
-        run(key, () => updateItem.mutateAsync({ id: order.id, itemId: key, c })),
+      saveEdit: (key: string, customization: LineCustomization) =>
+        runCartMutation(key, () => updateItemMutation.mutateAsync({ id: order.id, itemId: key, customization })),
     };
   }
 
-  const quoteItems = quote.data?.items;
-  const quoteMatches = quoteItems?.length === state.lines.length && !quote.isPlaceholderData;
-  const lines: CartLineView[] = state.lines.map((l, i) => ({
-    key: l.key,
-    name: l.productName,
-    variantName: l.variantName,
-    addonNames: l.addonNames,
-    notes: l.notes,
-    quantity: l.quantity,
-    lineTotal: quoteMatches ? (quoteItems?.[i]?.lineTotal ?? null) : null,
+  const quoteItems = orderQuoteQuery.data?.items;
+  const hasMatchingQuoteItems = quoteItems?.length === state.lines.length && !orderQuoteQuery.isPlaceholderData;
+  const lines: CartLineView[] = state.lines.map((draftLine, lineIndex) => ({
+    key: draftLine.key,
+    name: draftLine.productName,
+    variantName: draftLine.variantName,
+    addonNames: draftLine.addonNames,
+    notes: draftLine.notes,
+    quantity: draftLine.quantity,
+    lineTotal: hasMatchingQuoteItems ? (quoteItems?.[lineIndex]?.lineTotal ?? null) : null,
   }));
-  const line = (key: string) => state.lines.find((l) => l.key === key)!;
+  const findDraftLine = (key: string) => state.lines.find((draftLine) => draftLine.key === key)!;
 
   return {
     lines,
-    totals: quote.data ?? null,
-    totalsLoading: quote.isFetching && !quote.data,
-    totalsError: quote.error ? quote.error.message : null,
+    totals: orderQuoteQuery.data ?? null,
+    totalsLoading: orderQuoteQuery.isFetching && !orderQuoteQuery.data,
+    totalsError: orderQuoteQuery.error ? orderQuoteQuery.error.message : null,
     busyKey: null,
     increment: (key: string) =>
-      dispatch({ type: "setQuantity", key, quantity: line(key).quantity + 1 }),
+      dispatch({ type: "setQuantity", key, quantity: findDraftLine(key).quantity + 1 }),
     decrement: (key: string) =>
-      dispatch({ type: "setQuantity", key, quantity: line(key).quantity - 1 }),
+      dispatch({ type: "setQuantity", key, quantity: findDraftLine(key).quantity - 1 }),
     remove: (key: string) => dispatch({ type: "removeLine", key }),
     editTarget: (key: string): EditTarget | null => {
-      const l = line(key);
-      const product = productById.get(l.productId);
+      const draftLine = findDraftLine(key);
+      const product = productById.get(draftLine.productId);
       if (!product) return null;
       return {
         product,
-        initial: { variantId: l.variantId, quantity: l.quantity, notes: l.notes, addons: l.addons },
+        initial: { variantId: draftLine.variantId, quantity: draftLine.quantity, notes: draftLine.notes, addons: draftLine.addons },
         key,
       };
     },
-    saveEdit: async (key: string, c: LineCustomization) => {
-      const product = productById.get(line(key).productId);
+    saveEdit: async (key: string, customization: LineCustomization) => {
+      const product = productById.get(findDraftLine(key).productId);
       if (!product) return;
       dispatch({
         type: "updateLine",
         key,
-        line: { productId: product.id, ...c, ...lineLabel(product, c) },
+        line: { productId: product.id, ...customization, ...lineLabel(product, customization) },
       });
     },
   };

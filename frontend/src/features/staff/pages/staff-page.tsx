@@ -18,33 +18,33 @@ import { canManage } from "../components/staff-permissions";
 import { useStaff, useUpdateStaff } from "../hooks/use-staff";
 import type { StaffMember } from "../types/staff.types";
 
-type Filters = { role?: Role; isActive?: boolean };
+type StaffFilters = { role?: Role; isActive?: boolean };
 
 export default function StaffPage() {
   const { user, can } = useAuth();
   const { timeZone } = useFormatters();
   const canManageStaff = can("staff:manage");
-  const list = useListState<Filters>({ sortBy: "name", filters: {} });
-  const query = useStaff(list.params);
-  const update = useUpdateStaff();
+  const staffListState = useListState<StaffFilters>({ sortBy: "name", filters: {} });
+  const staffQuery = useStaff(staffListState.params);
+  const updateStaffMutation = useUpdateStaff();
 
-  const [editing, setEditing] = useState<StaffMember | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [resetting, setResetting] = useState<StaffMember | null>(null);
-  const [toggling, setToggling] = useState<StaffMember | null>(null);
+  const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
+  const [isStaffDialogOpen, setStaffDialogOpen] = useState(false);
+  const [staffMemberForPasswordReset, setStaffMemberForPasswordReset] = useState<StaffMember | null>(null);
+  const [staffMemberForStatusChange, setStaffMemberForStatusChange] = useState<StaffMember | null>(null);
 
   const columns = useMemo(
     () =>
       staffColumns({
-        canManageRow: (m) => canManageStaff && canManage(user?.role, m.role),
+        canManageRow: (staffMember) => canManageStaff && canManage(user?.role, staffMember.role),
         currentUserId: user?.id,
         timeZone,
-        onEdit: (m) => {
-          setEditing(m);
-          setDialogOpen(true);
+        onEdit: (staffMember) => {
+          setEditingStaff(staffMember);
+          setStaffDialogOpen(true);
         },
-        onResetPassword: setResetting,
-        onToggleActive: setToggling,
+        onResetPassword: setStaffMemberForPasswordReset,
+        onToggleActive: setStaffMemberForStatusChange,
       }),
     [canManageStaff, user, timeZone],
   );
@@ -58,8 +58,8 @@ export default function StaffPage() {
           canManageStaff && (
             <Button
               onClick={() => {
-                setEditing(null);
-                setDialogOpen(true);
+                setEditingStaff(null);
+                setStaffDialogOpen(true);
               }}
             >
               <Plus className="size-4" />
@@ -71,32 +71,32 @@ export default function StaffPage() {
       <DataTable
         caption="Staff"
         columns={columns}
-        data={query.data?.items}
-        meta={query.data?.meta}
-        isLoading={query.isLoading}
-        isFetching={query.isFetching}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        sorting={list.sorting}
-        onSortingChange={list.setSorting}
-        page={list.page}
-        onPageChange={list.setPage}
-        limit={list.limit}
-        onLimitChange={list.setLimit}
-        getRowId={(m) => m.id}
+        data={staffQuery.data?.items}
+        meta={staffQuery.data?.meta}
+        isLoading={staffQuery.isLoading}
+        isFetching={staffQuery.isFetching}
+        error={staffQuery.error}
+        onRetry={() => void staffQuery.refetch()}
+        sorting={staffListState.sorting}
+        onSortingChange={staffListState.setSorting}
+        page={staffListState.page}
+        onPageChange={staffListState.setPage}
+        limit={staffListState.limit}
+        onLimitChange={staffListState.setLimit}
+        getRowId={(staffMember) => staffMember.id}
         toolbar={({ columnToggle }) => (
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput
-              value={list.search}
-              onChange={list.setSearch}
+              value={staffListState.search}
+              onChange={staffListState.setSearch}
               placeholder="Search name or email"
             />
             <Select
               aria-label="Role"
               className="w-36"
-              value={list.filters.role ?? ""}
-              onChange={(e) =>
-                list.setFilter("role", (e.target.value || undefined) as Role | undefined)
+              value={staffListState.filters.role ?? ""}
+              onChange={(event) =>
+                staffListState.setFilter("role", (event.target.value || undefined) as Role | undefined)
               }
             >
               <option value="">All roles</option>
@@ -109,11 +109,11 @@ export default function StaffPage() {
             <Select
               aria-label="Status"
               className="w-36"
-              value={list.filters.isActive === undefined ? "" : String(list.filters.isActive)}
-              onChange={(e) =>
-                list.setFilter(
+              value={staffListState.filters.isActive === undefined ? "" : String(staffListState.filters.isActive)}
+              onChange={(event) =>
+                staffListState.setFilter(
                   "isActive",
-                  e.target.value === "" ? undefined : e.target.value === "true",
+                  event.target.value === "" ? undefined : event.target.value === "true",
                 )
               }
             >
@@ -126,25 +126,25 @@ export default function StaffPage() {
         )}
         emptyState={<EmptyState title="No staff found" />}
       />
-      <StaffDialog open={dialogOpen} member={editing} onClose={() => setDialogOpen(false)} />
-      <ResetPasswordDialog member={resetting} onClose={() => setResetting(null)} />
+      <StaffDialog open={isStaffDialogOpen} member={editingStaff} onClose={() => setStaffDialogOpen(false)} />
+      <ResetPasswordDialog member={staffMemberForPasswordReset} onClose={() => setStaffMemberForPasswordReset(null)} />
       <ConfirmDialog
-        open={Boolean(toggling)}
-        title={toggling?.isActive ? "Deactivate account?" : "Activate account?"}
+        open={Boolean(staffMemberForStatusChange)}
+        title={staffMemberForStatusChange?.isActive ? "Deactivate account?" : "Activate account?"}
         description={
-          toggling?.isActive
-            ? `${toggling.name} will be signed out and can no longer sign in.`
-            : `${toggling?.name} will be able to sign in again.`
+          staffMemberForStatusChange?.isActive
+            ? `${staffMemberForStatusChange.name} will be signed out and can no longer sign in.`
+            : `${staffMemberForStatusChange?.name} will be able to sign in again.`
         }
-        confirmLabel={toggling?.isActive ? "Deactivate" : "Activate"}
-        tone={toggling?.isActive ? "danger" : "primary"}
-        loading={update.isPending}
-        onClose={() => setToggling(null)}
+        confirmLabel={staffMemberForStatusChange?.isActive ? "Deactivate" : "Activate"}
+        tone={staffMemberForStatusChange?.isActive ? "danger" : "primary"}
+        loading={updateStaffMutation.isPending}
+        onClose={() => setStaffMemberForStatusChange(null)}
         onConfirm={() =>
-          toggling &&
-          update.mutate(
-            { id: toggling.id, body: { isActive: !toggling.isActive } },
-            { onSettled: () => setToggling(null), onError: (err) => toast.error(err.message) },
+          staffMemberForStatusChange &&
+          updateStaffMutation.mutate(
+            { id: staffMemberForStatusChange.id, body: { isActive: !staffMemberForStatusChange.isActive } },
+            { onSettled: () => setStaffMemberForStatusChange(null), onError: (err) => toast.error(err.message) },
           )
         }
       />

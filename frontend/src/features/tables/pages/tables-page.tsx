@@ -7,47 +7,47 @@ import { DataTable, SearchInput } from "@/components/tables";
 import { Button, Card, CardBody, SegmentedControl } from "@/components/ui";
 import { useListState } from "@/hooks/use-list-state";
 import { useAuth } from "@/features/auth";
-import { FloorGrid } from "../components/floor-grid";
+import { TableSeatingGrid } from "../components/table-seating-grid";
 import { FloorDialog, FloorsManagement } from "../components/floors-management";
 import { TableDialog } from "../components/table-dialog";
 import { tableColumns } from "../components/table-columns";
-import { useFloor, useTables, useToggleTableActive } from "../hooks/use-tables";
+import { useTableOccupancy, useTables, useToggleTableActive } from "../hooks/use-tables";
 import type { Floor, RestaurantTable } from "../types/table.types";
 
-type View = "list" | "floor" | "floors";
+type TablesView = "list" | "floor" | "floors";
 
 export default function TablesPage() {
-  const [view, setView] = useState<View>("list");
-  const [editing, setEditing] = useState<RestaurantTable | null>(null);
-  const [open, setOpen] = useState(false);
-  const [editingFloor, setEditingFloor] = useState<Floor | null>(null);
-  const [floorOpen, setFloorOpen] = useState(false);
+  const [view, setView] = useState<TablesView>("list");
+  const [tableToEdit, setTableToEdit] = useState<RestaurantTable | null>(null);
+  const [isTableDialogOpen, setIsTableDialogOpen] = useState(false);
+  const [floorToEdit, setFloorToEdit] = useState<Floor | null>(null);
+  const [isFloorDialogOpen, setIsFloorDialogOpen] = useState(false);
   const { can } = useAuth();
   const canWrite = can("tables:write");
-  const toggle = useToggleTableActive();
+  const toggleTableActiveMutation = useToggleTableActive();
 
-  const edit = useCallback(
-    (t: RestaurantTable | null) => {
+  const openTableDialog = useCallback(
+    (table: RestaurantTable | null) => {
       if (!canWrite) return;
-      setEditing(t);
-      setOpen(true);
+      setTableToEdit(table);
+      setIsTableDialogOpen(true);
     },
     [canWrite],
   );
-  const editFloor = (floor: Floor | null) => {
+  const openFloorDialog = (floor: Floor | null) => {
     if (!canWrite) return;
-    setEditingFloor(floor);
-    setFloorOpen(true);
+    setFloorToEdit(floor);
+    setIsFloorDialogOpen(true);
   };
   const columns = useMemo(
     () =>
       tableColumns({
-        onEdit: edit,
-        onToggle: (t) => {
-          if (canWrite) toggle.mutate({ id: t.id, isActive: !t.isActive });
+        onEdit: openTableDialog,
+        onToggle: (table) => {
+          if (canWrite) toggleTableActiveMutation.mutate({ id: table.id, isActive: !table.isActive });
         },
       }).filter((column) => canWrite || column.id !== "actions"),
-    [toggle, canWrite, edit],
+    [toggleTableActiveMutation, canWrite, openTableDialog],
   );
 
   return (
@@ -57,7 +57,7 @@ export default function TablesPage() {
         description="Seating layout and live occupancy for dine-in orders."
         actions={
           <>
-            <SegmentedControl<View>
+            <SegmentedControl<TablesView>
               ariaLabel="View"
               value={view}
               onChange={setView}
@@ -68,7 +68,7 @@ export default function TablesPage() {
               ]}
             />
             {canWrite && (
-              <Button onClick={() => (view === "floors" ? editFloor(null) : edit(null))}>
+              <Button onClick={() => (view === "floors" ? openFloorDialog(null) : openTableDialog(null))}>
                 <Plus className="size-4" />
                 {view === "floors" ? "New floor" : "New table"}
               </Button>
@@ -79,24 +79,24 @@ export default function TablesPage() {
       {view === "list" ? (
         <TablesList columns={columns} />
       ) : view === "floor" ? (
-        <FloorView />
+        <TableOccupancyView />
       ) : (
-        <FloorsManagement onEdit={editFloor} />
+        <FloorsManagement onEdit={openFloorDialog} />
       )}
-      {open && canWrite && (
+      {isTableDialogOpen && canWrite && (
         <TableDialog
-          key={editing?.id ?? "new"}
-          open={open}
-          table={editing}
-          onClose={() => setOpen(false)}
+          key={tableToEdit?.id ?? "new"}
+          open={isTableDialogOpen}
+          table={tableToEdit}
+          onClose={() => setIsTableDialogOpen(false)}
         />
       )}
-      {floorOpen && canWrite && (
+      {isFloorDialogOpen && canWrite && (
         <FloorDialog
-          key={editingFloor?.id ?? "new"}
-          open={floorOpen}
-          floor={editingFloor}
-          onClose={() => setFloorOpen(false)}
+          key={floorToEdit?.id ?? "new"}
+          open={isFloorDialogOpen}
+          floor={floorToEdit}
+          onClose={() => setIsFloorDialogOpen(false)}
         />
       )}
     </>
@@ -104,30 +104,30 @@ export default function TablesPage() {
 }
 
 function TablesList({ columns }: { columns: ReturnType<typeof tableColumns> }) {
-  const list = useListState({ sortBy: "sortOrder" });
-  const query = useTables(list.params);
+  const tableListState = useListState({ sortBy: "sortOrder" });
+  const tablesQuery = useTables(tableListState.params);
   return (
     <DataTable
       caption="Tables"
       columns={columns}
-      data={query.data?.items}
-      meta={query.data?.meta}
-      isLoading={query.isLoading}
-      isFetching={query.isFetching}
-      error={query.error}
-      onRetry={() => void query.refetch()}
-      sorting={list.sorting}
-      onSortingChange={list.setSorting}
-      page={list.page}
-      onPageChange={list.setPage}
-      limit={list.limit}
-      onLimitChange={list.setLimit}
-      getRowId={(t) => t.id}
+      data={tablesQuery.data?.items}
+      meta={tablesQuery.data?.meta}
+      isLoading={tablesQuery.isLoading}
+      isFetching={tablesQuery.isFetching}
+      error={tablesQuery.error}
+      onRetry={() => void tablesQuery.refetch()}
+      sorting={tableListState.sorting}
+      onSortingChange={tableListState.setSorting}
+      page={tableListState.page}
+      onPageChange={tableListState.setPage}
+      limit={tableListState.limit}
+      onLimitChange={tableListState.setLimit}
+      getRowId={(table) => table.id}
       toolbar={({ columnToggle }) => (
         <div className="flex flex-wrap items-center gap-2">
           <SearchInput
-            value={list.search}
-            onChange={list.setSearch}
+            value={tableListState.search}
+            onChange={tableListState.setSearch}
             placeholder="Search tables or floors"
           />
           <div className="ml-auto">{columnToggle}</div>
@@ -138,21 +138,21 @@ function TablesList({ columns }: { columns: ReturnType<typeof tableColumns> }) {
   );
 }
 
-function FloorView() {
-  const floor = useFloor({ poll: true });
+function TableOccupancyView() {
+  const tableOccupancyQuery = useTableOccupancy({ poll: true });
   const navigate = useNavigate();
-  if (floor.isLoading) return <PageLoader />;
-  if (floor.error) return <ErrorState error={floor.error} onRetry={() => void floor.refetch()} />;
-  if (!floor.data?.length) return <EmptyState title="No active tables" />;
+  if (tableOccupancyQuery.isLoading) return <PageLoader />;
+  if (tableOccupancyQuery.error) return <ErrorState error={tableOccupancyQuery.error} onRetry={() => void tableOccupancyQuery.refetch()} />;
+  if (!tableOccupancyQuery.data?.length) return <EmptyState title="No active tables" />;
   return (
     <Card>
       <CardBody>
-        <FloorGrid
-          tables={floor.data}
-          onSelect={(t) =>
-            t.activeOrder
-              ? navigate(`/orders/${t.activeOrder.id}`)
-              : navigate("/pos", { state: { tableId: t.id } })
+        <TableSeatingGrid
+          tables={tableOccupancyQuery.data}
+          onSelect={(table) =>
+            table.activeOrder
+              ? navigate(`/orders/${table.activeOrder.id}`)
+              : navigate("/pos", { state: { tableId: table.id } })
           }
         />
       </CardBody>

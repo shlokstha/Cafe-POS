@@ -6,17 +6,17 @@ import { Badge } from "@/components/ui";
 import type { AddonGroup } from "../types/addon.types";
 import { shortRule } from "../utils/rule-summary";
 
-interface Handlers {
-  onEdit: (g: AddonGroup) => void;
-  onArchive: (g: AddonGroup) => void;
-  onRestore: (g: AddonGroup) => void;
+interface AddonGroupColumnsOptions {
+  onEdit: (addonGroup: AddonGroup) => void;
+  onArchive: (addonGroup: AddonGroup) => void;
+  onRestore: (addonGroup: AddonGroup) => void;
 }
 
 export function addonGroupColumns({
   onEdit,
   onArchive,
   onRestore,
-}: Handlers): ColumnDef<AddonGroup, unknown>[] {
+}: AddonGroupColumnsOptions): ColumnDef<AddonGroup, unknown>[] {
   return [
     {
       id: "name",
@@ -27,7 +27,7 @@ export function addonGroupColumns({
         <div>
           <p className="font-medium text-stone-900">{row.original.name}</p>
           <p className="max-w-xs truncate text-xs text-stone-500">
-            {row.original.items.map((i) => i.name).join(", ") || "No add-ons"}
+            {row.original.items.map((addonItem) => addonItem.name).join(", ") || "No add-ons"}
           </p>
         </div>
       ),
@@ -55,28 +55,28 @@ export function addonGroupColumns({
       header: "",
       enableHiding: false,
       cell: ({ row }) => {
-        const g = row.original;
-        const archived = Boolean(g.archivedAt);
+        const addonGroup = row.original;
+        const archived = Boolean(addonGroup.archivedAt);
         return (
           <RowActions
             items={[
               {
                 label: "Edit",
                 icon: <Pencil className="size-4" />,
-                onSelect: () => onEdit(g),
+                onSelect: () => onEdit(addonGroup),
                 hidden: archived,
               },
               {
                 label: "Archive",
                 icon: <Archive className="size-4" />,
-                onSelect: () => onArchive(g),
+                onSelect: () => onArchive(addonGroup),
                 danger: true,
                 hidden: archived,
               },
               {
                 label: "Restore",
                 icon: <ArchiveRestore className="size-4" />,
-                onSelect: () => onRestore(g),
+                onSelect: () => onRestore(addonGroup),
                 hidden: !archived,
               },
             ]}

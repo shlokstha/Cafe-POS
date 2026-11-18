@@ -20,22 +20,22 @@ interface StaffDialogProps {
   onClose: () => void;
 }
 
-export function StaffDialog({ open, member, onClose }: StaffDialogProps) {
-  const create = useCreateStaff();
-  const update = useUpdateStaff();
-  const pending = create.isPending || update.isPending;
+export function StaffDialog({ open: isStaffDialogOpen, member, onClose }: StaffDialogProps) {
+  const createStaffMutation = useCreateStaff();
+  const updateStaffMutation = useUpdateStaff();
+  const isSavingStaff = createStaffMutation.isPending || updateStaffMutation.isPending;
   return (
     <Dialog
-      open={open}
+      open={isStaffDialogOpen}
       onClose={onClose}
       title={member ? "Edit staff member" : "Add staff member"}
-      dismissible={!pending}
+      dismissible={!isSavingStaff}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
+          <Button variant="outline" onClick={onClose} disabled={isSavingStaff}>
             Cancel
           </Button>
-          <Button type="submit" form="staff-form" loading={pending}>
+          <Button type="submit" form="staff-form" loading={isSavingStaff}>
             {member ? "Save changes" : "Add staff member"}
           </Button>
         </>
@@ -44,7 +44,7 @@ export function StaffDialog({ open, member, onClose }: StaffDialogProps) {
       {member ? (
         <EditStaffForm key={member.id} member={member} onDone={onClose} />
       ) : (
-        <CreateStaffForm key={`new-${open}`} onDone={onClose} />
+        <CreateStaffForm key={`new-${isStaffDialogOpen}`} onDone={onClose} />
       )}
     </Dialog>
   );
@@ -56,7 +56,7 @@ function useAssignableRoles() {
 }
 
 function CreateStaffForm({ onDone }: { onDone: () => void }) {
-  const create = useCreateStaff();
+  const createStaffMutation = useCreateStaff();
   const roles = useAssignableRoles();
   const form = useForm<CreateStaffValues>({
     resolver: zodResolver(createStaffSchema),
@@ -64,8 +64,8 @@ function CreateStaffForm({ onDone }: { onDone: () => void }) {
   });
   const { errors } = form.formState;
 
-  const submit = form.handleSubmit((values) =>
-    create.mutate(values, {
+  const handleStaffSubmit = form.handleSubmit((values) =>
+    createStaffMutation.mutate(values, {
       onSuccess: onDone,
       onError: (err) => {
         if (!applyServerErrors(err, form.setError)) form.setError("root", { message: err.message });
@@ -74,7 +74,7 @@ function CreateStaffForm({ onDone }: { onDone: () => void }) {
   );
 
   return (
-    <form id="staff-form" onSubmit={submit} className="space-y-4" noValidate>
+    <form id="staff-form" onSubmit={handleStaffSubmit} className="space-y-4" noValidate>
       {errors.root && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {errors.root.message}
@@ -88,9 +88,9 @@ function CreateStaffForm({ onDone }: { onDone: () => void }) {
       </FormField>
       <FormField label="Role" error={errors.role?.message} required>
         <Select {...form.register("role")}>
-          {roles.map((r) => (
-            <option key={r} value={r}>
-              {ROLE_LABEL[r]}
+          {roles.map((role) => (
+            <option key={role} value={role}>
+              {ROLE_LABEL[role]}
             </option>
           ))}
         </Select>
@@ -109,7 +109,7 @@ function CreateStaffForm({ onDone }: { onDone: () => void }) {
 
 function EditStaffForm({ member, onDone }: { member: StaffMember; onDone: () => void }) {
   const { user } = useAuth();
-  const update = useUpdateStaff();
+  const updateStaffMutation = useUpdateStaff();
   const roles = useAssignableRoles();
   const isSelf = user?.id === member.id;
   const form = useForm<EditStaffValues>({
@@ -124,12 +124,12 @@ function EditStaffForm({ member, onDone }: { member: StaffMember; onDone: () => 
   const { errors, dirtyFields } = form.formState;
   const roleOptions = roles.includes(member.role) ? roles : [member.role, ...roles];
 
-  const submit = form.handleSubmit((values) => {
+  const handleStaffSubmit = form.handleSubmit((values) => {
     const body = Object.fromEntries(
-      (Object.keys(dirtyFields) as (keyof EditStaffValues)[]).map((k) => [k, values[k]]),
+      (Object.keys(dirtyFields) as (keyof EditStaffValues)[]).map((fieldName) => [fieldName, values[fieldName]]),
     ) as Partial<EditStaffValues>;
     if (!Object.keys(body).length) return onDone();
-    update.mutate(
+    updateStaffMutation.mutate(
       { id: member.id, body },
       {
         onSuccess: onDone,
@@ -142,7 +142,7 @@ function EditStaffForm({ member, onDone }: { member: StaffMember; onDone: () => 
   });
 
   return (
-    <form id="staff-form" onSubmit={submit} className="space-y-4" noValidate>
+    <form id="staff-form" onSubmit={handleStaffSubmit} className="space-y-4" noValidate>
       {errors.root && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {errors.root.message}
@@ -165,9 +165,9 @@ function EditStaffForm({ member, onDone }: { member: StaffMember; onDone: () => 
         required
       >
         <Select disabled={isSelf} {...form.register("role")}>
-          {roleOptions.map((r) => (
-            <option key={r} value={r} disabled={!roles.includes(r)}>
-              {ROLE_LABEL[r]}
+          {roleOptions.map((role) => (
+            <option key={role} value={role} disabled={!roles.includes(role)}>
+              {ROLE_LABEL[role]}
             </option>
           ))}
         </Select>

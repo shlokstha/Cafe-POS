@@ -15,7 +15,7 @@ import { usePayments } from "../hooks/use-payments";
 import { useStaffOptions } from "@/features/staff";
 import type { Payment } from "../types/payment.types";
 
-interface Filters extends Record<string, unknown> {
+interface PaymentFilters extends Record<string, unknown> {
   method?: PaymentMethod;
   receivedById?: string;
   from?: string;
@@ -25,14 +25,14 @@ interface Filters extends Record<string, unknown> {
 export default function PaymentsPage() {
   const { can } = useAuth();
   const { money, timeZone, today } = useFormatters();
-  const t = today();
-  const list = useListState<Filters>({
+  const todayDate = today();
+  const paymentListState = useListState<PaymentFilters>({
     sortBy: "createdAt",
     sortOrder: "desc",
-    filters: { from: t, to: t },
+    filters: { from: todayDate, to: todayDate },
   });
-  const query = usePayments(list.params);
-  const staff = useStaffOptions(can("staff:read"));
+  const paymentsQuery = usePayments(paymentListState.params);
+  const staffOptionsQuery = useStaffOptions(can("staff:read"));
   const [refunding, setRefunding] = useState<Payment | null>(null);
 
   const columns = useMemo(
@@ -45,9 +45,9 @@ export default function PaymentsPage() {
       }),
     [money, timeZone, can],
   );
-  const totals = query.data?.totals;
+  const totals = paymentsQuery.data?.totals;
   const net = totals ? Number(totals.collected) - Number(totals.refunded) : 0;
-  const hasDates = Boolean(list.filters.from && list.filters.to);
+  const hasDates = Boolean(paymentListState.filters.from && paymentListState.filters.to);
 
   return (
     <>
@@ -73,56 +73,56 @@ export default function PaymentsPage() {
       <DataTable
         caption="Payments"
         columns={columns}
-        data={query.data?.items}
-        meta={query.data?.meta}
-        isLoading={query.isLoading}
-        isFetching={query.isFetching}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        sorting={list.sorting}
-        onSortingChange={list.setSorting}
-        page={list.page}
-        onPageChange={list.setPage}
-        limit={list.limit}
-        onLimitChange={list.setLimit}
-        getRowId={(p) => p.id}
+        data={paymentsQuery.data?.items}
+        meta={paymentsQuery.data?.meta}
+        isLoading={paymentsQuery.isLoading}
+        isFetching={paymentsQuery.isFetching}
+        error={paymentsQuery.error}
+        onRetry={() => void paymentsQuery.refetch()}
+        sorting={paymentListState.sorting}
+        onSortingChange={paymentListState.setSorting}
+        page={paymentListState.page}
+        onPageChange={paymentListState.setPage}
+        limit={paymentListState.limit}
+        onLimitChange={paymentListState.setLimit}
+        getRowId={(payment) => payment.id}
         toolbar={({ columnToggle }) => (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <SearchInput
-                value={list.search}
-                onChange={list.setSearch}
+                value={paymentListState.search}
+                onChange={paymentListState.setSearch}
                 placeholder="Order number or reference"
               />
               <Select
                 aria-label="Payment method"
                 className="w-40"
-                value={list.filters.method ?? ""}
-                onChange={(e) =>
-                  list.setFilter(
+                value={paymentListState.filters.method ?? ""}
+                onChange={(event) =>
+                  paymentListState.setFilter(
                     "method",
-                    (e.target.value || undefined) as PaymentMethod | undefined,
+                    (event.target.value || undefined) as PaymentMethod | undefined,
                   )
                 }
               >
                 <option value="">All methods</option>
-                {(Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[]).map((m) => (
-                  <option key={m} value={m}>
-                    {PAYMENT_METHOD_LABEL[m]}
+                {(Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[]).map((paymentMethod) => (
+                  <option key={paymentMethod} value={paymentMethod}>
+                    {PAYMENT_METHOD_LABEL[paymentMethod]}
                   </option>
                 ))}
               </Select>
-              {staff.data && (
+              {staffOptionsQuery.data && (
                 <Select
                   aria-label="Received by"
                   className="w-44"
-                  value={list.filters.receivedById ?? ""}
-                  onChange={(e) => list.setFilter("receivedById", e.target.value || undefined)}
+                  value={paymentListState.filters.receivedById ?? ""}
+                  onChange={(event) => paymentListState.setFilter("receivedById", event.target.value || undefined)}
                 >
                   <option value="">All staff</option>
-                  {staff.data.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name}
+                  {staffOptionsQuery.data.map((staffOption) => (
+                    <option key={staffOption.id} value={staffOption.id}>
+                      {staffOption.name}
                     </option>
                   ))}
                 </Select>
@@ -131,11 +131,11 @@ export default function PaymentsPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <DateRangeFilter
-                today={t}
-                value={{ from: list.filters.from ?? t, to: list.filters.to ?? t }}
-                onChange={(r) => {
-                  list.setFilter("from", r.from);
-                  list.setFilter("to", r.to);
+                today={todayDate}
+                value={{ from: paymentListState.filters.from ?? todayDate, to: paymentListState.filters.to ?? todayDate }}
+                onChange={(dateRange) => {
+                  paymentListState.setFilter("from", dateRange.from);
+                  paymentListState.setFilter("to", dateRange.to);
                 }}
               />
               {hasDates && (
@@ -143,8 +143,8 @@ export default function PaymentsPage() {
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    list.setFilter("from", undefined);
-                    list.setFilter("to", undefined);
+                    paymentListState.setFilter("from", undefined);
+                    paymentListState.setFilter("to", undefined);
                   }}
                 >
                   All dates

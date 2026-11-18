@@ -18,7 +18,7 @@ const canWrite = authorize("menu:write");
 export const addonRoutes = Router();
 
 addonRoutes.get("/", canRead, validate({ query: addonListQuerySchema }), addons.listAddons);
-addonRoutes.get("/options", canRead, addons.addonOptions);
+addonRoutes.get("/options", canRead, addons.listAddonOptions);
 addonRoutes.post("/", canWrite, validate({ body: createAddonSchema }), addons.createAddon);
 addonRoutes.patch(
   "/:id",
@@ -35,21 +35,21 @@ addonGroupRoutes.get(
   "/",
   canRead,
   validate({ query: addonGroupListQuerySchema }),
-  addons.listGroups,
+  addons.listAddonGroups,
 );
-addonGroupRoutes.get("/options", canRead, addons.groupOptions);
-addonGroupRoutes.get("/:id", canRead, validateId, addons.getGroup);
+addonGroupRoutes.get("/options", canRead, addons.listAddonGroupOptions);
+addonGroupRoutes.get("/:id", canRead, validateId, addons.getAddonGroup);
 addonGroupRoutes.post(
   "/",
   canWrite,
   validate({ body: createAddonGroupSchema }),
-  addons.createGroup,
+  addons.createAddonGroup,
 );
 addonGroupRoutes.patch(
   "/:id",
   canWrite,
   validate({ params: uuidParam, body: updateAddonGroupSchema }),
-  addons.updateGroup,
+  addons.updateAddonGroup,
 );
-addonGroupRoutes.delete("/:id", canWrite, validateId, addons.archiveGroup);
-addonGroupRoutes.post("/:id/restore", canWrite, validateId, addons.restoreGroup);
+addonGroupRoutes.delete("/:id", canWrite, validateId, addons.archiveAddonGroup);
+addonGroupRoutes.post("/:id/restore", canWrite, validateId, addons.restoreAddonGroup);

@@ -13,12 +13,12 @@ paymentRoutes.get(
   "/",
   authorize("reports:read"),
   validate({ query: paymentListQuerySchema }),
-  payments.list,
+  payments.listPayments,
 );
 paymentRoutes.post(
   "/:id/refunds",
   sensitiveLimiter,
   authorize("payments:refund"),
   validate({ params: uuidParam, body: refundSchema }),
-  payments.refund,
+  payments.refundPayment,
 );

@@ -1,14 +1,14 @@
 import { EmptyState, ErrorState, PageLoader } from "@/components/feedback/states";
-import { FloorGrid, useFloor, type RestaurantTable } from "@/features/tables";
+import { TableSeatingGrid, useTableOccupancy, type RestaurantTable } from "@/features/tables";
 
-interface FloorPanelProps {
+interface TableSeatingPanelProps {
   selectedId: string | null;
   onSelect: (table: RestaurantTable) => void;
 }
 
 /** Live table map inside the POS: free tables start an order, occupied ones open theirs. */
-export function FloorPanel({ selectedId, onSelect }: FloorPanelProps) {
-  const floor = useFloor({ poll: true });
+export function TableSeatingPanel({ selectedId, onSelect }: TableSeatingPanelProps) {
+  const tableOccupancyQuery = useTableOccupancy({ poll: true });
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
@@ -28,17 +28,17 @@ export function FloorPanel({ selectedId, onSelect }: FloorPanelProps) {
           </span>
         </div>
       </div>
-      {floor.isLoading ? (
+      {tableOccupancyQuery.isLoading ? (
         <PageLoader />
-      ) : floor.error ? (
-        <ErrorState error={floor.error} onRetry={() => void floor.refetch()} />
-      ) : !floor.data?.length ? (
+      ) : tableOccupancyQuery.error ? (
+        <ErrorState error={tableOccupancyQuery.error} onRetry={() => void tableOccupancyQuery.refetch()} />
+      ) : !tableOccupancyQuery.data?.length ? (
         <EmptyState
           title="No tables configured"
           description="Add tables under Business → Tables."
         />
       ) : (
-        <FloorGrid tables={floor.data} selectedId={selectedId} onSelect={onSelect} />
+        <TableSeatingGrid tables={tableOccupancyQuery.data} selectedId={selectedId} onSelect={onSelect} />
       )}
     </div>
   );

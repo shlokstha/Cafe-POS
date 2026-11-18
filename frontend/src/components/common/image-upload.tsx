@@ -31,18 +31,18 @@ export function ImageUpload({
       ? "image/jpeg,image/png,image/webp"
       : "image/jpeg,image/png,image/webp,application/pdf";
 
-  const upload = async (file: File) => {
-    const form = new FormData();
-    form.append("file", file);
+  const uploadFile = async (file: File) => {
+    const uploadFormData = new FormData();
+    uploadFormData.append("file", file);
     setUploading(true);
     try {
-      const res = await apiClient.post<ApiResponse<UploadResult>>("/uploads", form, {
+      const response = await apiClient.post<ApiResponse<UploadResult>>("/uploads", uploadFormData, {
         headers: { "Content-Type": "multipart/form-data" },
         timeout: 60_000,
       });
-      onChange(res.data.data.url);
-    } catch (err) {
-      toast.error(toAppError(err).message);
+      onChange(response.data.data.url);
+    } catch (uploadError) {
+      toast.error(toAppError(uploadError).message);
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -78,9 +78,9 @@ export function ImageUpload({
           type="file"
           accept={accept}
           className="sr-only"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void upload(file);
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void uploadFile(file);
           }}
           aria-label={label}
         />

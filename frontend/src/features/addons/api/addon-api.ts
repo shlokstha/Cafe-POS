@@ -12,22 +12,22 @@ import type {
 export const addonKeys = {
   all: ["addons"] as const,
   lists: () => [...addonKeys.all, "list"] as const,
-  list: (params: AddonQueryParams) => [...addonKeys.lists(), params] as const,
+  list: (addonQueryParams: AddonQueryParams) => [...addonKeys.lists(), addonQueryParams] as const,
   options: () => [...addonKeys.all, "options"] as const,
 };
 
 export const addonGroupKeys = {
   all: ["addon-groups"] as const,
   lists: () => [...addonGroupKeys.all, "list"] as const,
-  list: (params: AddonGroupQueryParams) => [...addonGroupKeys.lists(), params] as const,
+  list: (addonGroupQueryParams: AddonGroupQueryParams) => [...addonGroupKeys.lists(), addonGroupQueryParams] as const,
   options: () => [...addonGroupKeys.all, "options"] as const,
   details: () => [...addonGroupKeys.all, "detail"] as const,
   detail: (id: string) => [...addonGroupKeys.details(), id] as const,
 };
 
 export const addonApi = {
-  list: (params: AddonQueryParams, signal?: AbortSignal) =>
-    getPage<Addon>("/addons", params, { signal }),
+  list: (addonQueryParams: AddonQueryParams, signal?: AbortSignal) =>
+    getPage<Addon>("/addons", addonQueryParams, { signal }),
   options: () => getData<Addon[]>("/addons/options"),
   create: (body: AddonPayload) => postData<Addon>("/addons", body),
   update: (id: string, body: Partial<AddonPayload>) => patchData<Addon>(`/addons/${id}`, body),
@@ -36,8 +36,8 @@ export const addonApi = {
 };
 
 export const addonGroupApi = {
-  list: (params: AddonGroupQueryParams, signal?: AbortSignal) =>
-    getPage<AddonGroup>("/addon-groups", params, { signal }),
+  list: (addonGroupQueryParams: AddonGroupQueryParams, signal?: AbortSignal) =>
+    getPage<AddonGroup>("/addon-groups", addonGroupQueryParams, { signal }),
   options: () => getData<AddonGroupOption[]>("/addon-groups/options"),
   get: (id: string) => getData<AddonGroup>(`/addon-groups/${id}`),
   create: (body: AddonGroupPayload) => postData<AddonGroup>("/addon-groups", body),

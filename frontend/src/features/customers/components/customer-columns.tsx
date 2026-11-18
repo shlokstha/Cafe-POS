@@ -4,12 +4,12 @@ import { RowActions } from "@/components/tables";
 import { formatDate } from "@/lib/format";
 import type { Customer } from "../types/customer.types";
 
-interface Handlers {
-  onView: (c: Customer) => void;
-  onEdit?: (c: Customer) => void;
+interface CustomerColumnsOptions {
+  onView: (customer: Customer) => void;
+  onEdit?: (customer: Customer) => void;
 }
 
-export function customerColumns({ onView, onEdit }: Handlers): ColumnDef<Customer, unknown>[] {
+export function customerColumns({ onView, onEdit }: CustomerColumnsOptions): ColumnDef<Customer, unknown>[] {
   return [
     {
       id: "name",

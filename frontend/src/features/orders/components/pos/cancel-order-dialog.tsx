@@ -3,7 +3,7 @@ import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormField } from "@/components/forms";
 import { Textarea } from "@/components/ui";
 
-interface Props {
+interface CancelOrderDialogProps {
   open: boolean;
   orderNumber: string;
   pending?: boolean;
@@ -12,10 +12,10 @@ interface Props {
 }
 
 /** Cancelling needs a manager-level permission and a reason; it is audit-logged. */
-export function CancelOrderDialog({ open, orderNumber, pending, onClose, onConfirm }: Props) {
+export function CancelOrderDialog({ open, orderNumber, pending, onClose, onConfirm }: CancelOrderDialogProps) {
   const [reason, setReason] = useState("");
-  const [touched, setTouched] = useState(false);
-  const valid = reason.trim().length >= 3;
+  const [isReasonTouched, setIsReasonTouched] = useState(false);
+  const isReasonValid = reason.trim().length >= 3;
   return (
     <ConfirmDialog
       open={open}
@@ -25,23 +25,23 @@ export function CancelOrderDialog({ open, orderNumber, pending, onClose, onConfi
       loading={pending}
       onClose={() => {
         setReason("");
-        setTouched(false);
+        setIsReasonTouched(false);
         onClose();
       }}
       onConfirm={() => {
-        setTouched(true);
-        if (valid) onConfirm(reason.trim());
+        setIsReasonTouched(true);
+        if (isReasonValid) onConfirm(reason.trim());
       }}
     >
       <FormField
         label="Reason"
         required
-        error={(touched || reason) && !valid ? "Give a reason (at least 3 characters)" : undefined}
+        error={(isReasonTouched || reason) && !isReasonValid ? "Give a reason (at least 3 characters)" : undefined}
       >
         <Textarea
           rows={2}
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(event) => setReason(event.target.value)}
           maxLength={300}
           autoFocus
         />

@@ -6,17 +6,17 @@ import { useFormatters } from "@/features/settings";
 import { useOpenShift } from "../hooks/use-payments";
 import { openShiftSchema, type OpenShiftValues } from "../schemas/payment-schema";
 
-export function OpenShiftDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function OpenShiftDialog({ open: isOpenShiftDialogOpen, onClose }: { open: boolean; onClose: () => void }) {
   const { symbol } = useFormatters();
-  const openShift = useOpenShift();
+  const openShiftMutation = useOpenShift();
   const form = useForm<OpenShiftValues>({
     resolver: zodResolver(openShiftSchema),
     defaultValues: { openingCash: "0.00", notes: "" },
   });
   const { errors } = form.formState;
 
-  const submit = form.handleSubmit((values) =>
-    openShift.mutate(
+  const handleOpenShiftSubmit = form.handleSubmit((values) =>
+    openShiftMutation.mutate(
       { openingCash: values.openingCash, notes: values.notes || null },
       {
         onSuccess: () => {
@@ -33,24 +33,24 @@ export function OpenShiftDialog({ open, onClose }: { open: boolean; onClose: () 
 
   return (
     <Dialog
-      open={open}
+      open={isOpenShiftDialogOpen}
       onClose={onClose}
       title="Open shift"
       description="Count the cash in the drawer before you start."
       size="sm"
-      dismissible={!openShift.isPending}
+      dismissible={!openShiftMutation.isPending}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={openShift.isPending}>
+          <Button variant="outline" onClick={onClose} disabled={openShiftMutation.isPending}>
             Cancel
           </Button>
-          <Button type="submit" form="open-shift-form" loading={openShift.isPending}>
+          <Button type="submit" form="open-shift-form" loading={openShiftMutation.isPending}>
             Open shift
           </Button>
         </>
       }
     >
-      <form id="open-shift-form" onSubmit={submit} className="space-y-4" noValidate>
+      <form id="open-shift-form" onSubmit={handleOpenShiftSubmit} className="space-y-4" noValidate>
         {errors.root && (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
             {errors.root.message}

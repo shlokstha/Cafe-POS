@@ -4,7 +4,7 @@ import { moneyString } from "@/lib/schema";
 export const expenseSchema = z.object({
   categoryId: z.string().min(1, "Choose a category"),
   description: z.string().trim().min(2, "Description is required").max(300),
-  amount: moneyString("Amount").refine((v) => Number(v) > 0, "Must be greater than zero"),
+  amount: moneyString("Amount").refine((inputValue) => Number(inputValue) > 0, "Must be greater than zero"),
   expenseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date"),
   paymentMethod: z.enum(["CASH", "CARD", "QR", "WALLET", "OTHER"]),
   vendor: z.string().trim().max(120),

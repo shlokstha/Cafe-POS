@@ -55,11 +55,11 @@ export const createProductSchema = z
     ...productFields,
     variants: z.array(inlineVariantSchema).max(20).default([]),
   })
-  .refine((v) => v.pricingMode === "BASE_PRICE" || v.variants.length > 0, {
+  .refine((productInput) => productInput.pricingMode === "BASE_PRICE" || productInput.variants.length > 0, {
     path: ["variants"],
     message: "Products that require a variant need at least one variant",
   })
-  .refine((v) => new Set(v.addonGroupIds).size === v.addonGroupIds.length, {
+  .refine((productInput) => new Set(productInput.addonGroupIds).size === productInput.addonGroupIds.length, {
     path: ["addonGroupIds"],
     message: "Add-on groups must be unique",
   });
@@ -82,7 +82,7 @@ export const updateProductSchema = z
     addonGroupIds: z.array(z.uuid()).max(30),
   })
   .partial()
-  .refine((v) => !v.addonGroupIds || new Set(v.addonGroupIds).size === v.addonGroupIds.length, {
+  .refine((productChanges) => !productChanges.addonGroupIds || new Set(productChanges.addonGroupIds).size === productChanges.addonGroupIds.length, {
     path: ["addonGroupIds"],
     message: "Add-on groups must be unique",
   });
@@ -144,101 +144,101 @@ type CatalogRow = Prisma.ProductGetPayload<{ include: typeof catalogInclude }>;
 
 // ─── DTOs ────────────────────────────────────────────────────────────────────
 
-export function toProductListDto(p: ProductListRow) {
+export function toProductListDto(product: ProductListRow) {
   return {
-    id: p.id,
-    name: p.name,
-    description: p.description,
-    imageUrl: p.imageUrl,
-    sku: p.sku,
-    category: p.category,
-    basePrice: toMoneyString(p.basePrice),
-    pricingMode: p.pricingMode,
-    isTaxable: p.isTaxable,
-    availableOrderTypes: p.availableOrderTypes,
-    isAvailable: p.isAvailable,
-    isActive: p.isActive,
-    displayOrder: p.displayOrder,
-    archivedAt: p.archivedAt,
-    variantCount: p._count.variants,
-    addonGroupCount: p._count.addonGroups,
-    createdAt: p.createdAt,
-    updatedAt: p.updatedAt,
+    id: product.id,
+    name: product.name,
+    description: product.description,
+    imageUrl: product.imageUrl,
+    sku: product.sku,
+    category: product.category,
+    basePrice: toMoneyString(product.basePrice),
+    pricingMode: product.pricingMode,
+    isTaxable: product.isTaxable,
+    availableOrderTypes: product.availableOrderTypes,
+    isAvailable: product.isAvailable,
+    isActive: product.isActive,
+    displayOrder: product.displayOrder,
+    archivedAt: product.archivedAt,
+    variantCount: product._count.variants,
+    addonGroupCount: product._count.addonGroups,
+    createdAt: product.createdAt,
+    updatedAt: product.updatedAt,
   };
 }
 
-export function toProductDetailDto(p: ProductDetailRow) {
+export function toProductDetailDto(product: ProductDetailRow) {
   return {
-    id: p.id,
-    name: p.name,
-    description: p.description,
-    imageUrl: p.imageUrl,
-    sku: p.sku,
-    categoryId: p.categoryId,
-    category: p.category,
-    basePrice: toMoneyString(p.basePrice),
-    pricingMode: p.pricingMode,
-    isTaxable: p.isTaxable,
-    availableOrderTypes: p.availableOrderTypes,
-    isAvailable: p.isAvailable,
-    isActive: p.isActive,
-    displayOrder: p.displayOrder,
-    archivedAt: p.archivedAt,
-    variants: p.variants.map((v) => ({
-      id: v.id,
-      name: v.name,
-      price: toMoneyString(v.price),
-      isDefault: v.isDefault,
-      isActive: v.isActive,
-      displayOrder: v.displayOrder,
+    id: product.id,
+    name: product.name,
+    description: product.description,
+    imageUrl: product.imageUrl,
+    sku: product.sku,
+    categoryId: product.categoryId,
+    category: product.category,
+    basePrice: toMoneyString(product.basePrice),
+    pricingMode: product.pricingMode,
+    isTaxable: product.isTaxable,
+    availableOrderTypes: product.availableOrderTypes,
+    isAvailable: product.isAvailable,
+    isActive: product.isActive,
+    displayOrder: product.displayOrder,
+    archivedAt: product.archivedAt,
+    variants: product.variants.map((variant) => ({
+      id: variant.id,
+      name: variant.name,
+      price: toMoneyString(variant.price),
+      isDefault: variant.isDefault,
+      isActive: variant.isActive,
+      displayOrder: variant.displayOrder,
     })),
-    addonGroups: p.addonGroups.map((g) => ({
-      addonGroupId: g.addonGroupId,
-      displayOrder: g.displayOrder,
-      name: g.addonGroup.name,
-      selectionType: g.addonGroup.selectionType,
-      isRequired: g.addonGroup.isRequired,
-      isActive: g.addonGroup.isActive && !g.addonGroup.archivedAt,
+    addonGroups: product.addonGroups.map((productAddonGroup) => ({
+      addonGroupId: productAddonGroup.addonGroupId,
+      displayOrder: productAddonGroup.displayOrder,
+      name: productAddonGroup.addonGroup.name,
+      selectionType: productAddonGroup.addonGroup.selectionType,
+      isRequired: productAddonGroup.addonGroup.isRequired,
+      isActive: productAddonGroup.addonGroup.isActive && !productAddonGroup.addonGroup.archivedAt,
     })),
-    createdAt: p.createdAt,
-    updatedAt: p.updatedAt,
+    createdAt: product.createdAt,
+    updatedAt: product.updatedAt,
   };
 }
 
-export function toCatalogDto(p: CatalogRow) {
+export function toCatalogDto(product: CatalogRow) {
   return {
-    id: p.id,
-    name: p.name,
-    description: p.description,
-    imageUrl: p.imageUrl,
-    categoryId: p.categoryId,
-    basePrice: toMoneyString(p.basePrice),
-    pricingMode: p.pricingMode,
-    isTaxable: p.isTaxable,
-    isAvailable: p.isAvailable,
-    availableOrderTypes: p.availableOrderTypes,
+    id: product.id,
+    name: product.name,
+    description: product.description,
+    imageUrl: product.imageUrl,
+    categoryId: product.categoryId,
+    basePrice: toMoneyString(product.basePrice),
+    pricingMode: product.pricingMode,
+    isTaxable: product.isTaxable,
+    isAvailable: product.isAvailable,
+    availableOrderTypes: product.availableOrderTypes,
     // BASE_PRICE products are sold without a variant, so the POS never offers one.
-    variants: (p.pricingMode === "VARIANT_REQUIRED" ? p.variants : []).map((v) => ({
-      id: v.id,
-      name: v.name,
-      price: toMoneyString(v.price),
-      isDefault: v.isDefault,
+    variants: (product.pricingMode === "VARIANT_REQUIRED" ? product.variants : []).map((variant) => ({
+      id: variant.id,
+      name: variant.name,
+      price: toMoneyString(variant.price),
+      isDefault: variant.isDefault,
     })),
-    addonGroups: p.addonGroups
-      .map(({ addonGroup: g }) => ({
-        id: g.id,
-        name: g.name,
-        selectionType: g.selectionType,
-        isRequired: g.isRequired,
-        minSelections: g.minSelections,
-        maxSelections: g.maxSelections,
-        addons: g.items.map((i) => ({
-          id: i.addon.id,
-          name: i.addon.name,
-          price: toMoneyString(i.addon.price),
-          isDefault: i.isDefault,
+    addonGroups: product.addonGroups
+      .map(({ addonGroup }) => ({
+        id: addonGroup.id,
+        name: addonGroup.name,
+        selectionType: addonGroup.selectionType,
+        isRequired: addonGroup.isRequired,
+        minSelections: addonGroup.minSelections,
+        maxSelections: addonGroup.maxSelections,
+        addons: addonGroup.items.map((addonGroupItem) => ({
+          id: addonGroupItem.addon.id,
+          name: addonGroupItem.addon.name,
+          price: toMoneyString(addonGroupItem.addon.price),
+          isDefault: addonGroupItem.isDefault,
         })),
       }))
-      .filter((g) => g.addons.length > 0),
+      .filter((addonGroup) => addonGroup.addons.length > 0),
   };
 }

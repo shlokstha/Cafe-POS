@@ -7,30 +7,30 @@ export const uuidParam = z.object({ id: z.uuid("Invalid id") });
 /** Non-negative money amount with at most 2 decimals, accepted as number or string. */
 export const moneySchema = z
   .union([z.number(), z.string().trim()])
-  .transform((v) => String(v))
-  .refine((v) => /^\d{1,10}(\.\d{1,2})?$/.test(v), {
+  .transform((value) => String(value))
+  .refine((value) => /^\d{1,10}(\.\d{1,2})?$/.test(value), {
     message: "Must be a non-negative amount with at most 2 decimal places",
   });
 
-export const positiveMoneySchema = moneySchema.refine((v) => Number(v) > 0, {
+export const positiveMoneySchema = moneySchema.refine((value) => Number(value) > 0, {
   message: "Must be greater than zero",
 });
 
 export const percentSchema = z
   .union([z.number(), z.string().trim()])
-  .transform((v) => String(v))
-  .refine((v) => /^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100, {
+  .transform((value) => String(value))
+  .refine((value) => /^\d{1,3}(\.\d{1,2})?$/.test(value) && Number(value) <= 100, {
     message: "Must be a percentage between 0 and 100 with at most 2 decimals",
   });
 
-export const optionalText = (max: number) =>
+export const optionalText = (maximumLength: number) =>
   z
     .string()
     .trim()
-    .max(max)
+    .max(maximumLength)
     .optional()
     .nullable()
-    .transform((v) => (v === "" ? null : v));
+    .transform((value) => (value === "" ? null : value));
 
 export const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 
@@ -39,7 +39,7 @@ export const assetUrl = z
   .string()
   .trim()
   .max(500)
-  .refine((v) => v.startsWith("/uploads/") || /^https?:\/\//.test(v), "Invalid file URL")
+  .refine((value) => value.startsWith("/uploads/") || /^https?:\/\//.test(value), "Invalid file URL")
   .optional()
   .nullable()
   .or(z.literal("").transform(() => null));
@@ -47,7 +47,7 @@ export const assetUrl = z
 export const orderTypeSchema = z.enum(["DINE_IN", "TAKEAWAY", "DELIVERY"]);
 export const paymentMethodSchema = z.enum(["CASH", "CARD", "QR", "WALLET", "OTHER"]);
 
-type WithoutDefault<T> = T extends z.ZodDefault<infer Inner> ? Inner : T;
+type SchemaWithoutDefault<T> = T extends z.ZodDefault<infer Inner> ? Inner : T;
 
 /**
  * PATCH version of a create schema: every field becomes optional and fields the client
@@ -59,11 +59,11 @@ export function updateSchema<S extends z.ZodRawShape>(schema: z.ZodObject<S>) {
   for (const [key, field] of Object.entries(schema.shape)) {
     shape[key] = z.optional(field instanceof z.ZodDefault ? field.unwrap() : field);
   }
-  return z.object(shape as { [K in keyof S]: z.ZodOptional<WithoutDefault<S[K]>> });
+  return z.object(shape as { [K in keyof S]: z.ZodOptional<SchemaWithoutDefault<S[K]>> });
 }
 
 /** Query-string boolean: accepts "true"/"false". */
-export const queryBoolean = z.enum(["true", "false"]).transform((v) => v === "true");
+export const queryBoolean = z.enum(["true", "false"]).transform((value) => value === "true");
 
 // ─── Lists ───────────────────────────────────────────────────────────────────
 

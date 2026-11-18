@@ -7,7 +7,7 @@ import type {
   PaymentStatus,
 } from "@/types/api";
 import type { BusinessSettings } from "@/features/settings";
-import type { DiscountTypeValue } from "./discount";
+import type { DiscountTypeValue } from "./discount.types";
 
 export type { DiscountTypeValue };
 

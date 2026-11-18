@@ -10,21 +10,21 @@ import { useCreateProduct, useProduct, useUpdateProduct } from "../hooks/use-pro
 import type { ProductFormValues } from "../schemas/product-schema";
 import type { ProductPayload } from "../types/product.types";
 
-function toPayload(v: ProductFormValues): ProductPayload {
+function toProductPayload(formValues: ProductFormValues): ProductPayload {
   return {
-    name: v.name,
-    description: v.description || null,
-    sku: v.sku || null,
-    categoryId: v.categoryId,
-    basePrice: v.basePrice,
-    pricingMode: v.pricingMode,
-    isTaxable: v.isTaxable,
-    availableOrderTypes: v.availableOrderTypes,
-    isAvailable: v.isAvailable,
-    isActive: v.isActive,
-    displayOrder: v.displayOrder,
-    imageUrl: v.imageUrl,
-    addonGroupIds: v.addonGroupIds,
+    name: formValues.name,
+    description: formValues.description || null,
+    sku: formValues.sku || null,
+    categoryId: formValues.categoryId,
+    basePrice: formValues.basePrice,
+    pricingMode: formValues.pricingMode,
+    isTaxable: formValues.isTaxable,
+    availableOrderTypes: formValues.availableOrderTypes,
+    isAvailable: formValues.isAvailable,
+    isActive: formValues.isActive,
+    displayOrder: formValues.displayOrder,
+    imageUrl: formValues.imageUrl,
+    addonGroupIds: formValues.addonGroupIds,
   };
 }
 
@@ -32,16 +32,16 @@ export default function ProductFormPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const isNew = !id;
-  const query = useProduct(id);
-  const create = useCreateProduct();
-  const update = useUpdateProduct();
-  const pending = create.isPending || update.isPending;
+  const productQuery = useProduct(id);
+  const createProductMutation = useCreateProduct();
+  const updateProductMutation = useUpdateProduct();
+  const isSavingProduct = createProductMutation.isPending || updateProductMutation.isPending;
 
-  if (!isNew && query.isLoading) return <PageLoader />;
-  if (!isNew && query.error)
-    return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (!isNew && productQuery.isLoading) return <PageLoader />;
+  if (!isNew && productQuery.error)
+    return <ErrorState error={productQuery.error} onRetry={() => void productQuery.refetch()} />;
 
-  const product = query.data ?? null;
+  const product = productQuery.data ?? null;
   const archived = Boolean(product?.archivedAt);
 
   return (
@@ -62,10 +62,10 @@ export default function ProductFormPage() {
         }
         actions={
           <>
-            <Button variant="outline" onClick={() => navigate("/products")} disabled={pending}>
+            <Button variant="outline" onClick={() => navigate("/products")} disabled={isSavingProduct}>
               Cancel
             </Button>
-            <Button type="submit" form="product-form" loading={pending} disabled={archived}>
+            <Button type="submit" form="product-form" loading={isSavingProduct} disabled={archived}>
               {isNew ? "Create product" : "Save changes"}
             </Button>
           </>
@@ -81,19 +81,19 @@ export default function ProductFormPage() {
               form.setError("root", { message: (err as Error).message });
           };
           if (id) {
-            update.mutate({ id, body: toPayload(values) }, { onError });
+            updateProductMutation.mutate({ id, body: toProductPayload(values) }, { onError });
           } else {
             const variants =
               values.pricingMode === "VARIANT_REQUIRED"
-                ? values.variants.map((v, i) => ({
-                    name: v.name,
-                    price: v.price,
-                    isDefault: i === values.defaultVariantIndex,
+                ? values.variants.map((variantValues, itemIndex) => ({
+                    name: variantValues.name,
+                    price: variantValues.price,
+                    isDefault: itemIndex === values.defaultVariantIndex,
                   }))
                 : [];
-            create.mutate(
-              { ...toPayload(values), variants },
-              { onSuccess: (p) => navigate(`/products/${p.id}`, { replace: true }), onError },
+            createProductMutation.mutate(
+              { ...toProductPayload(values), variants },
+              { onSuccess: (product) => navigate(`/products/${product.id}`, { replace: true }), onError },
             );
           }
         }}

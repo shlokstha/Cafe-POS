@@ -5,16 +5,16 @@ import type { ReportRange } from "../types/report.types";
 import { CashierTable } from "./cashier-table";
 
 export function CashiersTab({ range }: { range: ReportRange }) {
-  const query = useCashierReport(range);
-  if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
-  const rows = query.data ?? [];
+  const cashierReportQuery = useCashierReport(range);
+  if (cashierReportQuery.error) return <ErrorState error={cashierReportQuery.error} onRetry={() => void cashierReportQuery.refetch()} />;
+  const rows = cashierReportQuery.data ?? [];
   return (
     <Card>
       <CardHeader
         title="Staff summary"
         description="Orders and net sales are credited to the staff member who created the order; collections to whoever took the payment."
       />
-      {query.isLoading ? (
+      {cashierReportQuery.isLoading ? (
         <CardBody>
           <Skeleton className="h-40 w-full" />
         </CardBody>

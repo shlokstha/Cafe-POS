@@ -18,32 +18,32 @@ interface RefundDialogProps {
 /** Issues a full or partial refund against one payment. Requires payments:refund on the server. */
 export function RefundDialog({ payment, onClose }: RefundDialogProps) {
   const { money, symbol } = useFormatters();
-  const refund = useRefundPayment();
-  const keyRef = useRef(newIdempotencyKey());
-  const refundable = payment
+  const refundPaymentMutation = useRefundPayment();
+  const refundIdempotencyKeyRef = useRef(newIdempotencyKey());
+  const refundableAmount = payment
     ? (Number(payment.amount) - Number(payment.amountRefunded)).toFixed(2)
     : "0.00";
 
   const form = useForm<RefundFormValues>({
     resolver: zodResolver(refundSchema),
-    defaultValues: { amount: refundable, method: payment?.method ?? "CASH", reason: "" },
+    defaultValues: { amount: refundableAmount, method: payment?.method ?? "CASH", reason: "" },
   });
 
   useEffect(() => {
     if (payment) {
-      keyRef.current = newIdempotencyKey();
-      form.reset({ amount: refundable, method: payment.method, reason: "" });
+      refundIdempotencyKeyRef.current = newIdempotencyKey();
+      form.reset({ amount: refundableAmount, method: payment.method, reason: "" });
     }
-  }, [payment, refundable, form]);
+  }, [payment, refundableAmount, form]);
 
-  const submit = form.handleSubmit((values) => {
+  const handleRefundSubmit = form.handleSubmit((values) => {
     if (!payment) return;
-    if (Number(values.amount) > Number(refundable)) {
-      form.setError("amount", { message: `Cannot exceed ${money(refundable)}` });
+    if (Number(values.amount) > Number(refundableAmount)) {
+      form.setError("amount", { message: `Cannot exceed ${money(refundableAmount)}` });
       return;
     }
-    refund.mutate(
-      { paymentId: payment.id, body: { ...values, idempotencyKey: keyRef.current } },
+    refundPaymentMutation.mutate(
+      { paymentId: payment.id, body: { ...values, idempotencyKey: refundIdempotencyKeyRef.current } },
       {
         onSuccess: onClose,
         onError: (err) => {
@@ -62,23 +62,23 @@ export function RefundDialog({ payment, onClose }: RefundDialogProps) {
       title="Refund payment"
       description={
         payment
-          ? `${PAYMENT_METHOD_LABEL[payment.method]} payment of ${money(payment.amount)}${payment.orderNumber ? ` · ${payment.orderNumber}` : ""}. Refundable: ${money(refundable)}`
+          ? `${PAYMENT_METHOD_LABEL[payment.method]} payment of ${money(payment.amount)}${payment.orderNumber ? ` · ${payment.orderNumber}` : ""}. Refundable: ${money(refundableAmount)}`
           : undefined
       }
       size="sm"
-      dismissible={!refund.isPending}
+      dismissible={!refundPaymentMutation.isPending}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={refund.isPending}>
+          <Button variant="outline" onClick={onClose} disabled={refundPaymentMutation.isPending}>
             Cancel
           </Button>
-          <Button variant="danger" type="submit" form="refund-form" loading={refund.isPending}>
+          <Button variant="danger" type="submit" form="refund-form" loading={refundPaymentMutation.isPending}>
             Issue refund
           </Button>
         </>
       }
     >
-      <form id="refund-form" onSubmit={submit} className="space-y-4" noValidate>
+      <form id="refund-form" onSubmit={handleRefundSubmit} className="space-y-4" noValidate>
         {errors.root && (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
             {errors.root.message}

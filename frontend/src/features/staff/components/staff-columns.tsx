@@ -6,14 +6,14 @@ import { Badge } from "@/components/ui";
 import { formatDateTime } from "@/lib/format";
 import type { StaffMember } from "../types/staff.types";
 
-interface Handlers {
+interface StaffColumnsOptions {
   /** Whether the current user may manage this row (role rules); self-edits limited separately. */
-  canManageRow: (m: StaffMember) => boolean;
+  canManageRow: (staffMember: StaffMember) => boolean;
   currentUserId?: string;
   timeZone?: string;
-  onEdit: (m: StaffMember) => void;
-  onResetPassword: (m: StaffMember) => void;
-  onToggleActive: (m: StaffMember) => void;
+  onEdit: (staffMember: StaffMember) => void;
+  onResetPassword: (staffMember: StaffMember) => void;
+  onToggleActive: (staffMember: StaffMember) => void;
 }
 
 export function staffColumns({
@@ -23,7 +23,7 @@ export function staffColumns({
   onEdit,
   onResetPassword,
   onToggleActive,
-}: Handlers): ColumnDef<StaffMember, unknown>[] {
+}: StaffColumnsOptions): ColumnDef<StaffMember, unknown>[] {
   return [
     {
       id: "name",
@@ -76,30 +76,30 @@ export function staffColumns({
       header: "",
       enableHiding: false,
       cell: ({ row }) => {
-        const m = row.original;
-        const isSelf = m.id === currentUserId;
-        const manage = canManageRow(m);
+        const staffMember = row.original;
+        const isSelf = staffMember.id === currentUserId;
+        const canManageStaffMember = canManageRow(staffMember);
         return (
           <RowActions
             items={[
               {
                 label: "Edit",
                 icon: <Pencil className="size-4" />,
-                onSelect: () => onEdit(m),
-                hidden: !manage && !isSelf,
+                onSelect: () => onEdit(staffMember),
+                hidden: !canManageStaffMember && !isSelf,
               },
               {
                 label: "Reset password",
                 icon: <KeyRound className="size-4" />,
-                onSelect: () => onResetPassword(m),
-                hidden: !manage || isSelf,
+                onSelect: () => onResetPassword(staffMember),
+                hidden: !canManageStaffMember || isSelf,
               },
               {
-                label: m.isActive ? "Deactivate" : "Activate",
-                icon: m.isActive ? <UserX className="size-4" /> : <UserCheck className="size-4" />,
-                onSelect: () => onToggleActive(m),
-                danger: m.isActive,
-                hidden: !manage || isSelf,
+                label: staffMember.isActive ? "Deactivate" : "Activate",
+                icon: staffMember.isActive ? <UserX className="size-4" /> : <UserCheck className="size-4" />,
+                onSelect: () => onToggleActive(staffMember),
+                danger: staffMember.isActive,
+                hidden: !canManageStaffMember || isSelf,
               },
             ]}
           />

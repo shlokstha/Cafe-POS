@@ -11,9 +11,9 @@ import {
 export const reportRoutes = Router();
 
 reportRoutes.use(authorize("reports:read"));
-reportRoutes.get("/profit-loss", validate({ query: rangeQuerySchema }), reports.profitLoss);
-reportRoutes.get("/dashboard", validate({ query: rangeQuerySchema }), reports.dashboard);
-reportRoutes.get("/sales", validate({ query: salesQuerySchema }), reports.sales);
-reportRoutes.get("/products", validate({ query: productReportQuerySchema }), reports.products);
-reportRoutes.get("/payments", validate({ query: rangeQuerySchema }), reports.payments);
-reportRoutes.get("/cashiers", validate({ query: rangeQuerySchema }), reports.cashiers);
+reportRoutes.get("/profit-loss", validate({ query: rangeQuerySchema }), reports.getProfitLossReport);
+reportRoutes.get("/dashboard", validate({ query: rangeQuerySchema }), reports.getDashboardReport);
+reportRoutes.get("/sales", validate({ query: salesQuerySchema }), reports.getSalesReport);
+reportRoutes.get("/products", validate({ query: productReportQuerySchema }), reports.getProductReport);
+reportRoutes.get("/payments", validate({ query: rangeQuerySchema }), reports.getPaymentReport);
+reportRoutes.get("/cashiers", validate({ query: rangeQuerySchema }), reports.getCashierReport);

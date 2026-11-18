@@ -18,45 +18,45 @@ import {
 } from "../hooks/use-products";
 import type { ProductListItem } from "../types/product.types";
 
-type Filters = {
+type ProductFilters = {
   archived: boolean;
   categoryId?: string;
   isActive?: boolean;
   isAvailable?: boolean;
 };
 
-const boolValue = (v: boolean | undefined) => (v === undefined ? "" : String(v));
-const parseBool = (v: string) => (v === "" ? undefined : v === "true");
+const serializeBooleanFilter = (filterValue: boolean | undefined) => (filterValue === undefined ? "" : String(filterValue));
+const parseBooleanFilter = (inputValue: string) => (inputValue === "" ? undefined : inputValue === "true");
 
 export default function ProductsPage() {
   const navigate = useNavigate();
   const { money } = useFormatters();
-  const categories = useCategoryOptions();
-  const list = useListState<Filters>({ sortBy: "name", filters: { archived: false } });
-  const query = useProducts(list.params);
-  const archive = useArchiveProduct();
-  const restore = useRestoreProduct();
-  const availability = useSetAvailability();
-  const [archiving, setArchiving] = useState<ProductListItem | null>(null);
+  const categoryOptionsQuery = useCategoryOptions();
+  const productListState = useListState<ProductFilters>({ sortBy: "name", filters: { archived: false } });
+  const productsQuery = useProducts(productListState.params);
+  const archiveProductMutation = useArchiveProduct();
+  const restoreProductMutation = useRestoreProduct();
+  const setAvailabilityMutation = useSetAvailability();
+  const [productToArchive, setProductToArchive] = useState<ProductListItem | null>(null);
 
   const columns = useMemo(
     () =>
       productsColumns({
         money,
-        onEdit: (p) => navigate(`/products/${p.id}`),
-        onToggleAvailability: (p) =>
-          availability.mutate({ ids: [p.id], isAvailable: !p.isAvailable }),
-        onArchive: setArchiving,
-        onRestore: (p) => restore.mutate(p.id),
+        onEdit: (product) => navigate(`/products/${product.id}`),
+        onToggleAvailability: (product) =>
+          setAvailabilityMutation.mutate({ ids: [product.id], isAvailable: !product.isAvailable }),
+        onArchive: setProductToArchive,
+        onRestore: (product) => restoreProductMutation.mutate(product.id),
       }),
-    [money, navigate, availability, restore],
+    [money, navigate, setAvailabilityMutation, restoreProductMutation],
   );
 
   const filtered = Boolean(
-    list.search ||
-      list.filters.categoryId ||
-      list.filters.isActive !== undefined ||
-      list.filters.isAvailable !== undefined,
+    productListState.search ||
+      productListState.filters.categoryId ||
+      productListState.filters.isActive !== undefined ||
+      productListState.filters.isAvailable !== undefined,
   );
 
   return (
@@ -74,32 +74,32 @@ export default function ProductsPage() {
       <DataTable
         caption="Products"
         columns={columns}
-        data={query.data?.items}
-        meta={query.data?.meta}
-        isLoading={query.isLoading}
-        isFetching={query.isFetching}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        sorting={list.sorting}
-        onSortingChange={list.setSorting}
-        page={list.page}
-        onPageChange={list.setPage}
-        limit={list.limit}
-        onLimitChange={list.setLimit}
-        getRowId={(p) => p.id}
-        onRowClick={(p) => !p.archivedAt && navigate(`/products/${p.id}`)}
+        data={productsQuery.data?.items}
+        meta={productsQuery.data?.meta}
+        isLoading={productsQuery.isLoading}
+        isFetching={productsQuery.isFetching}
+        error={productsQuery.error}
+        onRetry={() => void productsQuery.refetch()}
+        sorting={productListState.sorting}
+        onSortingChange={productListState.setSorting}
+        page={productListState.page}
+        onPageChange={productListState.setPage}
+        limit={productListState.limit}
+        onLimitChange={productListState.setLimit}
+        getRowId={(product) => product.id}
+        onRowClick={(product) => !product.archivedAt && navigate(`/products/${product.id}`)}
         bulkActions={
-          list.filters.archived
+          productListState.filters.archived
             ? undefined
             : (selected, clear) => (
                 <>
                   <Button
                     size="sm"
                     variant="outline"
-                    loading={availability.isPending}
+                    loading={setAvailabilityMutation.isPending}
                     onClick={() =>
-                      availability.mutate(
-                        { ids: selected.map((p) => p.id), isAvailable: false },
+                      setAvailabilityMutation.mutate(
+                        { ids: selected.map((product) => product.id), isAvailable: false },
                         { onSettled: clear },
                       )
                     }
@@ -110,10 +110,10 @@ export default function ProductsPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    loading={availability.isPending}
+                    loading={setAvailabilityMutation.isPending}
                     onClick={() =>
-                      availability.mutate(
-                        { ids: selected.map((p) => p.id), isAvailable: true },
+                      setAvailabilityMutation.mutate(
+                        { ids: selected.map((product) => product.id), isAvailable: true },
                         { onSettled: clear },
                       )
                     }
@@ -127,28 +127,28 @@ export default function ProductsPage() {
         toolbar={({ columnToggle }) => (
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput
-              value={list.search}
-              onChange={list.setSearch}
+              value={productListState.search}
+              onChange={productListState.setSearch}
               placeholder="Search name or SKU"
             />
             <Select
               aria-label="Filter by category"
               className="w-full sm:w-44"
-              value={list.filters.categoryId ?? ""}
-              onChange={(e) => list.setFilter("categoryId", e.target.value || undefined)}
+              value={productListState.filters.categoryId ?? ""}
+              onChange={(event) => productListState.setFilter("categoryId", event.target.value || undefined)}
             >
               <option value="">All categories</option>
-              {categories.data?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
+              {categoryOptionsQuery.data?.map((categoryOption) => (
+                <option key={categoryOption.id} value={categoryOption.id}>
+                  {categoryOption.name}
                 </option>
               ))}
             </Select>
             <Select
               aria-label="Filter by status"
               className="w-full sm:w-36"
-              value={boolValue(list.filters.isActive)}
-              onChange={(e) => list.setFilter("isActive", parseBool(e.target.value))}
+              value={serializeBooleanFilter(productListState.filters.isActive)}
+              onChange={(event) => productListState.setFilter("isActive", parseBooleanFilter(event.target.value))}
             >
               <option value="">Any status</option>
               <option value="true">Active</option>
@@ -157,8 +157,8 @@ export default function ProductsPage() {
             <Select
               aria-label="Filter by availability"
               className="w-full sm:w-40"
-              value={boolValue(list.filters.isAvailable)}
-              onChange={(e) => list.setFilter("isAvailable", parseBool(e.target.value))}
+              value={serializeBooleanFilter(productListState.filters.isAvailable)}
+              onChange={(event) => productListState.setFilter("isAvailable", parseBooleanFilter(event.target.value))}
             >
               <option value="">Any availability</option>
               <option value="true">Available</option>
@@ -166,8 +166,8 @@ export default function ProductsPage() {
             </Select>
             <SegmentedControl<"active" | "archived">
               ariaLabel="Product view"
-              value={list.filters.archived ? "archived" : "active"}
-              onChange={(v) => list.setFilter("archived", v === "archived")}
+              value={productListState.filters.archived ? "archived" : "active"}
+              onChange={(archiveView) => productListState.setFilter("archived", archiveView === "archived")}
               options={[
                 { value: "active", label: "Current" },
                 { value: "archived", label: "Archived" },
@@ -183,7 +183,7 @@ export default function ProductsPage() {
               filtered ? "Try different filters." : "Create your first product to start selling."
             }
             action={
-              !filtered && !list.filters.archived ? (
+              !filtered && !productListState.filters.archived ? (
                 <Button size="sm" onClick={() => navigate("/products/new")}>
                   New product
                 </Button>
@@ -193,19 +193,19 @@ export default function ProductsPage() {
         }
       />
       <ConfirmDialog
-        open={Boolean(archiving)}
+        open={Boolean(productToArchive)}
         title="Archive product?"
         description={
           <>
-            “{archiving?.name}” will be removed from the POS. Historical orders and receipts keep
+            “{productToArchive?.name}” will be removed from the POS. Historical orders and receipts keep
             their recorded name and price. You can restore it later.
           </>
         }
         confirmLabel="Archive"
-        loading={archive.isPending}
-        onClose={() => setArchiving(null)}
+        loading={archiveProductMutation.isPending}
+        onClose={() => setProductToArchive(null)}
         onConfirm={() =>
-          archiving && archive.mutate(archiving.id, { onSettled: () => setArchiving(null) })
+          productToArchive && archiveProductMutation.mutate(productToArchive.id, { onSettled: () => setProductToArchive(null) })
         }
       />
     </>

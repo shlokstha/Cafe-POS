@@ -16,21 +16,21 @@ export function CloseShiftDialog({
   onClose: () => void;
 }) {
   const { symbol, money } = useFormatters();
-  const closeShift = useCloseShift();
+  const closeShiftMutation = useCloseShift();
   const form = useForm<CloseShiftValues>({
     resolver: zodResolver(closeShiftSchema),
     defaultValues: { closingCash: "", notes: "" },
   });
   const { errors } = form.formState;
-  const counted = form.watch("closingCash");
+  const countedCash = form.watch("closingCash");
   const variance =
-    summary && counted && /^\d+(\.\d{1,2})?$/.test(counted)
-      ? Number(counted) - Number(summary.expectedCash)
+    summary && countedCash && /^\d+(\.\d{1,2})?$/.test(countedCash)
+      ? Number(countedCash) - Number(summary.expectedCash)
       : null;
 
-  const submit = form.handleSubmit((values) => {
+  const handleCloseShiftSubmit = form.handleSubmit((values) => {
     if (!summary) return;
-    closeShift.mutate(
+    closeShiftMutation.mutate(
       { id: summary.shift.id, closingCash: values.closingCash, notes: values.notes || null },
       {
         onSuccess: () => {
@@ -52,17 +52,17 @@ export function CloseShiftDialog({
       title="Close shift"
       description="Count the drawer and record the amount. Any difference is saved as variance."
       size="lg"
-      dismissible={!closeShift.isPending}
+      dismissible={!closeShiftMutation.isPending}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={closeShift.isPending}>
+          <Button variant="outline" onClick={onClose} disabled={closeShiftMutation.isPending}>
             Cancel
           </Button>
           <Button
             type="submit"
             form="close-shift-form"
             variant="secondary"
-            loading={closeShift.isPending}
+            loading={closeShiftMutation.isPending}
           >
             Close shift
           </Button>
@@ -70,7 +70,7 @@ export function CloseShiftDialog({
       }
     >
       {summary && <ShiftSummaryView summary={summary} />}
-      <form id="close-shift-form" onSubmit={submit} className="mt-5 space-y-4" noValidate>
+      <form id="close-shift-form" onSubmit={handleCloseShiftSubmit} className="mt-5 space-y-4" noValidate>
         {errors.root && (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
             {errors.root.message}

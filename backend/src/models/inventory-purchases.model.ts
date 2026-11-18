@@ -15,7 +15,7 @@ export const createInventoryPurchaseSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{1,9}(\.\d{1,3})?$/)
-    .refine((v) => !/^0+(\.0+)?$/.test(v), "Quantity must be positive"),
+    .refine((purchaseQuantity) => !/^0+(\.0+)?$/.test(purchaseQuantity), "Quantity must be positive"),
   // Legacy clients may still send a unit; the simplified form only needs quantity.
   unit: z.string().trim().max(30).optional(),
   unitCost: z
@@ -42,7 +42,7 @@ export const inventoryPurchaseListQuerySchema = listQuerySchema(
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
   })
-  .refine((v) => !v.from || !v.to || v.from <= v.to, {
+  .refine((purchaseQuery) => !purchaseQuery.from || !purchaseQuery.to || purchaseQuery.from <= purchaseQuery.to, {
     path: ["to"],
     message: "End date must be on or after start date",
   });
@@ -56,21 +56,21 @@ type InventoryPurchaseRow = Prisma.InventoryPurchaseGetPayload<{
 }>;
 export const toPurchaseDate = (day: string) => new Date(`${day}T00:00:00.000Z`);
 
-export function toInventoryPurchaseDto(p: InventoryPurchaseRow) {
+export function toInventoryPurchaseDto(purchase: InventoryPurchaseRow) {
   return {
-    id: p.id,
-    itemName: p.itemName,
-    quantity: p.quantity.toString(),
-    unit: p.unit,
-    unitCost: toMoneyString(p.unitCost),
-    totalCost: toMoneyString(p.totalCost),
-    purchaseDate: p.purchaseDate.toISOString().slice(0, 10),
-    paymentMethod: p.paymentMethod,
-    vendor: p.vendor,
-    notes: p.notes,
-    receiptUrl: p.receiptUrl,
-    createdBy: p.createdBy,
-    createdAt: p.createdAt,
-    updatedAt: p.updatedAt,
+    id: purchase.id,
+    itemName: purchase.itemName,
+    quantity: purchase.quantity.toString(),
+    unit: purchase.unit,
+    unitCost: toMoneyString(purchase.unitCost),
+    totalCost: toMoneyString(purchase.totalCost),
+    purchaseDate: purchase.purchaseDate.toISOString().slice(0, 10),
+    paymentMethod: purchase.paymentMethod,
+    vendor: purchase.vendor,
+    notes: purchase.notes,
+    receiptUrl: purchase.receiptUrl,
+    createdBy: purchase.createdBy,
+    createdAt: purchase.createdAt,
+    updatedAt: purchase.updatedAt,
   };
 }

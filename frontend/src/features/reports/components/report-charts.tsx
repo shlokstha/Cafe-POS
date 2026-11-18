@@ -19,18 +19,18 @@ import { Skeleton } from "@/components/ui";
  * hairline solid gridlines, tooltips on hover, and a table/summary rendered alongside.
  */
 export const CHART_COLOR = "#b45309"; // brand-600
-const GRID = "#e7e5e4"; // stone-200
-const TICK = { fill: "#78716c", fontSize: 12 }; // stone-500
+const CHART_GRID_COLOR = "#e7e5e4"; // stone-200
+const CHART_TICK_STYLE = { fill: "#78716c", fontSize: 12 }; // stone-500
 
-const compact = (v: number) =>
-  new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v);
+const formatCompactNumber = (value: number) =>
+  new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 
 export interface ChartDatum {
   label: string;
   value: number;
 }
 
-function TooltipBox({
+function ReportChartTooltip({
   active,
   payload,
   format,
@@ -38,34 +38,34 @@ function TooltipBox({
 }: {
   active?: boolean;
   payload?: { payload: ChartDatum }[];
-  format: (v: number) => string;
+  format: (value: number) => string;
   valueLabel: string;
 }) {
-  const d = payload?.[0]?.payload;
-  if (!active || !d) return null;
+  const chartDatum = payload?.[0]?.payload;
+  if (!active || !chartDatum) return null;
   return (
     <div className="rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs shadow-md">
-      <p className="font-medium text-stone-900">{d.label}</p>
+      <p className="font-medium text-stone-900">{chartDatum.label}</p>
       <p className="mt-0.5 flex items-center gap-1.5 text-stone-600">
         <span className="size-2 rounded-full" style={{ background: CHART_COLOR }} aria-hidden />
         {valueLabel}:{" "}
-        <span className="font-medium text-stone-900 tabular-nums">{format(d.value)}</span>
+        <span className="font-medium text-stone-900 tabular-nums">{format(chartDatum.value)}</span>
       </p>
     </div>
   );
 }
 
-interface ChartProps {
+interface ReportChartProps {
   data: ChartDatum[];
   ariaLabel: string;
   valueLabel: string;
-  format: (v: number) => string;
+  format: (value: number) => string;
   height?: number;
   isLoading?: boolean;
   emptyText?: string;
 }
 
-function Frame({
+function ReportChartFrame({
   isLoading,
   empty,
   emptyText,
@@ -90,17 +90,17 @@ function Frame({
 }
 
 export function TrendChart({
-  data,
+  data: chartData,
   ariaLabel,
   valueLabel,
   format,
   height = 260,
   isLoading,
   emptyText,
-}: ChartProps) {
-  const empty = data.length === 0 || data.every((d) => d.value === 0);
+}: ReportChartProps) {
+  const empty = chartData.length === 0 || chartData.every((chartDatum) => chartDatum.value === 0);
   return (
-    <Frame
+    <ReportChartFrame
       isLoading={isLoading}
       empty={empty}
       emptyText={emptyText}
@@ -108,19 +108,19 @@ export function TrendChart({
       ariaLabel={ariaLabel}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke={GRID} vertical={false} />
+        <AreaChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke={CHART_GRID_COLOR} vertical={false} />
           <XAxis
             dataKey="label"
-            tick={TICK}
+            tick={CHART_TICK_STYLE}
             tickLine={false}
-            axisLine={{ stroke: GRID }}
+            axisLine={{ stroke: CHART_GRID_COLOR }}
             minTickGap={16}
           />
-          <YAxis tick={TICK} tickLine={false} axisLine={false} tickFormatter={compact} width={48} />
+          <YAxis tick={CHART_TICK_STYLE} tickLine={false} axisLine={false} tickFormatter={formatCompactNumber} width={48} />
           <Tooltip
             cursor={{ stroke: "#a8a29e", strokeWidth: 1 }}
-            content={<TooltipBox format={format} valueLabel={valueLabel} />}
+            content={<ReportChartTooltip format={format} valueLabel={valueLabel} />}
           />
           <Area
             type="monotone"
@@ -130,7 +130,7 @@ export function TrendChart({
             fill={CHART_COLOR}
             fillOpacity={0.1}
             dot={
-              data.length <= 31
+              chartData.length <= 31
                 ? { r: 4, fill: CHART_COLOR, stroke: "#fff", strokeWidth: 2 }
                 : false
             }
@@ -139,23 +139,23 @@ export function TrendChart({
           />
         </AreaChart>
       </ResponsiveContainer>
-    </Frame>
+    </ReportChartFrame>
   );
 }
 
 /** Horizontal bars — best for ranking categories with readable labels. */
-export function HBarChart({
-  data,
+export function HorizontalBarChart({
+  data: chartData,
   ariaLabel,
   valueLabel,
   format,
   isLoading,
   emptyText,
-}: ChartProps) {
-  const empty = data.length === 0 || data.every((d) => d.value === 0);
-  const height = Math.max(120, data.length * 40 + 24);
+}: ReportChartProps) {
+  const empty = chartData.length === 0 || chartData.every((chartDatum) => chartDatum.value === 0);
+  const height = Math.max(120, chartData.length * 40 + 24);
   return (
-    <Frame
+    <ReportChartFrame
       isLoading={isLoading}
       empty={empty}
       emptyText={emptyText}
@@ -163,26 +163,26 @@ export function HBarChart({
       ariaLabel={ariaLabel}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 4 }}>
-          <CartesianGrid stroke={GRID} horizontal={false} />
+        <BarChart data={chartData} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 4 }}>
+          <CartesianGrid stroke={CHART_GRID_COLOR} horizontal={false} />
           <XAxis
             type="number"
-            tick={TICK}
+            tick={CHART_TICK_STYLE}
             tickLine={false}
             axisLine={false}
-            tickFormatter={compact}
+            tickFormatter={formatCompactNumber}
           />
           <YAxis
             type="category"
             dataKey="label"
-            tick={TICK}
+            tick={CHART_TICK_STYLE}
             tickLine={false}
-            axisLine={{ stroke: GRID }}
+            axisLine={{ stroke: CHART_GRID_COLOR }}
             width={110}
           />
           <Tooltip
             cursor={{ fill: "#f5f5f4" }}
-            content={<TooltipBox format={format} valueLabel={valueLabel} />}
+            content={<ReportChartTooltip format={format} valueLabel={valueLabel} />}
           />
           <Bar
             dataKey="value"
@@ -193,6 +193,6 @@ export function HBarChart({
           />
         </BarChart>
       </ResponsiveContainer>
-    </Frame>
+    </ReportChartFrame>
   );
 }

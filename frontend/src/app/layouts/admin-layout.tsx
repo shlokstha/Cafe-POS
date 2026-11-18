@@ -15,10 +15,10 @@ export function AdminLayout() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === "1");
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const toggle = () => {
-    setCollapsed((c) => {
-      localStorage.setItem(COLLAPSE_KEY, c ? "0" : "1");
-      return !c;
+  const toggleSidebarCollapsed = () => {
+    setCollapsed((wasCollapsed) => {
+      localStorage.setItem(COLLAPSE_KEY, wasCollapsed ? "0" : "1");
+      return !wasCollapsed;
     });
   };
 
@@ -37,7 +37,7 @@ export function AdminLayout() {
         </div>
         <button
           type="button"
-          onClick={toggle}
+          onClick={toggleSidebarCollapsed}
           className="mt-2 flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm text-stone-400 hover:bg-stone-800 hover:text-white"
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >

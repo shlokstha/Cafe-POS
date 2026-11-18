@@ -12,25 +12,25 @@ import { floorSchema, type FloorFormValues } from "../schemas/table-schema";
 import type { Floor } from "../types/table.types";
 
 export function FloorsManagement({ onEdit }: { onEdit: (floor: Floor) => void }) {
-  const query = useFloors();
-  const save = useSaveFloor();
+  const floorsQuery = useFloors();
+  const saveFloorMutation = useSaveFloor();
   const { can } = useAuth();
-  const canWrite = can("tables:write");
-  const [deactivating, setDeactivating] = useState<Floor | null>(null);
+  const canManageFloors = can("tables:write");
+  const [floorToDeactivate, setFloorToDeactivate] = useState<Floor | null>(null);
 
-  const toggle = (floor: Floor) => {
-    if (!canWrite) return;
-    save.mutate(
+  const toggleFloorActive = (floor: Floor) => {
+    if (!canManageFloors) return;
+    saveFloorMutation.mutate(
       { id: floor.id, body: { isActive: !floor.isActive } },
       {
-        onSuccess: () => setDeactivating(null),
+        onSuccess: () => setFloorToDeactivate(null),
       },
     );
   };
 
-  if (query.isLoading) return <PageLoader />;
-  if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
-  if (!query.data?.length)
+  if (floorsQuery.isLoading) return <PageLoader />;
+  if (floorsQuery.error) return <ErrorState error={floorsQuery.error} onRetry={() => void floorsQuery.refetch()} />;
+  if (!floorsQuery.data?.length)
     return <EmptyState title="No floors" description="Create floors to organize tables by area." />;
 
   return (
@@ -39,13 +39,13 @@ export function FloorsManagement({ onEdit }: { onEdit: (floor: Floor) => void })
         Deactivating a floor hides its tables from the POS without changing each table’s active
         status. Floors with open or held orders cannot be deactivated.
       </p>
-      {save.error && !deactivating && (
+      {saveFloorMutation.error && !floorToDeactivate && (
         <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {save.error.message}
+          {saveFloorMutation.error.message}
         </p>
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {query.data.map((floor) => (
+        {floorsQuery.data.map((floor) => (
           <Card key={floor.id}>
             <CardBody className="space-y-4">
               <div className="flex items-start justify-between gap-3">
@@ -58,12 +58,12 @@ export function FloorsManagement({ onEdit }: { onEdit: (floor: Floor) => void })
                 </div>
                 <ActiveBadge active={floor.isActive} />
               </div>
-              {canWrite && (
+              {canManageFloors && (
                 <div className="flex flex-wrap gap-2">
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={save.isPending}
+                    disabled={saveFloorMutation.isPending}
                     onClick={() => onEdit(floor)}
                   >
                     Edit
@@ -71,11 +71,11 @@ export function FloorsManagement({ onEdit }: { onEdit: (floor: Floor) => void })
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={save.isPending}
+                    disabled={saveFloorMutation.isPending}
                     onClick={() => {
-                      save.reset();
-                      if (floor.isActive) setDeactivating(floor);
-                      else toggle(floor);
+                      saveFloorMutation.reset();
+                      if (floor.isActive) setFloorToDeactivate(floor);
+                      else toggleFloorActive(floor);
                     }}
                   >
                     {floor.isActive ? "Deactivate" : "Activate"}
@@ -87,24 +87,24 @@ export function FloorsManagement({ onEdit }: { onEdit: (floor: Floor) => void })
         ))}
       </div>
       <ConfirmDialog
-        open={!!deactivating && canWrite}
-        title={`Deactivate ${deactivating?.name ?? "floor"}?`}
+        open={!!floorToDeactivate && canManageFloors}
+        title={`Deactivate ${floorToDeactivate?.name ?? "floor"}?`}
         description="All tables on this floor will be hidden from the POS. Their individual active settings will be preserved. Resolve any open or held orders first."
         confirmLabel="Deactivate floor"
-        loading={save.isPending}
+        loading={saveFloorMutation.isPending}
         onConfirm={() => {
-          if (deactivating) toggle(deactivating);
+          if (floorToDeactivate) toggleFloorActive(floorToDeactivate);
         }}
         onClose={() => {
-          if (!save.isPending) {
-            setDeactivating(null);
-            save.reset();
+          if (!saveFloorMutation.isPending) {
+            setFloorToDeactivate(null);
+            saveFloorMutation.reset();
           }
         }}
       >
-        {save.error && (
+        {saveFloorMutation.error && (
           <p role="alert" className="text-sm text-red-700">
-            {save.error.message}
+            {saveFloorMutation.error.message}
           </p>
         )}
       </ConfirmDialog>
@@ -121,10 +121,10 @@ export function FloorDialog({
   floor: Floor | null;
   onClose: () => void;
 }) {
-  const save = useSaveFloor();
+  const saveFloorMutation = useSaveFloor();
   const { can } = useAuth();
-  const canWrite = can("tables:write");
-  const form = useForm<FloorFormValues>({
+  const canManageFloors = can("tables:write");
+  const floorForm = useForm<FloorFormValues>({
     resolver: zodResolver(floorSchema),
     values: {
       name: floor?.name ?? "",
@@ -132,18 +132,18 @@ export function FloorDialog({
       isActive: floor?.isActive ?? true,
     },
   });
-  const { errors } = form.formState;
-  const submit = form.handleSubmit((values) => {
-    if (!canWrite) return;
-    save.mutate(
+  const { errors } = floorForm.formState;
+  const saveFloor = floorForm.handleSubmit((values) => {
+    if (!canManageFloors) return;
+    saveFloorMutation.mutate(
       floor
         ? { id: floor.id, body: { name: values.name, sortOrder: values.sortOrder } }
         : { body: values },
       {
         onSuccess: onClose,
-        onError: (err) => {
-          if (!applyServerErrors(err, form.setError))
-            form.setError("root", { message: err.message });
+        onError: (error) => {
+          if (!applyServerErrors(error, floorForm.setError))
+            floorForm.setError("root", { message: error.message });
         },
       },
     );
@@ -151,30 +151,30 @@ export function FloorDialog({
 
   return (
     <Dialog
-      open={open && canWrite}
+      open={open && canManageFloors}
       title={floor ? `Edit floor ${floor.name}` : "New floor"}
       onClose={onClose}
       size="sm"
-      dismissible={!save.isPending}
+      dismissible={!saveFloorMutation.isPending}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={save.isPending}>
+          <Button variant="outline" onClick={onClose} disabled={saveFloorMutation.isPending}>
             Cancel
           </Button>
-          <Button type="submit" form="floor-form" loading={save.isPending} disabled={!canWrite}>
+          <Button type="submit" form="floor-form" loading={saveFloorMutation.isPending} disabled={!canManageFloors}>
             {floor ? "Save" : "Create floor"}
           </Button>
         </>
       }
     >
-      <form id="floor-form" onSubmit={submit} className="space-y-4" noValidate>
+      <form id="floor-form" onSubmit={saveFloor} className="space-y-4" noValidate>
         {errors.root && (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
             {errors.root.message}
           </p>
         )}
         <FormField label="Floor name" error={errors.name?.message} required>
-          <Input autoFocus maxLength={60} placeholder="e.g. Terrace" {...form.register("name")} />
+          <Input autoFocus maxLength={60} placeholder="e.g. Terrace" {...floorForm.register("name")} />
         </FormField>
         <FormField label="Sort order" error={errors.sortOrder?.message}>
           <Input
@@ -182,7 +182,7 @@ export function FloorDialog({
             min={0}
             max={10000}
             step={1}
-            {...form.register("sortOrder", { valueAsNumber: true })}
+            {...floorForm.register("sortOrder", { valueAsNumber: true })}
           />
         </FormField>
         {floor ? (
@@ -192,7 +192,7 @@ export function FloorDialog({
           </p>
         ) : (
           <Controller
-            control={form.control}
+            control={floorForm.control}
             name="isActive"
             render={({ field }) => (
               <Switch

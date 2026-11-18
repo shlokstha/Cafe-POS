@@ -23,13 +23,13 @@ export function DateRangeFilter({ value, onChange, today }: DateRangeFilterProps
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="flex flex-wrap gap-1">
-        {presets.map((p) => {
-          const active = p.range.from === value.from && p.range.to === value.to;
+        {presets.map((preset) => {
+          const active = preset.range.from === value.from && preset.range.to === value.to;
           return (
             <button
-              key={p.label}
+              key={preset.label}
               type="button"
-              onClick={() => onChange(p.range)}
+              onClick={() => onChange(preset.range)}
               aria-pressed={active}
               className={
                 active
@@ -37,7 +37,7 @@ export function DateRangeFilter({ value, onChange, today }: DateRangeFilterProps
                   : "rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm text-stone-700 hover:bg-stone-50"
               }
             >
-              {p.label}
+              {preset.label}
             </button>
           );
         })}
@@ -49,7 +49,7 @@ export function DateRangeFilter({ value, onChange, today }: DateRangeFilterProps
           className="h-9 w-38"
           value={value.from}
           max={value.to}
-          onChange={(e) => e.target.value && onChange({ ...value, from: e.target.value })}
+          onChange={(event) => event.target.value && onChange({ ...value, from: event.target.value })}
         />
         <span className="text-stone-400">–</span>
         <Input
@@ -58,7 +58,7 @@ export function DateRangeFilter({ value, onChange, today }: DateRangeFilterProps
           className="h-9 w-38"
           value={value.to}
           min={value.from}
-          onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })}
+          onChange={(event) => event.target.value && onChange({ ...value, to: event.target.value })}
         />
       </div>
     </div>

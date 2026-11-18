@@ -11,16 +11,16 @@ export default function AddonGroupFormPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const isNew = !id;
-  const query = useAddonGroup(id);
-  const create = useCreateAddonGroup();
-  const update = useUpdateAddonGroup();
-  const pending = create.isPending || update.isPending;
+  const addonGroupQuery = useAddonGroup(id);
+  const createAddonGroupMutation = useCreateAddonGroup();
+  const updateAddonGroupMutation = useUpdateAddonGroup();
+  const isSavingAddonGroup = createAddonGroupMutation.isPending || updateAddonGroupMutation.isPending;
 
-  if (!isNew && query.isLoading) return <PageLoader />;
-  if (!isNew && query.error)
-    return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (!isNew && addonGroupQuery.isLoading) return <PageLoader />;
+  if (!isNew && addonGroupQuery.error)
+    return <ErrorState error={addonGroupQuery.error} onRetry={() => void addonGroupQuery.refetch()} />;
 
-  const group = query.data ?? null;
+  const group = addonGroupQuery.data ?? null;
 
   return (
     <>
@@ -40,10 +40,10 @@ export default function AddonGroupFormPage() {
         }
         actions={
           <>
-            <Button variant="outline" onClick={() => navigate("/addons")} disabled={pending}>
+            <Button variant="outline" onClick={() => navigate("/addons")} disabled={isSavingAddonGroup}>
               Cancel
             </Button>
-            <Button type="submit" form="addon-group-form" loading={pending}>
+            <Button type="submit" form="addon-group-form" loading={isSavingAddonGroup}>
               {isNew ? "Create group" : "Save changes"}
             </Button>
           </>
@@ -59,8 +59,8 @@ export default function AddonGroupFormPage() {
             if (!applyServerErrors(err, form.setError))
               form.setError("root", { message: (err as Error).message });
           };
-          if (id) update.mutate({ id, body }, { onSuccess: () => navigate("/addons"), onError });
-          else create.mutate(body, { onSuccess: () => navigate("/addons"), onError });
+          if (id) updateAddonGroupMutation.mutate({ id, body }, { onSuccess: () => navigate("/addons"), onError });
+          else createAddonGroupMutation.mutate(body, { onSuccess: () => navigate("/addons"), onError });
         }}
       />
     </>

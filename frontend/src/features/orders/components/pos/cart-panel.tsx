@@ -75,21 +75,21 @@ export function CartPanel({
           </div>
         ) : (
           <ul className="divide-y divide-stone-100">
-            {lines.map((l) => (
-              <li key={l.key} className={cn("px-4 py-3", busyKey === l.key && "opacity-60")}>
+            {lines.map((cartLine) => (
+              <li key={cartLine.key} className={cn("px-4 py-3", busyKey === cartLine.key && "opacity-60")}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-medium text-stone-900">
-                      {l.name}
-                      {l.variantName && <span className="text-stone-500"> · {l.variantName}</span>}
+                      {cartLine.name}
+                      {cartLine.variantName && <span className="text-stone-500"> · {cartLine.variantName}</span>}
                     </p>
-                    {l.addonNames.length > 0 && (
-                      <p className="text-xs text-stone-500">+ {l.addonNames.join(", ")}</p>
+                    {cartLine.addonNames.length > 0 && (
+                      <p className="text-xs text-stone-500">+ {cartLine.addonNames.join(", ")}</p>
                     )}
-                    {l.notes && <p className="text-xs text-amber-700 italic">“{l.notes}”</p>}
+                    {cartLine.notes && <p className="text-xs text-amber-700 italic">“{cartLine.notes}”</p>}
                   </div>
                   <span className="shrink-0 text-sm font-semibold tabular-nums">
-                    {l.lineTotal === null ? <Skeleton className="h-4 w-14" /> : money(l.lineTotal)}
+                    {cartLine.lineTotal === null ? <Skeleton className="h-4 w-14" /> : money(cartLine.lineTotal)}
                   </span>
                 </div>
                 {!locked && (
@@ -97,46 +97,46 @@ export function CartPanel({
                     <div
                       className="flex items-center gap-1"
                       role="group"
-                      aria-label={`Quantity of ${l.name}`}
+                      aria-label={`Quantity of ${cartLine.name}`}
                     >
-                      <IconButton
+                      <CartItemActionButton
                         label="Decrease quantity"
-                        onClick={() => onDecrement(l.key)}
-                        disabled={busyKey === l.key}
+                        onClick={() => onDecrement(cartLine.key)}
+                        disabled={busyKey === cartLine.key}
                       >
                         <Minus className="size-4" />
-                      </IconButton>
+                      </CartItemActionButton>
                       <span className="w-8 text-center font-semibold tabular-nums">
-                        {l.quantity}
+                        {cartLine.quantity}
                       </span>
-                      <IconButton
+                      <CartItemActionButton
                         label="Increase quantity"
-                        onClick={() => onIncrement(l.key)}
-                        disabled={busyKey === l.key}
+                        onClick={() => onIncrement(cartLine.key)}
+                        disabled={busyKey === cartLine.key}
                       >
                         <Plus className="size-4" />
-                      </IconButton>
+                      </CartItemActionButton>
                     </div>
                     <div className="flex items-center gap-1">
-                      <IconButton
-                        label={`Edit ${l.name}`}
-                        onClick={() => onEdit(l.key)}
-                        disabled={busyKey === l.key}
+                      <CartItemActionButton
+                        label={`Edit ${cartLine.name}`}
+                        onClick={() => onEdit(cartLine.key)}
+                        disabled={busyKey === cartLine.key}
                       >
                         <Pencil className="size-4" />
-                      </IconButton>
-                      <IconButton
-                        label={`Remove ${l.name}`}
-                        onClick={() => onRemove(l.key)}
-                        disabled={busyKey === l.key}
+                      </CartItemActionButton>
+                      <CartItemActionButton
+                        label={`Remove ${cartLine.name}`}
+                        onClick={() => onRemove(cartLine.key)}
+                        disabled={busyKey === cartLine.key}
                         danger
                       >
                         <Trash2 className="size-4" />
-                      </IconButton>
+                      </CartItemActionButton>
                     </div>
                   </div>
                 )}
-                {locked && <p className="mt-1 text-xs text-stone-500">Qty {l.quantity}</p>}
+                {locked && <p className="mt-1 text-xs text-stone-500">Qty {cartLine.quantity}</p>}
               </li>
             ))}
           </ul>
@@ -152,31 +152,31 @@ export function CartPanel({
                 {totalsError}
               </p>
             ) : !totals || totalsLoading ? (
-              <TotalsSkeleton />
+              <CartTotalsSkeleton />
             ) : (
               <>
-                <Row label="Subtotal" value={money(totals.subtotal)} />
+                <CartTotalRow label="Subtotal" value={money(totals.subtotal)} />
                 {Number(totals.discountAmount) > 0 && (
-                  <Row
+                  <CartTotalRow
                     label="Discount"
                     value={`− ${money(totals.discountAmount)}`}
                     tone="text-emerald-700"
                   />
                 )}
                 {Number(totals.serviceChargeAmount) > 0 && (
-                  <Row
+                  <CartTotalRow
                     label={`Service charge (${Number(totals.serviceChargeRate)}%)`}
                     value={money(totals.serviceChargeAmount)}
                   />
                 )}
                 {Number(totals.taxAmount) > 0 && (
-                  <Row
+                  <CartTotalRow
                     label={`${taxName} (${Number(totals.taxRate)}%)`}
                     value={money(totals.taxAmount)}
                   />
                 )}
                 {Number(totals.deliveryFee) > 0 && (
-                  <Row label="Delivery fee" value={money(totals.deliveryFee)} />
+                  <CartTotalRow label="Delivery fee" value={money(totals.deliveryFee)} />
                 )}
                 <div className="flex items-center justify-between border-t border-stone-200 pt-2 text-lg font-semibold">
                   <dt>Total</dt>
@@ -184,8 +184,8 @@ export function CartPanel({
                 </div>
                 {totals.amountPaid !== undefined && Number(totals.amountPaid) > 0 && (
                   <>
-                    <Row label="Paid" value={money(totals.amountPaid)} />
-                    <Row
+                    <CartTotalRow label="Paid" value={money(totals.amountPaid)} />
+                    <CartTotalRow
                       label="Balance due"
                       value={money(totals.balanceDue)}
                       tone="font-semibold text-brand-700"
@@ -202,7 +202,7 @@ export function CartPanel({
   );
 }
 
-function Row({ label, value, tone }: { label: string; value: string; tone?: string }) {
+function CartTotalRow({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className={cn("flex items-center justify-between text-stone-600", tone)}>
       <dt>{label}</dt>
@@ -211,7 +211,7 @@ function Row({ label, value, tone }: { label: string; value: string; tone?: stri
   );
 }
 
-function TotalsSkeleton() {
+function CartTotalsSkeleton() {
   return (
     <div className="space-y-2">
       <Skeleton className="h-4 w-full" />
@@ -221,7 +221,7 @@ function TotalsSkeleton() {
   );
 }
 
-function IconButton({
+function CartItemActionButton({
   label,
   onClick,
   disabled,

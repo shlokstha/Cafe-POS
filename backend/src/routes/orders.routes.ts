@@ -25,62 +25,62 @@ export const orderRoutes = Router();
 const canRead = authorize("orders:read");
 const canSell = authorize("orders:create");
 /** Validates the `:id` param and a JSON body. */
-const withBody = (body: Parameters<typeof validate>[0]["body"]) =>
+const validateOrderIdAndBody = (body: Parameters<typeof validate>[0]["body"]) =>
   validate({ params: uuidParam, body });
 
 // Reading
-orderRoutes.get("/", canRead, validate({ query: orderListQuerySchema }), orders.list);
-orderRoutes.get("/active", canRead, orders.active);
-orderRoutes.get("/:id", canRead, validateId, orders.get);
-orderRoutes.get("/:id/receipt", canRead, validateId, orders.receipt);
-orderRoutes.post("/:id/receipt-prints", canRead, validateId, orders.recordPrint);
+orderRoutes.get("/", canRead, validate({ query: orderListQuerySchema }), orders.listOrders);
+orderRoutes.get("/active", canRead, orders.listActiveOrders);
+orderRoutes.get("/:id", canRead, validateId, orders.getOrder);
+orderRoutes.get("/:id/receipt", canRead, validateId, orders.getOrderReceipt);
+orderRoutes.post("/:id/receipt-prints", canRead, validateId, orders.recordOrderReceiptPrint);
 
 // Creating and editing
-orderRoutes.post("/quote", canSell, validate({ body: quoteOrderSchema }), orders.quote);
-orderRoutes.post("/", canSell, validate({ body: createOrderSchema }), orders.create);
-orderRoutes.patch("/:id", canSell, withBody(updateOrderSchema), orders.update);
-orderRoutes.post("/:id/items", canSell, withBody(addItemsSchema), orders.addItems);
+orderRoutes.post("/quote", canSell, validate({ body: quoteOrderSchema }), orders.quoteOrder);
+orderRoutes.post("/", canSell, validate({ body: createOrderSchema }), orders.createOrder);
+orderRoutes.patch("/:id", canSell, validateOrderIdAndBody(updateOrderSchema), orders.updateOrder);
+orderRoutes.post("/:id/items", canSell, validateOrderIdAndBody(addItemsSchema), orders.addOrderItems);
 orderRoutes.patch(
   "/:id/items/:itemId",
   canSell,
   validate({ params: itemParamsSchema, body: updateItemSchema }),
-  orders.updateItem,
+  orders.updateOrderItem,
 );
 orderRoutes.delete(
   "/:id/items/:itemId",
   canSell,
   validate({ params: itemParamsSchema }),
-  orders.removeItem,
+  orders.removeOrderItem,
 );
 // Cashiers may discount up to the configured limit; the controller checks larger discounts.
-orderRoutes.put("/:id/discount", canSell, withBody(setDiscountSchema), orders.setDiscount);
+orderRoutes.put("/:id/discount", canSell, validateOrderIdAndBody(setDiscountSchema), orders.setOrderDiscount);
 
 // Status changes
-orderRoutes.post("/:id/hold", canSell, validateId, orders.hold);
-orderRoutes.post("/:id/resume", canSell, validateId, orders.resume);
-orderRoutes.post("/:id/complete", canSell, validateId, orders.complete);
+orderRoutes.post("/:id/hold", canSell, validateId, orders.holdOrder);
+orderRoutes.post("/:id/resume", canSell, validateId, orders.resumeOrder);
+orderRoutes.post("/:id/complete", canSell, validateId, orders.completeOrder);
 orderRoutes.post(
   "/:id/cancel",
   authorize("orders:cancel"),
-  withBody(cancelOrderSchema),
-  orders.cancel,
+  validateOrderIdAndBody(cancelOrderSchema),
+  orders.cancelOrder,
 );
 
 // Tables, merges and bill splits
 orderRoutes.post(
   "/:id/transfer-table",
   canSell,
-  withBody(transferTableSchema),
-  orders.transferTable,
+  validateOrderIdAndBody(transferTableSchema),
+  orders.transferOrderTable,
 );
-orderRoutes.post("/:id/merge", canSell, withBody(mergeOrderSchema), orders.merge);
-orderRoutes.post("/:id/move-items", canSell, withBody(moveItemsSchema), orders.moveItems);
+orderRoutes.post("/:id/merge", canSell, validateOrderIdAndBody(mergeOrderSchema), orders.mergeOrders);
+orderRoutes.post("/:id/move-items", canSell, validateOrderIdAndBody(moveItemsSchema), orders.moveOrderItems);
 
 // Payments on an order
-orderRoutes.get("/:id/payments", canRead, validateId, payments.listForOrder);
+orderRoutes.get("/:id/payments", canRead, validateId, payments.listOrderPayments);
 orderRoutes.post(
   "/:id/payments",
   authorize("payments:record"),
-  withBody(recordPaymentSchema),
-  payments.record,
+  validateOrderIdAndBody(recordPaymentSchema),
+  payments.recordPayment,
 );

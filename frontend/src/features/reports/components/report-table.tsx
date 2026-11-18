@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-export interface SimpleColumn<T> {
+export interface ReportTableColumn<T> {
   header: string;
   cell: (row: T) => ReactNode;
   align?: "left" | "right";
@@ -9,7 +9,7 @@ export interface SimpleColumn<T> {
 }
 
 /** Small, accessible, non-paginated table for report summaries. */
-export function SimpleTable<T>({
+export function ReportTable<T>({
   caption,
   columns,
   rows,
@@ -17,7 +17,7 @@ export function SimpleTable<T>({
   showFooter,
 }: {
   caption: string;
-  columns: SimpleColumn<T>[];
+  columns: ReportTableColumn<T>[];
   rows: T[];
   rowKey: (row: T) => string;
   showFooter?: boolean;
@@ -28,29 +28,29 @@ export function SimpleTable<T>({
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-stone-50 text-xs tracking-wide text-stone-500 uppercase">
           <tr>
-            {columns.map((c) => (
+            {columns.map((column) => (
               <th
-                key={c.header}
+                key={column.header}
                 scope="col"
                 className={cn(
                   "px-4 py-2.5 font-medium whitespace-nowrap",
-                  c.align === "right" ? "text-right" : "text-left",
+                  column.align === "right" ? "text-right" : "text-left",
                 )}
               >
-                {c.header}
+                {column.header}
               </th>
             ))}
           </tr>
         </thead>
         <tbody className="divide-y divide-stone-100 tabular-nums">
-          {rows.map((r) => (
-            <tr key={rowKey(r)} className="hover:bg-stone-50/70">
-              {columns.map((c) => (
+          {rows.map((row) => (
+            <tr key={rowKey(row)} className="hover:bg-stone-50/70">
+              {columns.map((column) => (
                 <td
-                  key={c.header}
-                  className={cn("px-4 py-2.5", c.align === "right" && "text-right")}
+                  key={column.header}
+                  className={cn("px-4 py-2.5", column.align === "right" && "text-right")}
                 >
-                  {c.cell(r)}
+                  {column.cell(row)}
                 </td>
               ))}
             </tr>
@@ -59,12 +59,12 @@ export function SimpleTable<T>({
         {showFooter && rows.length > 0 && (
           <tfoot className="bg-stone-50 font-medium tabular-nums">
             <tr>
-              {columns.map((c) => (
+              {columns.map((column) => (
                 <td
-                  key={c.header}
-                  className={cn("px-4 py-2.5", c.align === "right" && "text-right")}
+                  key={column.header}
+                  className={cn("px-4 py-2.5", column.align === "right" && "text-right")}
                 >
-                  {c.footer}
+                  {column.footer}
                 </td>
               ))}
             </tr>

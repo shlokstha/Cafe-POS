@@ -4,4 +4,4 @@ import { authorize } from "../middlewares/auth.js";
 
 export const uploadRoutes = Router();
 
-uploadRoutes.post("/", authorize("menu:read"), uploads.uploadSingle, uploads.upload);
+uploadRoutes.post("/", authorize("menu:read"), uploads.uploadSingle, uploads.uploadFile);

@@ -5,12 +5,12 @@ import { RowActions } from "@/components/tables";
 import { Badge } from "@/components/ui";
 import type { ProductListItem } from "../types/product.types";
 
-interface Handlers {
-  money: (v: string) => string;
-  onEdit: (p: ProductListItem) => void;
-  onToggleAvailability: (p: ProductListItem) => void;
-  onArchive: (p: ProductListItem) => void;
-  onRestore: (p: ProductListItem) => void;
+interface ProductColumnsOptions {
+  money: (inputValue: string) => string;
+  onEdit: (product: ProductListItem) => void;
+  onToggleAvailability: (product: ProductListItem) => void;
+  onArchive: (product: ProductListItem) => void;
+  onRestore: (product: ProductListItem) => void;
 }
 
 export function productsColumns({
@@ -19,7 +19,7 @@ export function productsColumns({
   onToggleAvailability,
   onArchive,
   onRestore,
-}: Handlers): ColumnDef<ProductListItem, unknown>[] {
+}: ProductColumnsOptions): ColumnDef<ProductListItem, unknown>[] {
   return [
     {
       id: "name",
@@ -27,17 +27,17 @@ export function productsColumns({
       enableSorting: true,
       enableHiding: false,
       cell: ({ row }) => {
-        const p = row.original;
+        const product = row.original;
         return (
           <div className="flex items-center gap-3">
-            {p.imageUrl ? (
-              <img src={p.imageUrl} alt="" className="size-10 rounded-lg object-cover" />
+            {product.imageUrl ? (
+              <img src={product.imageUrl} alt="" className="size-10 rounded-lg object-cover" />
             ) : (
               <div className="size-10 rounded-lg bg-stone-100" aria-hidden />
             )}
             <div className="min-w-0">
-              <p className="truncate font-medium text-stone-900">{p.name}</p>
-              {p.sku && <p className="text-xs text-stone-500">SKU {p.sku}</p>}
+              <p className="truncate font-medium text-stone-900">{product.name}</p>
+              {product.sku && <p className="text-xs text-stone-500">SKU {product.sku}</p>}
             </div>
           </div>
         );
@@ -92,38 +92,38 @@ export function productsColumns({
       header: "",
       enableHiding: false,
       cell: ({ row }) => {
-        const p = row.original;
-        const archived = Boolean(p.archivedAt);
+        const product = row.original;
+        const archived = Boolean(product.archivedAt);
         return (
           <RowActions
             items={[
               {
                 label: "Edit",
                 icon: <Pencil className="size-4" />,
-                onSelect: () => onEdit(p),
+                onSelect: () => onEdit(product),
                 hidden: archived,
               },
               {
-                label: p.isAvailable ? "Mark sold out" : "Mark available",
-                icon: p.isAvailable ? (
+                label: product.isAvailable ? "Mark sold out" : "Mark available",
+                icon: product.isAvailable ? (
                   <Ban className="size-4" />
                 ) : (
                   <CheckCircle2 className="size-4" />
                 ),
-                onSelect: () => onToggleAvailability(p),
+                onSelect: () => onToggleAvailability(product),
                 hidden: archived,
               },
               {
                 label: "Archive",
                 icon: <Archive className="size-4" />,
-                onSelect: () => onArchive(p),
+                onSelect: () => onArchive(product),
                 danger: true,
                 hidden: archived,
               },
               {
                 label: "Restore",
                 icon: <ArchiveRestore className="size-4" />,
-                onSelect: () => onRestore(p),
+                onSelect: () => onRestore(product),
                 hidden: !archived,
               },
             ]}

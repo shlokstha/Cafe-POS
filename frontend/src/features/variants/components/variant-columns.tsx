@@ -6,11 +6,11 @@ import { RowActions } from "@/components/tables";
 import { Badge } from "@/components/ui";
 import type { Variant } from "../types/variant.types";
 
-interface Handlers {
-  money: (v: string) => string;
-  onEdit: (v: Variant) => void;
-  onSetDefault: (v: Variant) => void;
-  onArchive: (v: Variant) => void;
+interface VariantColumnsOptions {
+  money: (inputValue: string) => string;
+  onEdit: (variant: Variant) => void;
+  onSetDefault: (variant: Variant) => void;
+  onArchive: (variant: Variant) => void;
 }
 
 export function variantColumns({
@@ -18,7 +18,7 @@ export function variantColumns({
   onEdit,
   onSetDefault,
   onArchive,
-}: Handlers): ColumnDef<Variant, unknown>[] {
+}: VariantColumnsOptions): ColumnDef<Variant, unknown>[] {
   return [
     {
       id: "name",
@@ -39,7 +39,7 @@ export function variantColumns({
         <Link
           to={`/products/${row.original.product.id}`}
           className="text-brand-700 hover:underline"
-          onClick={(e) => e.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
         >
           {row.original.product.name}
         </Link>
@@ -67,21 +67,21 @@ export function variantColumns({
       header: "",
       enableHiding: false,
       cell: ({ row }) => {
-        const v = row.original;
+        const variant = row.original;
         return (
           <RowActions
             items={[
-              { label: "Edit", icon: <Pencil className="size-4" />, onSelect: () => onEdit(v) },
+              { label: "Edit", icon: <Pencil className="size-4" />, onSelect: () => onEdit(variant) },
               {
                 label: "Make default",
                 icon: <Star className="size-4" />,
-                onSelect: () => onSetDefault(v),
-                hidden: v.isDefault,
+                onSelect: () => onSetDefault(variant),
+                hidden: variant.isDefault,
               },
               {
                 label: "Archive",
                 icon: <Archive className="size-4" />,
-                onSelect: () => onArchive(v),
+                onSelect: () => onArchive(variant),
                 danger: true,
               },
             ]}

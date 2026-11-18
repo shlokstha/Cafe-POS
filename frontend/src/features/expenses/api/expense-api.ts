@@ -13,19 +13,19 @@ import type {
 export const expenseKeys = {
   all: ["expenses"] as const,
   lists: () => [...expenseKeys.all, "list"] as const,
-  list: (params: ExpenseQueryParams) => [...expenseKeys.lists(), params] as const,
+  list: (expenseQueryParams: ExpenseQueryParams) => [...expenseKeys.lists(), expenseQueryParams] as const,
   categories: () => [...expenseKeys.all, "categories"] as const,
 };
 
 export const expenseApi = {
-  async list(params: ExpenseQueryParams, signal?: AbortSignal): Promise<ExpenseListResult> {
-    const res = await apiClient.get<
+  async list(expenseQueryParams: ExpenseQueryParams, signal?: AbortSignal): Promise<ExpenseListResult> {
+    const expensesResponse = await apiClient.get<
       ApiResponse<Expense[]> & { meta: PaginationMeta; totalAmount: string }
     >("/expenses", {
-      params: cleanParams(params),
+      params: cleanParams(expenseQueryParams),
       signal,
     });
-    return { items: res.data.data, meta: res.data.meta, totalAmount: res.data.totalAmount };
+    return { items: expensesResponse.data.data, meta: expensesResponse.data.meta, totalAmount: expensesResponse.data.totalAmount };
   },
   create: (body: ExpensePayload) => postData<Expense>("/expenses", body),
   update: (id: string, body: Partial<ExpensePayload>) =>

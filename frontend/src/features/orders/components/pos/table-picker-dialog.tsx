@@ -2,7 +2,7 @@ import { useState } from "react";
 import { EmptyState, ErrorState, PageLoader } from "@/components/feedback/states";
 import { FormField } from "@/components/forms";
 import { Button, Dialog, Input } from "@/components/ui";
-import { FloorGrid, useFloor, type RestaurantTable } from "@/features/tables";
+import { TableSeatingGrid, useTableOccupancy, type RestaurantTable } from "@/features/tables";
 
 interface TablePickerDialogProps {
   open: boolean;
@@ -28,8 +28,8 @@ export function TablePickerDialog({
   freeOnly,
   title = "Choose a table",
 }: TablePickerDialogProps) {
-  const floor = useFloor({ poll: open });
-  const [guests, setGuests] = useState<string>(guestCount ? String(guestCount) : "");
+  const tableOccupancyQuery = useTableOccupancy({ poll: open });
+  const [guestCountInput, setGuestCountInput] = useState<string>(guestCount ? String(guestCount) : "");
 
   return (
     <Dialog
@@ -45,36 +45,36 @@ export function TablePickerDialog({
             type="number"
             min={1}
             inputMode="numeric"
-            value={guests}
-            onChange={(e) => setGuests(e.target.value)}
+            value={guestCountInput}
+            onChange={(event) => setGuestCountInput(event.target.value)}
             placeholder="Optional"
           />
         </FormField>
       </div>
-      {floor.isLoading ? (
+      {tableOccupancyQuery.isLoading ? (
         <PageLoader />
-      ) : floor.error ? (
-        <ErrorState error={floor.error} onRetry={() => void floor.refetch()} />
-      ) : !floor.data?.length ? (
+      ) : tableOccupancyQuery.error ? (
+        <ErrorState error={tableOccupancyQuery.error} onRetry={() => void tableOccupancyQuery.refetch()} />
+      ) : !tableOccupancyQuery.data?.length ? (
         <EmptyState
           title="No tables configured"
           description="Add tables under Business → Tables."
         />
       ) : (
-        <FloorGrid
-          tables={floor.data}
+        <TableSeatingGrid
+          tables={tableOccupancyQuery.data}
           selectedId={selectedId}
-          isDisabled={(t) => Boolean(freeOnly && t.isOccupied)}
-          onSelect={(t) => {
-            if (t.isOccupied && t.activeOrder) {
+          isDisabled={(table) => Boolean(freeOnly && table.isOccupied)}
+          onSelect={(table) => {
+            if (table.isOccupied && table.activeOrder) {
               if (onOpenOrder) {
-                onOpenOrder(t.activeOrder.id);
+                onOpenOrder(table.activeOrder.id);
                 onClose();
               }
               return;
             }
-            const n = Number(guests);
-            onSelectFree(t, Number.isInteger(n) && n > 0 ? n : null);
+            const parsedGuestCount = Number(guestCountInput);
+            onSelectFree(table, Number.isInteger(parsedGuestCount) && parsedGuestCount > 0 ? parsedGuestCount : null);
             onClose();
           }}
         />

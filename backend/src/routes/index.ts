@@ -22,18 +22,18 @@ import { variantRoutes } from "./variants.routes.js";
 
 export const apiRouter = Router();
 
-apiRouter.get("/health", async (_req, res) => {
+apiRouter.get("/health", async (_request, response) => {
   let database = "up";
   try {
     await prisma.$queryRaw`SELECT 1`;
   } catch {
     database = "down";
   }
-  const ok = database === "up";
-  res.status(ok ? 200 : 503).json({
-    success: ok,
-    message: ok ? "OK" : "Service unavailable",
-    data: { status: ok ? "ok" : "degraded", database, uptime: Math.round(process.uptime()) },
+  const isHealthy = database === "up";
+  response.status(isHealthy ? 200 : 503).json({
+    success: isHealthy,
+    message: isHealthy ? "OK" : "Service unavailable",
+    data: { status: isHealthy ? "ok" : "degraded", database, uptime: Math.round(process.uptime()) },
   });
 });
 

@@ -12,36 +12,36 @@ import { VariantDialog } from "../components/variant-dialog";
 import { useSetDefaultVariant, useVariantProductOptions, useVariants } from "../hooks/use-variants";
 import type { Variant } from "../types/variant.types";
 
-type Filters = { productId?: string; isActive?: boolean };
+type VariantFilters = { productId?: string; isActive?: boolean };
 
 export default function VariantsPage() {
   const { money } = useFormatters();
-  const list = useListState<Filters>({ sortBy: "displayOrder" });
-  const query = useVariants(list.params);
-  const products = useVariantProductOptions();
-  const setDefault = useSetDefaultVariant();
+  const variantListState = useListState<VariantFilters>({ sortBy: "displayOrder" });
+  const variantsQuery = useVariants(variantListState.params);
+  const variantProductOptionsQuery = useVariantProductOptions();
+  const setDefaultVariantMutation = useSetDefaultVariant();
 
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editing, setEditing] = useState<Variant | null>(null);
-  const [archiving, setArchiving] = useState<Variant | null>(null);
+  const [isVariantDialogOpen, setVariantDialogOpen] = useState(false);
+  const [editingVariant, setEditingVariant] = useState<Variant | null>(null);
+  const [variantToArchive, setVariantToArchive] = useState<Variant | null>(null);
 
   const columns = useMemo(
     () =>
       variantColumns({
         money,
-        onEdit: (v) => {
-          setEditing(v);
-          setDialogOpen(true);
+        onEdit: (variant) => {
+          setEditingVariant(variant);
+          setVariantDialogOpen(true);
         },
-        onSetDefault: (v) => setDefault.mutate(v.id),
-        onArchive: setArchiving,
+        onSetDefault: (variant) => setDefaultVariantMutation.mutate(variant.id),
+        onArchive: setVariantToArchive,
       }),
-    [money, setDefault],
+    [money, setDefaultVariantMutation],
   );
 
   const openCreate = () => {
-    setEditing(null);
-    setDialogOpen(true);
+    setEditingVariant(null);
+    setVariantDialogOpen(true);
   };
 
   return (
@@ -59,47 +59,47 @@ export default function VariantsPage() {
       <DataTable
         caption="Product variants"
         columns={columns}
-        data={query.data?.items}
-        meta={query.data?.meta}
-        isLoading={query.isLoading}
-        isFetching={query.isFetching}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        sorting={list.sorting}
-        onSortingChange={list.setSorting}
-        page={list.page}
-        onPageChange={list.setPage}
-        limit={list.limit}
-        onLimitChange={list.setLimit}
-        getRowId={(v) => v.id}
+        data={variantsQuery.data?.items}
+        meta={variantsQuery.data?.meta}
+        isLoading={variantsQuery.isLoading}
+        isFetching={variantsQuery.isFetching}
+        error={variantsQuery.error}
+        onRetry={() => void variantsQuery.refetch()}
+        sorting={variantListState.sorting}
+        onSortingChange={variantListState.setSorting}
+        page={variantListState.page}
+        onPageChange={variantListState.setPage}
+        limit={variantListState.limit}
+        onLimitChange={variantListState.setLimit}
+        getRowId={(variant) => variant.id}
         toolbar={({ columnToggle }) => (
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput
-              value={list.search}
-              onChange={list.setSearch}
+              value={variantListState.search}
+              onChange={variantListState.setSearch}
               placeholder="Search variants or products"
             />
             <Select
               aria-label="Filter by product"
               className="w-full sm:w-56"
-              value={list.filters.productId ?? ""}
-              onChange={(e) => list.setFilter("productId", e.target.value || undefined)}
+              value={variantListState.filters.productId ?? ""}
+              onChange={(event) => variantListState.setFilter("productId", event.target.value || undefined)}
             >
               <option value="">All products</option>
-              {products.data?.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
+              {variantProductOptionsQuery.data?.map((productOption) => (
+                <option key={productOption.id} value={productOption.id}>
+                  {productOption.name}
                 </option>
               ))}
             </Select>
             <Select
               aria-label="Filter by status"
               className="w-full sm:w-40"
-              value={list.filters.isActive === undefined ? "" : String(list.filters.isActive)}
-              onChange={(e) =>
-                list.setFilter(
+              value={variantListState.filters.isActive === undefined ? "" : String(variantListState.filters.isActive)}
+              onChange={(event) =>
+                variantListState.setFilter(
                   "isActive",
-                  e.target.value === "" ? undefined : e.target.value === "true",
+                  event.target.value === "" ? undefined : event.target.value === "true",
                 )
               }
             >
@@ -113,14 +113,14 @@ export default function VariantsPage() {
         emptyState={
           <EmptyState
             title={
-              list.search || list.filters.productId ? "No matching variants" : "No variants yet"
+              variantListState.search || variantListState.filters.productId ? "No matching variants" : "No variants yet"
             }
             description="Add variants such as Small / Medium / Large to products that require a choice."
           />
         }
       />
-      <VariantDialog open={dialogOpen} variant={editing} onClose={() => setDialogOpen(false)} />
-      <ArchiveVariantDialog variant={archiving} onClose={() => setArchiving(null)} />
+      <VariantDialog open={isVariantDialogOpen} variant={editingVariant} onClose={() => setVariantDialogOpen(false)} />
+      <ArchiveVariantDialog variant={variantToArchive} onClose={() => setVariantToArchive(null)} />
     </>
   );
 }

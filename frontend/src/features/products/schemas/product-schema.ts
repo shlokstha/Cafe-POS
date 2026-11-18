@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { intField, moneyString } from "@/lib/schema";
 
-const orderType = z.enum(["DINE_IN", "TAKEAWAY", "DELIVERY"]);
+const orderTypeSchema = z.enum(["DINE_IN", "TAKEAWAY", "DELIVERY"]);
 
 /** `isNew` enables the inline variants editor rules used only on create. */
 export function productSchema(isNew: boolean) {
@@ -14,7 +14,7 @@ export function productSchema(isNew: boolean) {
       basePrice: moneyString("Base price"),
       pricingMode: z.enum(["BASE_PRICE", "VARIANT_REQUIRED"]),
       isTaxable: z.boolean(),
-      availableOrderTypes: z.array(orderType).min(1, "Select at least one order type"),
+      availableOrderTypes: z.array(orderTypeSchema).min(1, "Select at least one order type"),
       isAvailable: z.boolean(),
       isActive: z.boolean(),
       displayOrder: intField(0, "Display order"),
@@ -28,12 +28,12 @@ export function productSchema(isNew: boolean) {
       ),
       defaultVariantIndex: z.number(),
     })
-    .superRefine((v, ctx) => {
-      if (isNew && v.pricingMode === "VARIANT_REQUIRED" && v.variants.length === 0) {
+    .superRefine((formValues, ctx) => {
+      if (isNew && formValues.pricingMode === "VARIANT_REQUIRED" && formValues.variants.length === 0) {
         ctx.addIssue({ code: "custom", path: ["variants"], message: "Add at least one variant" });
       }
-      const names = v.variants.map((x) => x.name.trim().toLowerCase());
-      if (new Set(names).size !== names.length) {
+      const variantNames = formValues.variants.map((variantValues) => variantValues.name.trim().toLowerCase());
+      if (new Set(variantNames).size !== variantNames.length) {
         ctx.addIssue({
           code: "custom",
           path: ["variants"],

@@ -5,9 +5,9 @@ import { audit } from "../lib/audit.js";
 import {
   ApiError,
   currentUser,
-  sendCreated,
-  sendPage,
-  sendSuccess,
+  sendCreatedResponse,
+  sendPaginatedResponse,
+  sendSuccessResponse,
   validBody,
   validParams,
   validQuery,
@@ -34,66 +34,66 @@ import { getSettings } from "../models/settings.model.js";
  * requests cannot over-collect or over-refund, and each one is idempotent on `idempotencyKey`.
  */
 
-const orderDetail = (id: string) => prisma.$transaction((tx) => loadOrderDetail(tx, id));
+const loadPaymentOrderDetail = (id: string) => prisma.$transaction((transaction) => loadOrderDetail(transaction, id));
 
-export async function list(req: Request, res: Response) {
-  const query = validQuery<PaymentListQuery>(req);
+export async function listPayments(request: Request, response: Response) {
+  const paymentQuery = validQuery<PaymentListQuery>(request);
   const settings = await getSettings();
   const where: Prisma.PaymentWhereInput = {
-    ...(query.method ? { method: query.method } : {}),
-    ...(query.receivedById ? { receivedById: query.receivedById } : {}),
-    ...(query.shiftId ? { shiftId: query.shiftId } : {}),
-    ...(query.from || query.to
+    ...(paymentQuery.method ? { method: paymentQuery.method } : {}),
+    ...(paymentQuery.receivedById ? { receivedById: paymentQuery.receivedById } : {}),
+    ...(paymentQuery.shiftId ? { shiftId: paymentQuery.shiftId } : {}),
+    ...(paymentQuery.from || paymentQuery.to
       ? {
           createdAt: zonedDayRange(
-            query.from ?? "2000-01-01",
-            query.to ?? zonedDay(new Date(), settings.timezone),
+            paymentQuery.from ?? "2000-01-01",
+            paymentQuery.to ?? zonedDay(new Date(), settings.timezone),
             settings.timezone,
           ),
         }
       : {}),
-    ...(query.search
+    ...(paymentQuery.search
       ? {
           OR: [
-            { order: { orderNumber: { contains: query.search, mode: "insensitive" } } },
-            { reference: { contains: query.search, mode: "insensitive" } },
+            { order: { orderNumber: { contains: paymentQuery.search, mode: "insensitive" } } },
+            { reference: { contains: paymentQuery.search, mode: "insensitive" } },
           ],
         }
       : {}),
   };
-  const [rows, total, sums] = await prisma.$transaction([
+  const [matchingPayments, total, paymentAmountTotals] = await prisma.$transaction([
     prisma.payment.findMany({
       where,
       include: paymentListInclude,
-      orderBy: { [query.sortBy]: query.sortOrder },
-      ...paginate(query),
+      orderBy: { [paymentQuery.sortBy]: paymentQuery.sortOrder },
+      ...paginate(paymentQuery),
     }),
     prisma.payment.count({ where }),
     prisma.payment.aggregate({ where, _sum: { amount: true, amountRefunded: true } }),
   ]);
   // Totals for the filtered set are returned next to `meta`.
-  sendPage(res, rows.map(toPaymentDto), total, query, "Payments retrieved successfully", {
+  sendPaginatedResponse(response, matchingPayments.map(toPaymentDto), total, paymentQuery, "Payments retrieved successfully", {
     totals: {
-      collected: money(sums._sum.amount).toFixed(2),
-      refunded: money(sums._sum.amountRefunded).toFixed(2),
+      collected: money(paymentAmountTotals._sum.amount).toFixed(2),
+      refunded: money(paymentAmountTotals._sum.amountRefunded).toFixed(2),
     },
   });
 }
 
-export async function listForOrder(req: Request, res: Response) {
-  const rows = await prisma.payment.findMany({
-    where: { orderId: validParams<IdParams>(req).id },
+export async function listOrderPayments(request: Request, response: Response) {
+  const orderPayments = await prisma.payment.findMany({
+    where: { orderId: validParams<IdParams>(request).id },
     include: paymentListInclude,
     orderBy: { createdAt: "asc" },
   });
-  sendSuccess(res, rows.map(toPaymentDto), "Payments retrieved");
+  sendSuccessResponse(response, orderPayments.map(toPaymentDto), "Payments retrieved");
 }
 
 /** Records a payment against an order. A fully paid order completes automatically. */
-export async function record(req: Request, res: Response) {
-  const { id: orderId } = validParams<IdParams>(req);
-  const input = validBody<RecordPaymentInput>(req);
-  const user = currentUser(req);
+export async function recordPayment(request: Request, response: Response) {
+  const { id: orderId } = validParams<IdParams>(request);
+  const input = validBody<RecordPaymentInput>(request);
+  const user = currentUser(request);
 
   // A retried request returns the recorded payment instead of charging twice.
   const existing = await prisma.payment.findUnique({
@@ -103,46 +103,46 @@ export async function record(req: Request, res: Response) {
     if (existing.orderId !== orderId) {
       throw ApiError.conflict("Idempotency key was already used for another order");
     }
-    return sendSuccess(res, await orderDetail(orderId), "Payment already recorded");
+    return sendSuccessResponse(response, await loadPaymentOrderDetail(orderId), "Payment already recorded");
   }
 
-  await prisma.$transaction(async (tx) => {
-    const order = await lockOrder(tx, orderId);
+  await prisma.$transaction(async (transaction) => {
+    const order = await lockOrder(transaction, orderId);
     if (order.status !== "OPEN" && order.status !== "HELD") {
       throw ApiError.conflict(`Cannot take payment on a ${order.status.toLowerCase()} order`);
     }
     if (!order.items.length) throw ApiError.conflict("The order has no items");
 
-    const settings = await getSettings(tx);
+    const settings = await getSettings(transaction);
     if (!settings.enabledPaymentMethods.includes(input.method)) {
       throw ApiError.unprocessable("Validation failed", [
         { field: "method", message: "This payment method is disabled" },
       ]);
     }
 
-    const due = money(order.total).minus(netPaid(order));
+    const balanceDue = money(order.total).minus(netPaid(order));
     const amount = money(input.amount);
-    if (due.lte(0)) throw ApiError.conflict("This order is already fully paid");
-    if (amount.gt(due)) {
+    if (balanceDue.lte(0)) throw ApiError.conflict("This order is already fully paid");
+    if (amount.gt(balanceDue)) {
       throw ApiError.unprocessable("Validation failed", [
-        { field: "amount", message: `Amount exceeds the balance due (${due.toFixed(2)})` },
+        { field: "amount", message: `Amount exceeds the balance due (${balanceDue.toFixed(2)})` },
       ]);
     }
 
-    const shiftId = await findOpenShiftId(tx, user.id);
+    const shiftId = await findOpenShiftId(transaction, user.id);
     if (input.method === "CASH" && !shiftId) {
       throw ApiError.conflict("Open a cash shift before accepting cash payments");
     }
 
-    const tendered =
+    const tenderedAmount =
       input.method === "CASH" && input.tenderedAmount ? money(input.tenderedAmount) : null;
-    const payment = await tx.payment.create({
+    const payment = await transaction.payment.create({
       data: {
         orderId,
         method: input.method,
         amount: amount.toFixed(2),
-        tenderedAmount: tendered?.toFixed(2) ?? null,
-        changeAmount: tendered ? tendered.minus(amount).toFixed(2) : "0.00",
+        tenderedAmount: tenderedAmount?.toFixed(2) ?? null,
+        changeAmount: tenderedAmount ? tenderedAmount.minus(amount).toFixed(2) : "0.00",
         reference: input.reference ?? null,
         idempotencyKey: input.idempotencyKey,
         receivedById: user.id,
@@ -152,7 +152,7 @@ export async function record(req: Request, res: Response) {
 
     const amountPaid = money(order.amountPaid).plus(amount);
     const fullyPaid = amountPaid.minus(money(order.amountRefunded)).gte(money(order.total));
-    await tx.order.update({
+    await transaction.order.update({
       where: { id: orderId },
       data: {
         amountPaid: amountPaid.toFixed(2),
@@ -161,7 +161,7 @@ export async function record(req: Request, res: Response) {
       },
     });
     if (fullyPaid) {
-      await recordStatusChange(tx, orderId, order.status, "COMPLETED", user.id, "Paid in full");
+      await recordStatusChange(transaction, orderId, order.status, "COMPLETED", user.id, "Paid in full");
     }
 
     const metadata = {
@@ -169,17 +169,17 @@ export async function record(req: Request, res: Response) {
       method: input.method,
       amount: amount.toFixed(2),
     };
-    await audit(req, "payment.recorded", "Payment", payment.id, metadata, tx);
+    await audit(request, "payment.recorded", "Payment", payment.id, metadata, transaction);
   });
 
-  sendCreated(res, await orderDetail(orderId), "Payment recorded");
+  sendCreatedResponse(response, await loadPaymentOrderDetail(orderId), "Payment recorded");
 }
 
 /** Refunds part or all of a payment. Requires payments:refund (checked on the route). */
-export async function refund(req: Request, res: Response) {
-  const { id: paymentId } = validParams<IdParams>(req);
-  const input = validBody<RefundInput>(req);
-  const user = currentUser(req);
+export async function refundPayment(request: Request, response: Response) {
+  const { id: paymentId } = validParams<IdParams>(request);
+  const input = validBody<RefundInput>(request);
+  const user = currentUser(request);
 
   const existing = await prisma.refund.findUnique({
     where: { idempotencyKey: input.idempotencyKey },
@@ -188,34 +188,34 @@ export async function refund(req: Request, res: Response) {
     if (existing.paymentId !== paymentId) {
       throw ApiError.conflict("Idempotency key was already used");
     }
-    const p = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
-    return sendSuccess(res, await orderDetail(p.orderId), "Refund already recorded");
+    const refundedPayment = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
+    return sendSuccessResponse(response, await loadPaymentOrderDetail(refundedPayment.orderId), "Refund already recorded");
   }
 
   const payment = await prisma.payment.findUnique({ where: { id: paymentId } });
   if (!payment) throw ApiError.notFound("Payment");
 
-  await prisma.$transaction(async (tx) => {
-    const order = await lockOrder(tx, payment.orderId);
+  await prisma.$transaction(async (transaction) => {
+    const order = await lockOrder(transaction, payment.orderId);
     // Re-read the payment inside the lock to get the latest refunded amount.
-    const current = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
-    const refundable = money(current.amount).minus(money(current.amountRefunded));
+    const lockedPayment = await transaction.payment.findUniqueOrThrow({ where: { id: paymentId } });
+    const refundableAmount = money(lockedPayment.amount).minus(money(lockedPayment.amountRefunded));
     const amount = money(input.amount);
-    if (amount.gt(refundable)) {
+    if (amount.gt(refundableAmount)) {
       throw ApiError.unprocessable("Validation failed", [
         {
           field: "amount",
-          message: `Amount exceeds the refundable balance (${refundable.toFixed(2)})`,
+          message: `Amount exceeds the refundable balance (${refundableAmount.toFixed(2)})`,
         },
       ]);
     }
-    const method = input.method ?? current.method;
-    const shiftId = await findOpenShiftId(tx, user.id);
+    const method = input.method ?? lockedPayment.method;
+    const shiftId = await findOpenShiftId(transaction, user.id);
     if (method === "CASH" && !shiftId) {
       throw ApiError.conflict("Open a cash shift before issuing cash refunds");
     }
 
-    const created = await tx.refund.create({
+    const createdRefund = await transaction.refund.create({
       data: {
         paymentId,
         amount: amount.toFixed(2),
@@ -226,12 +226,12 @@ export async function refund(req: Request, res: Response) {
         shiftId,
       },
     });
-    await tx.payment.update({
+    await transaction.payment.update({
       where: { id: paymentId },
-      data: { amountRefunded: money(current.amountRefunded).plus(amount).toFixed(2) },
+      data: { amountRefunded: money(lockedPayment.amountRefunded).plus(amount).toFixed(2) },
     });
     const amountRefunded = money(order.amountRefunded).plus(amount);
-    await tx.order.update({
+    await transaction.order.update({
       where: { id: order.id },
       data: {
         amountRefunded: amountRefunded.toFixed(2),
@@ -245,8 +245,8 @@ export async function refund(req: Request, res: Response) {
       method,
       reason: input.reason,
     };
-    await audit(req, "payment.refunded", "Refund", created.id, metadata, tx);
+    await audit(request, "payment.refunded", "Refund", createdRefund.id, metadata, transaction);
   });
 
-  sendCreated(res, await orderDetail(payment.orderId), "Refund recorded");
+  sendCreatedResponse(response, await loadPaymentOrderDetail(payment.orderId), "Refund recorded");
 }

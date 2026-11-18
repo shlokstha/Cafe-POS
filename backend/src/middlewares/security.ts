@@ -15,39 +15,39 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
  * unsafe requests must echo it in the X-CSRF-Token header. Combined with SameSite=Lax
  * session cookies this blocks cross-site form and fetch submissions.
  */
-export const csrfProtection: RequestHandler = (req, res, next) => {
-  let token: string | undefined = req.cookies?.[CSRF_COOKIE];
+export const csrfProtection: RequestHandler = (request, response, next) => {
+  let token: string | undefined = request.cookies?.[CSRF_COOKIE];
   if (!token) {
     token = crypto.randomBytes(32).toString("hex");
-    res.cookie(CSRF_COOKIE, token, {
+    response.cookie(CSRF_COOKIE, token, {
       httpOnly: false,
       sameSite: "lax",
       secure: env.COOKIE_SECURE,
       path: "/",
     });
-    req.cookies[CSRF_COOKIE] = token;
+    request.cookies[CSRF_COOKIE] = token;
   }
-  if (SAFE_METHODS.has(req.method)) return next();
+  if (SAFE_METHODS.has(request.method)) return next();
 
-  const header = req.get(CSRF_HEADER);
-  const valid =
-    typeof header === "string" &&
-    header.length === token.length &&
-    crypto.timingSafeEqual(Buffer.from(header), Buffer.from(token));
-  if (!valid) return next(new ApiError(403, "Invalid or missing CSRF token", undefined, "CSRF"));
+  const csrfHeaderToken = request.get(CSRF_HEADER);
+  const isCsrfTokenValid =
+    typeof csrfHeaderToken === "string" &&
+    csrfHeaderToken.length === token.length &&
+    crypto.timingSafeEqual(Buffer.from(csrfHeaderToken), Buffer.from(token));
+  if (!isCsrfTokenValid) return next(new ApiError(403, "Invalid or missing CSRF token", undefined, "CSRF"));
   next();
 };
 
 // ─── Rate limits ─────────────────────────────────────────────────────────────
 
-const message = { success: false, message: "Too many requests. Please try again later." };
+const rateLimitMessage = { success: false, message: "Too many requests. Please try again later." };
 
 export const apiLimiter = rateLimit({
   windowMs: 60_000,
   limit: 600,
   standardHeaders: "draft-7",
   legacyHeaders: false,
-  message,
+  message: rateLimitMessage,
 });
 
 /** Login: limited per IP+email to slow down credential stuffing. */
@@ -57,9 +57,9 @@ export const loginLimiter = rateLimit({
   standardHeaders: "draft-7",
   legacyHeaders: false,
   skipSuccessfulRequests: true,
-  keyGenerator: (req) =>
-    `${req.ip}:${typeof req.body?.email === "string" ? req.body.email.toLowerCase() : ""}`,
-  message,
+  keyGenerator: (request) =>
+    `${request.ip}:${typeof request.body?.email === "string" ? request.body.email.toLowerCase() : ""}`,
+  message: rateLimitMessage,
 });
 
 /** Sensitive money/staff operations. */
@@ -68,5 +68,5 @@ export const sensitiveLimiter = rateLimit({
   limit: 30,
   standardHeaders: "draft-7",
   legacyHeaders: false,
-  message,
+  message: rateLimitMessage,
 });

@@ -1,12 +1,12 @@
 import type { Prisma } from "@prisma/client";
 import type { Request, Response } from "express";
-import { prisma, type Tx } from "../db.js";
+import { prisma, type TransactionClient } from "../db.js";
 import { audit } from "../lib/audit.js";
 import {
   ApiError,
-  sendCreated,
-  sendPage,
-  sendSuccess,
+  sendCreatedResponse,
+  sendPaginatedResponse,
+  sendSuccessResponse,
   validBody,
   validParams,
   validQuery,
@@ -27,13 +27,13 @@ import {
   type UpdateProductInput,
 } from "../models/products.model.js";
 
-async function findOrThrow(id: string) {
+async function findProductOrThrow(id: string) {
   const product = await prisma.product.findUnique({ where: { id }, include: productDetailInclude });
   if (!product) throw ApiError.notFound("Product");
   return product;
 }
 
-const detail = async (id: string) => toProductDetailDto(await findOrThrow(id));
+const loadProductDetailDto = async (id: string) => toProductDetailDto(await findProductOrThrow(id));
 
 async function assertCategoryUsable(categoryId: string) {
   const category = await prisma.category.findUnique({ where: { id: categoryId } });
@@ -44,10 +44,10 @@ async function assertCategoryUsable(categoryId: string) {
   }
 }
 
-async function assertAddonGroupsExist(ids: string[]) {
-  if (!ids.length) return;
-  const found = await prisma.addonGroup.count({ where: { id: { in: ids }, archivedAt: null } });
-  if (found !== ids.length) {
+async function assertAddonGroupsExist(addonGroupIds: string[]) {
+  if (!addonGroupIds.length) return;
+  const matchingAddonGroupCount = await prisma.addonGroup.count({ where: { id: { in: addonGroupIds }, archivedAt: null } });
+  if (matchingAddonGroupCount !== addonGroupIds.length) {
     throw ApiError.unprocessable("Validation failed", [
       { field: "addonGroupIds", message: "One or more add-on groups were not found" },
     ]);
@@ -55,47 +55,47 @@ async function assertAddonGroupsExist(ids: string[]) {
 }
 
 /** Replaces the product's add-on groups; array order becomes display order. */
-async function replaceAddonGroups(tx: Tx, productId: string, ids: string[]) {
-  await tx.productAddonGroup.deleteMany({ where: { productId } });
-  if (ids.length) {
-    await tx.productAddonGroup.createMany({
-      data: ids.map((addonGroupId, displayOrder) => ({ productId, addonGroupId, displayOrder })),
+async function replaceAddonGroups(transaction: TransactionClient, productId: string, addonGroupIds: string[]) {
+  await transaction.productAddonGroup.deleteMany({ where: { productId } });
+  if (addonGroupIds.length) {
+    await transaction.productAddonGroup.createMany({
+      data: addonGroupIds.map((addonGroupId, displayOrder) => ({ productId, addonGroupId, displayOrder })),
     });
   }
 }
 
-export async function list(req: Request, res: Response) {
-  const query = validQuery<ProductListQuery>(req);
+export async function listProducts(request: Request, response: Response) {
+  const productQuery = validQuery<ProductListQuery>(request);
   const where: Prisma.ProductWhereInput = {
-    archivedAt: query.archived ? { not: null } : null,
-    ...(query.categoryId ? { categoryId: query.categoryId } : {}),
-    ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
-    ...(query.isAvailable !== undefined ? { isAvailable: query.isAvailable } : {}),
-    ...(query.search
+    archivedAt: productQuery.archived ? { not: null } : null,
+    ...(productQuery.categoryId ? { categoryId: productQuery.categoryId } : {}),
+    ...(productQuery.isActive !== undefined ? { isActive: productQuery.isActive } : {}),
+    ...(productQuery.isAvailable !== undefined ? { isAvailable: productQuery.isAvailable } : {}),
+    ...(productQuery.search
       ? {
           OR: [
-            { name: { contains: query.search, mode: "insensitive" } },
-            { sku: { contains: query.search, mode: "insensitive" } },
+            { name: { contains: productQuery.search, mode: "insensitive" } },
+            { sku: { contains: productQuery.search, mode: "insensitive" } },
           ],
         }
       : {}),
   };
-  const [rows, total] = await prisma.$transaction([
+  const [matchingProducts, total] = await prisma.$transaction([
     prisma.product.findMany({
       where,
       include: productListInclude,
-      orderBy: [{ [query.sortBy]: query.sortOrder }, { name: "asc" }],
-      ...paginate(query),
+      orderBy: [{ [productQuery.sortBy]: productQuery.sortOrder }, { name: "asc" }],
+      ...paginate(productQuery),
     }),
     prisma.product.count({ where }),
   ]);
-  sendPage(res, rows.map(toProductListDto), total, query, "Products retrieved successfully");
+  sendPaginatedResponse(response, matchingProducts.map(toProductListDto), total, productQuery, "Products retrieved successfully");
 }
 
 /** What the POS can sell right now (optionally for one order type). */
-export async function catalog(req: Request, res: Response) {
-  const { orderType } = validQuery<CatalogQuery>(req);
-  const rows = await prisma.product.findMany({
+export async function getProductCatalog(request: Request, response: Response) {
+  const { orderType } = validQuery<CatalogQuery>(request);
+  const catalogProducts = await prisma.product.findMany({
     where: {
       archivedAt: null,
       isActive: true,
@@ -105,48 +105,48 @@ export async function catalog(req: Request, res: Response) {
     orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
     include: catalogInclude,
   });
-  sendSuccess(res, rows.map(toCatalogDto), "Catalog retrieved");
+  sendSuccessResponse(response, catalogProducts.map(toCatalogDto), "Catalog retrieved");
 }
 
-export async function get(req: Request, res: Response) {
-  sendSuccess(res, await detail(validParams<IdParams>(req).id), "Product retrieved");
+export async function getProduct(request: Request, response: Response) {
+  sendSuccessResponse(response, await loadProductDetailDto(validParams<IdParams>(request).id), "Product retrieved");
 }
 
-export async function create(req: Request, res: Response) {
-  const input = validBody<CreateProductInput>(req);
+export async function createProduct(request: Request, response: Response) {
+  const input = validBody<CreateProductInput>(request);
   await assertCategoryUsable(input.categoryId);
   await assertAddonGroupsExist(input.addonGroupIds);
   const { addonGroupIds, variants, ...data } = input;
-  const defaultIndex = Math.max(
+  const defaultVariantIndex = Math.max(
     0,
-    variants.findIndex((v) => v.isDefault),
+    variants.findIndex((variant) => variant.isDefault),
   );
 
-  const id = await prisma.$transaction(async (tx) => {
-    const product = await tx.product.create({ data });
+  const id = await prisma.$transaction(async (transaction) => {
+    const product = await transaction.product.create({ data });
     if (variants.length) {
-      await tx.productVariant.createMany({
-        data: variants.map((v, i) => ({
+      await transaction.productVariant.createMany({
+        data: variants.map((variant, variantIndex) => ({
           productId: product.id,
-          name: v.name,
-          price: v.price,
-          isDefault: i === defaultIndex,
-          displayOrder: i,
+          name: variant.name,
+          price: variant.price,
+          isDefault: variantIndex === defaultVariantIndex,
+          displayOrder: variantIndex,
         })),
       });
     }
-    await replaceAddonGroups(tx, product.id, addonGroupIds);
+    await replaceAddonGroups(transaction, product.id, addonGroupIds);
     const metadata = { name: product.name, basePrice: input.basePrice };
-    await audit(req, "product.created", "Product", product.id, metadata, tx);
+    await audit(request, "product.created", "Product", product.id, metadata, transaction);
     return product.id;
   });
-  sendCreated(res, await detail(id), "Product created");
+  sendCreatedResponse(response, await loadProductDetailDto(id), "Product created");
 }
 
-export async function update(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const input = validBody<UpdateProductInput>(req);
-  const existing = await findOrThrow(id);
+export async function updateProduct(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const input = validBody<UpdateProductInput>(request);
+  const existing = await findProductOrThrow(id);
   if (existing.archivedAt) throw ApiError.conflict("Restore the product before editing it");
   if (input.categoryId) await assertCategoryUsable(input.categoryId);
   if (input.addonGroupIds) await assertAddonGroupsExist(input.addonGroupIds);
@@ -158,9 +158,9 @@ export async function update(req: Request, res: Response) {
   }
 
   const { addonGroupIds, ...data } = input;
-  await prisma.$transaction(async (tx) => {
-    await tx.product.update({ where: { id }, data: data as Prisma.ProductUncheckedUpdateInput });
-    if (addonGroupIds) await replaceAddonGroups(tx, id, addonGroupIds);
+  await prisma.$transaction(async (transaction) => {
+    await transaction.product.update({ where: { id }, data: data as Prisma.ProductUncheckedUpdateInput });
+    if (addonGroupIds) await replaceAddonGroups(transaction, id, addonGroupIds);
     const priceChanged =
       input.basePrice !== undefined && !money(input.basePrice).eq(money(existing.basePrice));
     const action = priceChanged ? "product.price_changed" : "product.updated";
@@ -169,28 +169,28 @@ export async function update(req: Request, res: Response) {
       fields: Object.keys(input),
       ...(priceChanged ? { from: existing.basePrice.toFixed(2), to: input.basePrice } : {}),
     };
-    await audit(req, action, "Product", id, metadata, tx);
+    await audit(request, action, "Product", id, metadata, transaction);
   });
-  sendSuccess(res, await detail(id), "Product updated");
+  sendSuccessResponse(response, await loadProductDetailDto(id), "Product updated");
 }
 
 /** Archive keeps historical orders intact; products are never hard-deleted. */
-export async function archive(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const existing = await findOrThrow(id);
+export async function archiveProduct(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const existing = await findProductOrThrow(id);
   if (!existing.archivedAt) {
     await prisma.product.update({
       where: { id },
       data: { archivedAt: new Date(), isActive: false },
     });
-    await audit(req, "product.archived", "Product", id, { name: existing.name });
+    await audit(request, "product.archived", "Product", id, { name: existing.name });
   }
-  sendSuccess(res, await detail(id), "Product archived");
+  sendSuccessResponse(response, await loadProductDetailDto(id), "Product archived");
 }
 
-export async function restore(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const existing = await findOrThrow(id);
+export async function restoreProduct(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const existing = await findProductOrThrow(id);
   if (existing.archivedAt) {
     await assertCategoryUsable(existing.categoryId).catch(() => {
       throw ApiError.conflict(
@@ -198,7 +198,7 @@ export async function restore(req: Request, res: Response) {
       );
     });
     await prisma.product.update({ where: { id }, data: { archivedAt: null } });
-    await audit(req, "product.restored", "Product", id);
+    await audit(request, "product.restored", "Product", id);
   }
-  sendSuccess(res, await detail(id), "Product restored");
+  sendSuccessResponse(response, await loadProductDetailDto(id), "Product restored");
 }

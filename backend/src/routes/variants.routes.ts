@@ -14,12 +14,12 @@ export const variantRoutes = Router();
 const canRead = authorize("menu:read");
 const canWrite = authorize("menu:write");
 
-variantRoutes.get("/", canRead, validate({ query: variantListQuerySchema }), variants.list);
-variantRoutes.post("/", canWrite, validate({ body: createVariantSchema }), variants.create);
+variantRoutes.get("/", canRead, validate({ query: variantListQuerySchema }), variants.listVariants);
+variantRoutes.post("/", canWrite, validate({ body: createVariantSchema }), variants.createVariant);
 variantRoutes.patch(
   "/:id",
   canWrite,
   validate({ params: uuidParam, body: updateVariantSchema }),
-  variants.update,
+  variants.updateVariant,
 );
-variantRoutes.delete("/:id", canWrite, validateId, variants.archive);
+variantRoutes.delete("/:id", canWrite, validateId, variants.archiveVariant);

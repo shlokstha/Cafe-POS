@@ -8,7 +8,7 @@ import type { InventoryPurchase } from "../types/inventory-purchase.types";
 import { InventoryPurchaseForm } from "./inventory-purchase-form";
 
 export function InventoryPurchaseDialog({
-  open,
+  open: isInventoryPurchaseDialogOpen,
   purchase,
   onClose,
 }: {
@@ -16,33 +16,33 @@ export function InventoryPurchaseDialog({
   purchase: InventoryPurchase | null;
   onClose: () => void;
 }) {
-  const create = useCreateInventoryPurchase();
-  const update = useUpdateInventoryPurchase();
-  const pending = create.isPending || update.isPending;
+  const createInventoryPurchaseMutation = useCreateInventoryPurchase();
+  const updateInventoryPurchaseMutation = useUpdateInventoryPurchase();
+  const isSavingInventoryPurchase = createInventoryPurchaseMutation.isPending || updateInventoryPurchaseMutation.isPending;
 
   return (
     <Dialog
-      open={open}
+      open={isInventoryPurchaseDialogOpen}
       onClose={onClose}
       title={purchase ? "Edit purchase" : "Record purchase"}
       size="lg"
-      dismissible={!pending}
+      dismissible={!isSavingInventoryPurchase}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
+          <Button variant="outline" onClick={onClose} disabled={isSavingInventoryPurchase}>
             Cancel
           </Button>
-          <Button type="submit" form="inventory-purchase-form" loading={pending}>
+          <Button type="submit" form="inventory-purchase-form" loading={isSavingInventoryPurchase}>
             {purchase ? "Save changes" : "Record purchase"}
           </Button>
         </>
       }
     >
       <InventoryPurchaseForm
-        key={purchase?.id ?? `new-${open}`}
+        key={purchase?.id ?? `new-${isInventoryPurchaseDialogOpen}`}
         id="inventory-purchase-form"
         purchase={purchase}
-        pending={pending}
+        pending={isSavingInventoryPurchase}
         onSubmit={(values, form) => {
           const body = { ...values, vendor: values.vendor || null, notes: values.notes || null };
           const options = {
@@ -52,8 +52,8 @@ export function InventoryPurchaseDialog({
                 form.setError("root", { message: (err as Error).message });
             },
           };
-          if (purchase) update.mutate({ id: purchase.id, body }, options);
-          else create.mutate(body, options);
+          if (purchase) updateInventoryPurchaseMutation.mutate({ id: purchase.id, body }, options);
+          else createInventoryPurchaseMutation.mutate(body, options);
         }}
       />
     </Dialog>

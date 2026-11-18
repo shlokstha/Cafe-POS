@@ -12,14 +12,14 @@ export const changePasswordSchema = z
     newPassword: z
       .string()
       .min(10, "At least 10 characters")
-      .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), "Use letters and numbers"),
+      .refine((inputValue) => /[A-Za-z]/.test(inputValue) && /\d/.test(inputValue), "Use letters and numbers"),
     confirmPassword: z.string(),
   })
-  .refine((v) => v.newPassword === v.confirmPassword, {
+  .refine((formValues) => formValues.newPassword === formValues.confirmPassword, {
     path: ["confirmPassword"],
     message: "Passwords do not match",
   })
-  .refine((v) => v.newPassword !== v.currentPassword, {
+  .refine((formValues) => formValues.newPassword !== formValues.currentPassword, {
     path: ["newPassword"],
     message: "Choose a new password",
   });

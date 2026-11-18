@@ -15,7 +15,7 @@ import { useCurrentShift, useShiftSummary, useShifts } from "../hooks/use-paymen
 import { useStaffOptions } from "@/features/staff";
 import type { Shift, ShiftSummary } from "../types/payment.types";
 
-interface Filters extends Record<string, unknown> {
+interface ShiftFilters extends Record<string, unknown> {
   status?: "OPEN" | "CLOSED";
   userId?: string;
 }
@@ -24,15 +24,15 @@ export default function ShiftsPage() {
   const { can } = useAuth();
   const { money, timeZone } = useFormatters();
   const canSeeAll = can("shifts:read_all");
-  const current = useCurrentShift();
-  const list = useListState<Filters>({ sortBy: "openedAt", sortOrder: "desc" });
-  const shifts = useShifts(list.params);
-  const staff = useStaffOptions(canSeeAll && can("staff:read"));
+  const currentShiftQuery = useCurrentShift();
+  const shiftListState = useListState<ShiftFilters>({ sortBy: "openedAt", sortOrder: "desc" });
+  const shiftsQuery = useShifts(shiftListState.params);
+  const staffOptionsQuery = useStaffOptions(canSeeAll && can("staff:read"));
 
-  const [opening, setOpening] = useState(false);
-  const [closing, setClosing] = useState<ShiftSummary | null>(null);
-  const [viewingId, setViewingId] = useState<string | null>(null);
-  const viewing = useShiftSummary(viewingId);
+  const [isOpenShiftDialogOpen, setOpenShiftDialogOpen] = useState(false);
+  const [shiftToClose, setShiftToClose] = useState<ShiftSummary | null>(null);
+  const [viewedShiftId, setViewedShiftId] = useState<string | null>(null);
+  const shiftSummaryQuery = useShiftSummary(viewedShiftId);
 
   const columns = useMemo(() => shiftColumns({ money, timeZone }), [money, timeZone]);
 
@@ -47,14 +47,14 @@ export default function ShiftsPage() {
         <CardHeader
           title="My shift"
           action={
-            current.data ? (
-              <Button variant="secondary" onClick={() => setClosing(current.data ?? null)}>
+            currentShiftQuery.data ? (
+              <Button variant="secondary" onClick={() => setShiftToClose(currentShiftQuery.data ?? null)}>
                 <LockKeyhole className="size-4" />
                 Close shift
               </Button>
             ) : (
-              !current.isLoading && (
-                <Button onClick={() => setOpening(true)}>
+              !currentShiftQuery.isLoading && (
+                <Button onClick={() => setOpenShiftDialogOpen(true)}>
                   <PlayCircle className="size-4" />
                   Open shift
                 </Button>
@@ -63,12 +63,12 @@ export default function ShiftsPage() {
           }
         />
         <CardBody>
-          {current.isLoading ? (
+          {currentShiftQuery.isLoading ? (
             <Skeleton className="h-32 w-full" />
-          ) : current.error ? (
-            <ErrorState error={current.error} onRetry={() => void current.refetch()} />
-          ) : current.data ? (
-            <ShiftSummaryView summary={current.data} />
+          ) : currentShiftQuery.error ? (
+            <ErrorState error={currentShiftQuery.error} onRetry={() => void currentShiftQuery.refetch()} />
+          ) : currentShiftQuery.data ? (
+            <ShiftSummaryView summary={currentShiftQuery.data} />
           ) : (
             <EmptyState
               icon={<Clock className="size-6" />}
@@ -86,52 +86,52 @@ export default function ShiftsPage() {
       <DataTable
         caption="Shift history"
         columns={columns}
-        data={shifts.data?.items}
-        meta={shifts.data?.meta}
-        isLoading={shifts.isLoading}
-        isFetching={shifts.isFetching}
-        error={shifts.error}
-        onRetry={() => void shifts.refetch()}
-        sorting={list.sorting}
-        onSortingChange={list.setSorting}
-        page={list.page}
-        onPageChange={list.setPage}
-        limit={list.limit}
-        onLimitChange={list.setLimit}
-        getRowId={(s) => s.id}
-        onRowClick={(s: Shift) => setViewingId(s.id)}
+        data={shiftsQuery.data?.items}
+        meta={shiftsQuery.data?.meta}
+        isLoading={shiftsQuery.isLoading}
+        isFetching={shiftsQuery.isFetching}
+        error={shiftsQuery.error}
+        onRetry={() => void shiftsQuery.refetch()}
+        sorting={shiftListState.sorting}
+        onSortingChange={shiftListState.setSorting}
+        page={shiftListState.page}
+        onPageChange={shiftListState.setPage}
+        limit={shiftListState.limit}
+        onLimitChange={shiftListState.setLimit}
+        getRowId={(shift) => shift.id}
+        onRowClick={(shift: Shift) => setViewedShiftId(shift.id)}
         toolbar={({ columnToggle }) => (
           <div className="flex flex-wrap items-center gap-2">
             {canSeeAll && (
               <SearchInput
-                value={list.search}
-                onChange={list.setSearch}
+                value={shiftListState.search}
+                onChange={shiftListState.setSearch}
                 placeholder="Search cashier"
               />
             )}
             <Select
               aria-label="Status"
               className="w-36"
-              value={list.filters.status ?? ""}
-              onChange={(e) =>
-                list.setFilter("status", (e.target.value || undefined) as Filters["status"])
+              value={shiftListState.filters.status ?? ""}
+              onChange={(event) =>
+                shiftListState.setFilter("status", (event.target.value || undefined) as ShiftFilters["status"])
               }
             >
               <option value="">All statuses</option>
               <option value="OPEN">Open</option>
               <option value="CLOSED">Closed</option>
             </Select>
-            {staff.data && (
+            {staffOptionsQuery.data && (
               <Select
                 aria-label="Cashier"
                 className="w-44"
-                value={list.filters.userId ?? ""}
-                onChange={(e) => list.setFilter("userId", e.target.value || undefined)}
+                value={shiftListState.filters.userId ?? ""}
+                onChange={(event) => shiftListState.setFilter("userId", event.target.value || undefined)}
               >
                 <option value="">All staff</option>
-                {staff.data.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
+                {staffOptionsQuery.data.map((staffOption) => (
+                  <option key={staffOption.id} value={staffOption.id}>
+                    {staffOption.name}
                   </option>
                 ))}
               </Select>
@@ -142,20 +142,20 @@ export default function ShiftsPage() {
         emptyState={<EmptyState title="No shifts yet" />}
       />
 
-      <OpenShiftDialog open={opening} onClose={() => setOpening(false)} />
-      <CloseShiftDialog summary={closing} onClose={() => setClosing(null)} />
+      <OpenShiftDialog open={isOpenShiftDialogOpen} onClose={() => setOpenShiftDialogOpen(false)} />
+      <CloseShiftDialog summary={shiftToClose} onClose={() => setShiftToClose(null)} />
       <Dialog
-        open={Boolean(viewingId)}
-        onClose={() => setViewingId(null)}
+        open={Boolean(viewedShiftId)}
+        onClose={() => setViewedShiftId(null)}
         title="Shift summary"
         size="lg"
       >
-        {viewing.isLoading ? (
+        {shiftSummaryQuery.isLoading ? (
           <Skeleton className="h-48 w-full" />
-        ) : viewing.error ? (
-          <ErrorState error={viewing.error} onRetry={() => void viewing.refetch()} />
-        ) : viewing.data ? (
-          <ShiftSummaryView summary={viewing.data} />
+        ) : shiftSummaryQuery.error ? (
+          <ErrorState error={shiftSummaryQuery.error} onRetry={() => void shiftSummaryQuery.refetch()} />
+        ) : shiftSummaryQuery.data ? (
+          <ShiftSummaryView summary={shiftSummaryQuery.data} />
         ) : null}
       </Dialog>
     </>

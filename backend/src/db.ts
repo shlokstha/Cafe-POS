@@ -6,6 +6,6 @@ export const prisma = new PrismaClient({
   log: isProduction ? ["error"] : ["warn", "error"],
 });
 
-export type Tx = Prisma.TransactionClient;
+export type TransactionClient = Prisma.TransactionClient;
 /** Either the root client or a transaction client. */
-export type Db = PrismaClient | Tx;
+export type DatabaseClient = PrismaClient | TransactionClient;

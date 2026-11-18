@@ -12,7 +12,7 @@ export function orderColumns({
   money,
   timeZone,
 }: {
-  money: (v: string) => string;
+  money: (amount: string) => string;
   timeZone?: string;
 }): ColumnDef<OrderListItem, unknown>[] {
   return [
@@ -25,7 +25,7 @@ export function orderColumns({
         <Link
           to={`/orders/${row.original.id}`}
           className="text-brand-700 font-medium hover:underline"
-          onClick={(e) => e.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
         >
           {row.original.orderNumber}
         </Link>

@@ -10,6 +10,6 @@ auditLogRoutes.get(
   "/",
   authorize("audit:read"),
   validate({ query: auditLogQuerySchema }),
-  auditLogs.list,
+  auditLogs.listAuditLogs,
 );
-auditLogRoutes.get("/actions", authorize("audit:read"), auditLogs.actions);
+auditLogRoutes.get("/actions", authorize("audit:read"), auditLogs.listAuditActions);

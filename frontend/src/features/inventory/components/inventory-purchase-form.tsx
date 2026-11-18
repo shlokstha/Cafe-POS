@@ -25,7 +25,7 @@ interface InventoryPurchaseFormProps {
 export function InventoryPurchaseForm({
   id,
   purchase,
-  pending,
+  pending: isSavingInventoryPurchase,
   onSubmit,
 }: InventoryPurchaseFormProps) {
   const { symbol, today, money } = useFormatters();
@@ -48,7 +48,7 @@ export function InventoryPurchaseForm({
 
   return (
     <form id={id} onSubmit={form.handleSubmit((values) => onSubmit(values, form))} noValidate>
-      <fieldset disabled={pending} className="space-y-4">
+      <fieldset disabled={isSavingInventoryPurchase} className="space-y-4">
         {errors.root && (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
             {errors.root.message}

@@ -6,7 +6,7 @@ const percent = (label: string) =>
     .string()
     .trim()
     .regex(/^\d{1,3}(\.\d{1,2})?$/, `${label} must be a number with up to 2 decimals`)
-    .refine((v) => Number(v) <= 100, `${label} cannot exceed 100%`);
+    .refine((inputValue) => Number(inputValue) <= 100, `${label} cannot exceed 100%`);
 
 export const DATE_FORMATS = ["yyyy-MM-dd", "dd/MM/yyyy", "MM/dd/yyyy", "dd MMM yyyy"] as const;
 export const TIME_FORMATS = ["HH:mm", "hh:mm a"] as const;

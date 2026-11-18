@@ -45,18 +45,18 @@ export const categoryInclude = {
   _count: { select: { products: { where: { archivedAt: null } } } },
 } satisfies Prisma.CategoryInclude;
 
-export function toCategoryDto(c: Category & { _count: { products: number } }) {
+export function toCategoryDto(category: Category & { _count: { products: number } }) {
   return {
-    id: c.id,
-    name: c.name,
-    description: c.description,
-    imageUrl: c.imageUrl,
-    displayOrder: c.displayOrder,
-    isActive: c.isActive,
-    archivedAt: c.archivedAt,
-    productCount: c._count.products,
-    createdAt: c.createdAt,
-    updatedAt: c.updatedAt,
+    id: category.id,
+    name: category.name,
+    description: category.description,
+    imageUrl: category.imageUrl,
+    displayOrder: category.displayOrder,
+    isActive: category.isActive,
+    archivedAt: category.archivedAt,
+    productCount: category._count.products,
+    createdAt: category.createdAt,
+    updatedAt: category.updatedAt,
   };
 }
 

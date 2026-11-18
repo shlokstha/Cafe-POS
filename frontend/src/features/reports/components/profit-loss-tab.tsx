@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { useProfitLossReport } from "../hooks/use-reports";
 import type { ProfitLossReport, ReportRange } from "../types/report.types";
 
-const breakdown: {
+const profitLossBreakdownRows: {
   key: keyof Pick<
     ProfitLossReport,
     | "grossSales"
@@ -37,10 +37,10 @@ const breakdown: {
 
 export function ProfitLossTab({ range }: { range: Omit<ReportRange, "orderType"> }) {
   const { money } = useFormatters();
-  const query = useProfitLossReport({ from: range.from, to: range.to });
-  const report = query.data;
+  const profitLossReportQuery = useProfitLossReport({ from: range.from, to: range.to });
+  const report = profitLossReportQuery.data;
 
-  if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (profitLossReportQuery.error) return <ErrorState error={profitLossReportQuery.error} onRetry={() => void profitLossReportQuery.refetch()} />;
   if (!report) {
     return (
       <div className="space-y-4" role="status" aria-label="Loading profit and loss report">
@@ -55,7 +55,7 @@ export function ProfitLossTab({ range }: { range: Omit<ReportRange, "orderType">
   const resultLabel = isBreakEven ? "Break-even" : isLoss ? "Estimated loss" : "Estimated profit";
 
   return (
-    <div className="space-y-6" aria-busy={query.isFetching}>
+    <div className="space-y-6" aria-busy={profitLossReportQuery.isFetching}>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           {
@@ -115,7 +115,7 @@ export function ProfitLossTab({ range }: { range: Omit<ReportRange, "orderType">
         />
         <CardBody>
           <dl className="divide-y divide-stone-100">
-            {breakdown.map(({ key, label, deduction, emphasis }) => (
+            {profitLossBreakdownRows.map(({ key, label, deduction, emphasis }) => (
               <div
                 key={key}
                 className={cn(

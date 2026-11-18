@@ -10,8 +10,8 @@ export function tableColumns({
   onEdit,
   onToggle,
 }: {
-  onEdit: (t: RestaurantTable) => void;
-  onToggle: (t: RestaurantTable) => void;
+  onEdit: (table: RestaurantTable) => void;
+  onToggle: (table: RestaurantTable) => void;
 }): ColumnDef<RestaurantTable, unknown>[] {
   return [
     {
@@ -41,7 +41,7 @@ export function tableColumns({
           <Link
             to={`/orders/${row.original.activeOrder.id}`}
             className="text-brand-700 hover:underline"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
           >
             <Badge tone="warning">Occupied · {row.original.activeOrder.orderNumber}</Badge>
           </Link>

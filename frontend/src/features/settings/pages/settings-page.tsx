@@ -17,37 +17,37 @@ import { useSettings, useUpdateSettings } from "../hooks/use-settings";
 import { settingsSchema, type SettingsFormValues } from "../schemas/settings-schema";
 import type { BusinessSettings, UpdateSettingsRequest } from "../types/settings.types";
 
-function toFormValues(s: BusinessSettings): SettingsFormValues {
+function toSettingsFormValues(settings: BusinessSettings): SettingsFormValues {
   return {
-    businessName: s.businessName,
-    address: s.address ?? "",
-    phone: s.phone ?? "",
-    email: s.email ?? "",
-    taxRegistrationNumber: s.taxRegistrationNumber ?? "",
-    logoUrl: s.logoUrl,
-    currency: s.currency,
-    currencySymbol: s.currencySymbol,
-    timezone: s.timezone,
-    dateFormat: s.dateFormat as SettingsFormValues["dateFormat"],
-    timeFormat: s.timeFormat as SettingsFormValues["timeFormat"],
-    taxEnabled: s.taxEnabled,
-    taxName: s.taxName,
-    taxRate: s.taxRate,
-    taxOnServiceCharge: s.taxOnServiceCharge,
-    serviceChargeEnabled: s.serviceChargeEnabled,
-    serviceChargeRate: s.serviceChargeRate,
-    serviceChargeOrderTypes: s.serviceChargeOrderTypes,
-    defaultDeliveryFee: s.defaultDeliveryFee,
-    cashierMaxDiscountPercent: s.cashierMaxDiscountPercent,
-    receiptHeader: s.receiptHeader ?? "",
-    receiptFooter: s.receiptFooter ?? "",
-    receiptShowLogo: s.receiptShowLogo,
-    orderNumberPrefix: s.orderNumberPrefix,
-    enabledPaymentMethods: s.enabledPaymentMethods,
+    businessName: settings.businessName,
+    address: settings.address ?? "",
+    phone: settings.phone ?? "",
+    email: settings.email ?? "",
+    taxRegistrationNumber: settings.taxRegistrationNumber ?? "",
+    logoUrl: settings.logoUrl,
+    currency: settings.currency,
+    currencySymbol: settings.currencySymbol,
+    timezone: settings.timezone,
+    dateFormat: settings.dateFormat as SettingsFormValues["dateFormat"],
+    timeFormat: settings.timeFormat as SettingsFormValues["timeFormat"],
+    taxEnabled: settings.taxEnabled,
+    taxName: settings.taxName,
+    taxRate: settings.taxRate,
+    taxOnServiceCharge: settings.taxOnServiceCharge,
+    serviceChargeEnabled: settings.serviceChargeEnabled,
+    serviceChargeRate: settings.serviceChargeRate,
+    serviceChargeOrderTypes: settings.serviceChargeOrderTypes,
+    defaultDeliveryFee: settings.defaultDeliveryFee,
+    cashierMaxDiscountPercent: settings.cashierMaxDiscountPercent,
+    receiptHeader: settings.receiptHeader ?? "",
+    receiptFooter: settings.receiptFooter ?? "",
+    receiptShowLogo: settings.receiptShowLogo,
+    orderNumberPrefix: settings.orderNumberPrefix,
+    enabledPaymentMethods: settings.enabledPaymentMethods,
   };
 }
 
-const NULLABLE_TEXT = new Set([
+const NULLABLE_SETTINGS_TEXT_FIELDS = new Set([
   "address",
   "phone",
   "email",
@@ -57,38 +57,38 @@ const NULLABLE_TEXT = new Set([
 ]);
 
 export default function SettingsPage() {
-  const settings = useSettings();
-  if (settings.isLoading) return <PageLoader />;
-  if (settings.error || !settings.data)
-    return <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />;
-  return <SettingsForm settings={settings.data} />;
+  const settingsQuery = useSettings();
+  if (settingsQuery.isLoading) return <PageLoader />;
+  if (settingsQuery.error || !settingsQuery.data)
+    return <ErrorState error={settingsQuery.error} onRetry={() => void settingsQuery.refetch()} />;
+  return <SettingsForm settings={settingsQuery.data} />;
 }
 
 function SettingsForm({ settings }: { settings: BusinessSettings }) {
-  const update = useUpdateSettings();
+  const updateSettingsMutation = useUpdateSettings();
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsSchema),
-    defaultValues: toFormValues(settings),
+    defaultValues: toSettingsFormValues(settings),
   });
   const { isDirty, dirtyFields } = form.formState;
 
-  const submit = form.handleSubmit((values) => {
+  const handleSettingsSubmit = form.handleSubmit((values) => {
     // Send only the fields that changed.
     const body: Record<string, unknown> = {};
     for (const key of Object.keys(dirtyFields) as (keyof SettingsFormValues)[]) {
       const value = values[key];
       body[key] =
-        NULLABLE_TEXT.has(key) && value === ""
+        NULLABLE_SETTINGS_TEXT_FIELDS.has(key) && value === ""
           ? null
           : key === "currency"
             ? String(value).toUpperCase()
             : value;
     }
     if (!Object.keys(body).length) return;
-    update.mutate(body as UpdateSettingsRequest, {
+    updateSettingsMutation.mutate(body as UpdateSettingsRequest, {
       onSuccess: (saved) => {
         toast.success("Settings saved");
-        form.reset(toFormValues(saved));
+        form.reset(toSettingsFormValues(saved));
       },
       onError: (err) => {
         if (applyServerErrors(err, form.setError)) toast.error("Some settings are invalid");
@@ -98,7 +98,7 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
   });
 
   const saveButton = (
-    <Button type="submit" form="settings-form" disabled={!isDirty} loading={update.isPending}>
+    <Button type="submit" form="settings-form" disabled={!isDirty} loading={updateSettingsMutation.isPending}>
       <Save className="size-4" />
       Save changes
     </Button>
@@ -114,8 +114,8 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
             {isDirty && (
               <Button
                 variant="ghost"
-                onClick={() => form.reset(toFormValues(settings))}
-                disabled={update.isPending}
+                onClick={() => form.reset(toSettingsFormValues(settings))}
+                disabled={updateSettingsMutation.isPending}
               >
                 Discard
               </Button>
@@ -124,7 +124,7 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
           </>
         }
       />
-      <form id="settings-form" onSubmit={submit} className="space-y-6" noValidate>
+      <form id="settings-form" onSubmit={handleSettingsSubmit} className="space-y-6" noValidate>
         <BusinessSection form={form} />
         <RegionalSection form={form} />
         <TaxSection form={form} />

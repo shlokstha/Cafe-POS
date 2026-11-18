@@ -13,23 +13,23 @@ import { ArchiveToggle } from "./archive-toggle";
 
 export function AddonGroupsTable() {
   const navigate = useNavigate();
-  const list = useListState<{ archived: boolean }>({
+  const addonGroupListState = useListState<{ archived: boolean }>({
     sortBy: "name",
     filters: { archived: false },
   });
-  const query = useAddonGroups(list.params);
-  const archive = useArchiveAddonGroup();
-  const restore = useRestoreAddonGroup();
-  const [archiving, setArchiving] = useState<AddonGroup | null>(null);
+  const addonGroupsQuery = useAddonGroups(addonGroupListState.params);
+  const archiveAddonGroupMutation = useArchiveAddonGroup();
+  const restoreAddonGroupMutation = useRestoreAddonGroup();
+  const [addonGroupToArchive, setAddonGroupToArchive] = useState<AddonGroup | null>(null);
 
   const columns = useMemo(
     () =>
       addonGroupColumns({
-        onEdit: (g) => navigate(`/addons/groups/${g.id}`),
-        onArchive: setArchiving,
-        onRestore: (g) => restore.mutate(g.id),
+        onEdit: (addonGroup) => navigate(`/addons/groups/${addonGroup.id}`),
+        onArchive: setAddonGroupToArchive,
+        onRestore: (addonGroup) => restoreAddonGroupMutation.mutate(addonGroup.id),
       }),
-    [navigate, restore],
+    [navigate, restoreAddonGroupMutation],
   );
 
   return (
@@ -37,30 +37,30 @@ export function AddonGroupsTable() {
       <DataTable
         caption="Add-on groups"
         columns={columns}
-        data={query.data?.items}
-        meta={query.data?.meta}
-        isLoading={query.isLoading}
-        isFetching={query.isFetching}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        sorting={list.sorting}
-        onSortingChange={list.setSorting}
-        page={list.page}
-        onPageChange={list.setPage}
-        limit={list.limit}
-        onLimitChange={list.setLimit}
-        getRowId={(g) => g.id}
-        onRowClick={(g) => !g.archivedAt && navigate(`/addons/groups/${g.id}`)}
+        data={addonGroupsQuery.data?.items}
+        meta={addonGroupsQuery.data?.meta}
+        isLoading={addonGroupsQuery.isLoading}
+        isFetching={addonGroupsQuery.isFetching}
+        error={addonGroupsQuery.error}
+        onRetry={() => void addonGroupsQuery.refetch()}
+        sorting={addonGroupListState.sorting}
+        onSortingChange={addonGroupListState.setSorting}
+        page={addonGroupListState.page}
+        onPageChange={addonGroupListState.setPage}
+        limit={addonGroupListState.limit}
+        onLimitChange={addonGroupListState.setLimit}
+        getRowId={(addonGroup) => addonGroup.id}
+        onRowClick={(addonGroup) => !addonGroup.archivedAt && navigate(`/addons/groups/${addonGroup.id}`)}
         toolbar={({ columnToggle }) => (
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput
-              value={list.search}
-              onChange={list.setSearch}
+              value={addonGroupListState.search}
+              onChange={addonGroupListState.setSearch}
               placeholder="Search groups"
             />
             <ArchiveToggle
-              archived={list.filters.archived}
-              onChange={(v) => list.setFilter("archived", v)}
+              archived={addonGroupListState.filters.archived}
+              onChange={(isEnabled) => addonGroupListState.setFilter("archived", isEnabled)}
             />
             <div className="ml-auto flex gap-2">
               {columnToggle}
@@ -73,25 +73,25 @@ export function AddonGroupsTable() {
         )}
         emptyState={
           <EmptyState
-            title={list.search ? "No matching groups" : "No add-on groups yet"}
+            title={addonGroupListState.search ? "No matching groups" : "No add-on groups yet"}
             description="Groups bundle add-ons with selection rules and can be reused across products."
           />
         }
       />
       <ConfirmDialog
-        open={Boolean(archiving)}
+        open={Boolean(addonGroupToArchive)}
         title="Archive add-on group?"
         description={
           <>
-            “{archiving?.name}” is used by {archiving?.productCount ?? 0} product(s). It will stop
+            “{addonGroupToArchive?.name}” is used by {addonGroupToArchive?.productCount ?? 0} product(s). It will stop
             appearing on the POS for all of them.
           </>
         }
         confirmLabel="Archive"
-        loading={archive.isPending}
-        onClose={() => setArchiving(null)}
+        loading={archiveAddonGroupMutation.isPending}
+        onClose={() => setAddonGroupToArchive(null)}
         onConfirm={() =>
-          archiving && archive.mutate(archiving.id, { onSettled: () => setArchiving(null) })
+          addonGroupToArchive && archiveAddonGroupMutation.mutate(addonGroupToArchive.id, { onSettled: () => setAddonGroupToArchive(null) })
         }
       />
     </>

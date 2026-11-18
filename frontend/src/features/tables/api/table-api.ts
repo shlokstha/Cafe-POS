@@ -10,19 +10,19 @@ import type {
 export const tableKeys = {
   all: ["tables"] as const,
   lists: () => [...tableKeys.all, "list"] as const,
-  list: (params: TableQueryParams) => [...tableKeys.lists(), params] as const,
+  list: (queryParams: TableQueryParams) => [...tableKeys.lists(), queryParams] as const,
   floor: () => [...tableKeys.all, "floor"] as const,
   sections: () => [...tableKeys.all, "sections"] as const,
 };
 
 export const tableApi = {
-  list: (params: TableQueryParams, signal?: AbortSignal) =>
-    getPage<RestaurantTable>("/tables", params, { signal }),
+  list: (queryParams: TableQueryParams, signal?: AbortSignal) =>
+    getPage<RestaurantTable>("/tables", queryParams, { signal }),
   floor: () => getData<RestaurantTable[]>("/tables/floor"),
   sections: () => getData<string[]>("/tables/sections"),
   create: (body: TablePayload) => postData<RestaurantTable>("/tables", body),
-  update: (id: string, body: Partial<TablePayload>) =>
-    patchData<RestaurantTable>(`/tables/${id}`, body),
+  update: (tableId: string, body: Partial<TablePayload>) =>
+    patchData<RestaurantTable>(`/tables/${tableId}`, body),
 };
 
 export const floorKeys = {
@@ -32,5 +32,5 @@ export const floorKeys = {
 export const floorApi = {
   list: (signal?: AbortSignal) => getData<Floor[]>("/floors", { signal }),
   create: (body: FloorPayload) => postData<Floor>("/floors", body),
-  update: (id: string, body: Partial<FloorPayload>) => patchData<Floor>(`/floors/${id}`, body),
+  update: (floorId: string, body: Partial<FloorPayload>) => patchData<Floor>(`/floors/${floorId}`, body),
 };

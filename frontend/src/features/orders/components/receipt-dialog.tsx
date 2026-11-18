@@ -12,14 +12,14 @@ export function ReceiptDialog({
   orderId: string | null;
   onClose: () => void;
 }) {
-  const receipt = useOrderReceipt(orderId);
-  const recordPrint = useRecordPrint();
+  const receiptQuery = useOrderReceipt(orderId);
+  const recordPrintMutation = useRecordPrint();
 
-  const print = () => {
+  const printReceipt = () => {
     if (!orderId) return;
-    recordPrint.mutate(orderId, {
+    recordPrintMutation.mutate(orderId, {
       onSuccess: () => {
-        void receipt.refetch().then(() => window.print());
+        void receiptQuery.refetch().then(() => window.print());
       },
     });
   };
@@ -35,20 +35,20 @@ export function ReceiptDialog({
           <Button variant="outline" onClick={onClose}>
             Close
           </Button>
-          <Button onClick={print} loading={recordPrint.isPending} disabled={!receipt.data}>
+          <Button onClick={printReceipt} loading={recordPrintMutation.isPending} disabled={!receiptQuery.data}>
             <Printer className="size-4" />
-            {receipt.data && receipt.data.order.receiptPrintCount > 0 ? "Reprint" : "Print"}
+            {receiptQuery.data && receiptQuery.data.order.receiptPrintCount > 0 ? "Reprint" : "Print"}
           </Button>
         </>
       }
     >
-      {receipt.isLoading ? (
+      {receiptQuery.isLoading ? (
         <PageLoader />
-      ) : receipt.error ? (
-        <ErrorState error={receipt.error} onRetry={() => void receipt.refetch()} />
-      ) : receipt.data ? (
+      ) : receiptQuery.error ? (
+        <ErrorState error={receiptQuery.error} onRetry={() => void receiptQuery.refetch()} />
+      ) : receiptQuery.data ? (
         <div className="rounded-lg border border-stone-200 bg-white p-4">
-          <ReceiptView receipt={receipt.data} />
+          <ReceiptView receipt={receiptQuery.data} />
         </div>
       ) : null}
     </Dialog>

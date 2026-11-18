@@ -20,7 +20,7 @@ const METHOD_ICON: Record<PaymentMethod, typeof Banknote> = {
   OTHER: Wallet,
 };
 
-const isAmount = (v: string) => /^\d{1,10}(\.\d{1,2})?$/.test(v) && Number(v) > 0;
+const isPositivePaymentAmount = (amountInput: string) => /^\d{1,10}(\.\d{1,2})?$/.test(amountInput) && Number(amountInput) > 0;
 
 interface PaymentDialogProps {
   order: OrderDetail | null;
@@ -36,11 +36,11 @@ interface PaymentDialogProps {
  */
 export function PaymentDialog({ order, open, onClose, onCompleted }: PaymentDialogProps) {
   const { money, symbol, settings } = useFormatters();
-  const qc = useQueryClient();
-  const record = useRecordPayment<OrderDetail>();
-  const shift = useCurrentShift(open);
-  const keyRef = useRef(newIdempotencyKey());
-  const methods = settings?.enabledPaymentMethods ?? ["CASH"];
+  const queryClient = useQueryClient();
+  const recordPaymentMutation = useRecordPayment<OrderDetail>();
+  const currentShiftQuery = useCurrentShift(open);
+  const idempotencyKeyRef = useRef(newIdempotencyKey());
+  const enabledPaymentMethods = settings?.enabledPaymentMethods ?? ["CASH"];
 
   const [method, setMethod] = useState<PaymentMethod>("CASH");
   const [amount, setAmount] = useState("");
@@ -48,14 +48,14 @@ export function PaymentDialog({ order, open, onClose, onCompleted }: PaymentDial
   const [reference, setReference] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [lastChange, setLastChange] = useState<string | null>(null);
-  const [shiftDialog, setShiftDialog] = useState(false);
+  const [isShiftDialogOpen, setIsShiftDialogOpen] = useState(false);
 
-  const due = Number(order?.balanceDue ?? 0);
+  const balanceDue = Number(order?.balanceDue ?? 0);
 
   useEffect(() => {
     if (open && order) {
-      keyRef.current = newIdempotencyKey();
-      setMethod(methods.includes("CASH") ? "CASH" : methods[0]!);
+      idempotencyKeyRef.current = newIdempotencyKey();
+      setMethod(enabledPaymentMethods.includes("CASH") ? "CASH" : enabledPaymentMethods[0]!);
       setAmount(order.balanceDue);
       setTendered("");
       setReference("");
@@ -69,54 +69,54 @@ export function PaymentDialog({ order, open, onClose, onCompleted }: PaymentDial
   if (!order) return null;
 
   const isCash = method === "CASH";
-  const tenderedNum = Number(tendered);
-  const cashApplied = isAmount(tendered) ? Math.min(tenderedNum, due) : 0;
-  const change = isAmount(tendered) ? Math.max(0, tenderedNum - due) : 0;
-  const applied = isCash ? cashApplied : isAmount(amount) ? Number(amount) : 0;
-  const overDue = !isCash && applied > due + 1e-9;
-  const needsShift = isCash && !shift.isLoading && !shift.data;
-  const canSubmit = applied > 0 && !overDue && !needsShift;
+  const tenderedAmount = Number(tendered);
+  const cashAppliedAmount = isPositivePaymentAmount(tendered) ? Math.min(tenderedAmount, balanceDue) : 0;
+  const change = isPositivePaymentAmount(tendered) ? Math.max(0, tenderedAmount - balanceDue) : 0;
+  const appliedAmount = isCash ? cashAppliedAmount : isPositivePaymentAmount(amount) ? Number(amount) : 0;
+  const exceedsBalanceDue = !isCash && appliedAmount > balanceDue + 1e-9;
+  const needsShift = isCash && !currentShiftQuery.isLoading && !currentShiftQuery.data;
+  const canSubmit = appliedAmount > 0 && !exceedsBalanceDue && !needsShift;
 
-  const quickCash = Array.from(
+  const quickCashAmounts = Array.from(
     new Set([
-      due,
-      Math.ceil(due / 100) * 100,
-      Math.ceil(due / 500) * 500,
-      Math.ceil(due / 1000) * 1000,
+      balanceDue,
+      Math.ceil(balanceDue / 100) * 100,
+      Math.ceil(balanceDue / 500) * 500,
+      Math.ceil(balanceDue / 1000) * 1000,
     ]),
   )
-    .filter((v) => v >= due && v > 0)
+    .filter((cashAmount) => cashAmount >= balanceDue && cashAmount > 0)
     .slice(0, 4);
 
-  const submit = () => {
+  const recordPayment = () => {
     setError(null);
-    record.mutate(
+    recordPaymentMutation.mutate(
       {
         orderId: order.id,
         body: {
           method,
-          amount: applied.toFixed(2),
-          tenderedAmount: isCash ? tenderedNum.toFixed(2) : null,
+          amount: appliedAmount.toFixed(2),
+          tenderedAmount: isCash ? tenderedAmount.toFixed(2) : null,
           reference: isCash ? null : reference.trim() || null,
-          idempotencyKey: keyRef.current,
+          idempotencyKey: idempotencyKeyRef.current,
         },
       },
       {
-        onSuccess: (updated) => {
-          qc.setQueryData(orderKeys.detail(updated.id), updated);
-          keyRef.current = newIdempotencyKey();
-          const last = updated.payments.at(-1);
-          const change = last && Number(last.changeAmount) > 0 ? last.changeAmount : null;
-          if (updated.status === "COMPLETED") {
-            onCompleted(updated, change);
+        onSuccess: (updatedOrder) => {
+          queryClient.setQueryData(orderKeys.detail(updatedOrder.id), updatedOrder);
+          idempotencyKeyRef.current = newIdempotencyKey();
+          const lastPayment = updatedOrder.payments.at(-1);
+          const recordedChange = lastPayment && Number(lastPayment.changeAmount) > 0 ? lastPayment.changeAmount : null;
+          if (updatedOrder.status === "COMPLETED") {
+            onCompleted(updatedOrder, recordedChange);
             return;
           }
-          setLastChange(change);
-          setAmount(updated.balanceDue);
+          setLastChange(recordedChange);
+          setAmount(updatedOrder.balanceDue);
           setTendered("");
           setReference("");
         },
-        onError: (err) => setError(err.message),
+        onError: (error) => setError(error.message),
       },
     );
   };
@@ -124,11 +124,11 @@ export function PaymentDialog({ order, open, onClose, onCompleted }: PaymentDial
   return (
     <>
       <Dialog
-        open={open && !shiftDialog}
+        open={open && !isShiftDialogOpen}
         onClose={onClose}
         title={`Take payment · ${order.orderNumber}`}
         size="lg"
-        dismissible={!record.isPending}
+        dismissible={!recordPaymentMutation.isPending}
       >
         <div className="grid gap-6 md:grid-cols-[1fr_16rem]">
           <div className="space-y-5">
@@ -137,27 +137,27 @@ export function PaymentDialog({ order, open, onClose, onCompleted }: PaymentDial
               aria-label="Payment method"
               className="grid grid-cols-3 gap-2 sm:grid-cols-5"
             >
-              {methods.map((m) => {
-                const Icon = METHOD_ICON[m];
+              {enabledPaymentMethods.map((paymentMethod) => {
+                const PaymentMethodIcon = METHOD_ICON[paymentMethod];
                 return (
                   <button
-                    key={m}
+                    key={paymentMethod}
                     type="button"
                     role="radio"
-                    aria-checked={method === m}
+                    aria-checked={method === paymentMethod}
                     onClick={() => {
-                      setMethod(m);
+                      setMethod(paymentMethod);
                       setError(null);
                     }}
                     className={cn(
                       "flex h-16 flex-col items-center justify-center gap-1 rounded-xl border-2 text-sm font-medium",
-                      method === m
+                      method === paymentMethod
                         ? "border-brand-600 bg-brand-50 text-brand-800"
                         : "border-stone-200 hover:border-stone-300",
                     )}
                   >
-                    <Icon className="size-5" aria-hidden />
-                    {PAYMENT_METHOD_LABEL[m]}
+                    <PaymentMethodIcon className="size-5" aria-hidden />
+                    {PAYMENT_METHOD_LABEL[paymentMethod]}
                   </button>
                 );
               })}
@@ -168,7 +168,7 @@ export function PaymentDialog({ order, open, onClose, onCompleted }: PaymentDial
                 <FormField
                   label="Cash received"
                   hint={
-                    tendered && !isAmount(tendered)
+                    tendered && !isPositivePaymentAmount(tendered)
                       ? undefined
                       : "Less than the balance records a partial payment."
                   }
@@ -176,15 +176,15 @@ export function PaymentDialog({ order, open, onClose, onCompleted }: PaymentDial
                   <MoneyInput
                     prefix={symbol}
                     value={tendered}
-                    onChange={(e) => setTendered(e.target.value)}
+                    onChange={(event) => setTendered(event.target.value)}
                     autoFocus
                     className="h-12 text-lg"
                   />
                 </FormField>
                 <div className="flex flex-wrap gap-2">
-                  {quickCash.map((v) => (
-                    <Button key={v} variant="outline" onClick={() => setTendered(v.toFixed(2))}>
-                      {v === due ? "Exact" : money(v)}
+                  {quickCashAmounts.map((cashAmount) => (
+                    <Button key={cashAmount} variant="outline" onClick={() => setTendered(cashAmount.toFixed(2))}>
+                      {cashAmount === balanceDue ? "Exact" : money(cashAmount)}
                     </Button>
                   ))}
                 </div>
@@ -194,7 +194,7 @@ export function PaymentDialog({ order, open, onClose, onCompleted }: PaymentDial
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800"
                   >
                     Open a cash shift before accepting cash.
-                    <Button size="sm" variant="secondary" onClick={() => setShiftDialog(true)}>
+                    <Button size="sm" variant="secondary" onClick={() => setIsShiftDialogOpen(true)}>
                       Open shift
                     </Button>
                   </div>
@@ -204,20 +204,20 @@ export function PaymentDialog({ order, open, onClose, onCompleted }: PaymentDial
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField
                   label="Amount"
-                  error={overDue ? `Cannot exceed ${money(due)}` : undefined}
+                  error={exceedsBalanceDue ? `Cannot exceed ${money(balanceDue)}` : undefined}
                   hint="Less than the balance records a split payment."
                 >
                   <MoneyInput
                     prefix={symbol}
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+                    onChange={(event) => setAmount(event.target.value)}
                     className="h-12 text-lg"
                   />
                 </FormField>
                 <FormField label="Reference" hint="Slip / transaction no. (optional)">
                   <Input
                     value={reference}
-                    onChange={(e) => setReference(e.target.value)}
+                    onChange={(event) => setReference(event.target.value)}
                     maxLength={120}
                     className="h-12"
                   />
@@ -240,10 +240,10 @@ export function PaymentDialog({ order, open, onClose, onCompleted }: PaymentDial
               className="w-full"
               variant="success"
               disabled={!canSubmit}
-              loading={record.isPending}
-              onClick={submit}
+              loading={recordPaymentMutation.isPending}
+              onClick={recordPayment}
             >
-              Record {money(applied)} {PAYMENT_METHOD_LABEL[method].toLowerCase()}
+              Record {money(appliedAmount)} {PAYMENT_METHOD_LABEL[method].toLowerCase()}
             </Button>
           </div>
 
@@ -273,10 +273,10 @@ export function PaymentDialog({ order, open, onClose, onCompleted }: PaymentDial
               <div className="border-t border-stone-200 pt-2">
                 <p className="mb-1 text-xs font-semibold text-stone-500 uppercase">Payments</p>
                 <ul className="space-y-1">
-                  {order.payments.map((p) => (
-                    <li key={p.id} className="flex justify-between">
-                      <span>{PAYMENT_METHOD_LABEL[p.method]}</span>
-                      <span>{money(p.amount)}</span>
+                  {order.payments.map((payment) => (
+                    <li key={payment.id} className="flex justify-between">
+                      <span>{PAYMENT_METHOD_LABEL[payment.method]}</span>
+                      <span>{money(payment.amount)}</span>
                     </li>
                   ))}
                 </ul>
@@ -293,7 +293,7 @@ export function PaymentDialog({ order, open, onClose, onCompleted }: PaymentDial
           </aside>
         </div>
       </Dialog>
-      <OpenShiftDialog open={shiftDialog} onClose={() => setShiftDialog(false)} />
+      <OpenShiftDialog open={isShiftDialogOpen} onClose={() => setIsShiftDialogOpen(false)} />
     </>
   );
 }

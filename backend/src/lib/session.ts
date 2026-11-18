@@ -7,15 +7,15 @@ import type { AuthUser } from "../types.js";
 export const SESSION_COOKIE = "sid";
 const TOUCH_INTERVAL_MS = 5 * 60_000;
 
-const hashToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
-const ttlMs = () => env.SESSION_TTL_HOURS * 3_600_000;
+const hashSessionToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
+const sessionLifetimeMs = () => env.SESSION_TTL_HOURS * 3_600_000;
 
 export const sessionCookieOptions = (): CookieOptions => ({
   httpOnly: true,
   secure: env.COOKIE_SECURE,
   sameSite: "lax",
   path: "/",
-  maxAge: ttlMs(),
+  maxAge: sessionLifetimeMs(),
 });
 
 /**
@@ -24,15 +24,15 @@ export const sessionCookieOptions = (): CookieOptions => ({
  * Expiry slides forward with activity.
  */
 export const sessionService = {
-  async create(userId: string, meta: { userAgent?: string; ip?: string }) {
+  async create(userId: string, sessionMetadata: { userAgent?: string; ip?: string }) {
     const token = crypto.randomBytes(32).toString("base64url");
     await prisma.session.create({
       data: {
-        tokenHash: hashToken(token),
+        tokenHash: hashSessionToken(token),
         userId,
-        userAgent: meta.userAgent?.slice(0, 255),
-        ipAddress: meta.ip?.slice(0, 64),
-        expiresAt: new Date(Date.now() + ttlMs()),
+        userAgent: sessionMetadata.userAgent?.slice(0, 255),
+        ipAddress: sessionMetadata.ip?.slice(0, 64),
+        expiresAt: new Date(Date.now() + sessionLifetimeMs()),
       },
     });
     return token;
@@ -40,7 +40,7 @@ export const sessionService = {
 
   async resolve(token: string): Promise<AuthUser | null> {
     const session = await prisma.session.findUnique({
-      where: { tokenHash: hashToken(token) },
+      where: { tokenHash: hashSessionToken(token) },
       include: { user: true },
     });
     if (!session) return null;
@@ -52,7 +52,7 @@ export const sessionService = {
     if (now - session.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) {
       await prisma.session.update({
         where: { id: session.id },
-        data: { lastSeenAt: new Date(now), expiresAt: new Date(now + ttlMs()) },
+        data: { lastSeenAt: new Date(now), expiresAt: new Date(now + sessionLifetimeMs()) },
       });
     }
     const { user } = session;

@@ -5,7 +5,7 @@ export {
   useProductReport,
   useSalesReport,
 } from "./hooks/use-reports";
-export { HBarChart, TrendChart, CHART_COLOR, type ChartDatum } from "./components/charts";
+export { HorizontalBarChart, TrendChart, CHART_COLOR, type ChartDatum } from "./components/report-charts";
 export { CashierTable } from "./components/cashier-table";
 export { METRIC_DEFINITIONS, type MetricKey } from "./components/metric-definitions";
 export { MetricDefinitionsPanel } from "./components/metric-definitions-panel";

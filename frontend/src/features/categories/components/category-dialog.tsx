@@ -10,23 +10,23 @@ interface CategoryDialogProps {
   onClose: () => void;
 }
 
-export function CategoryDialog({ open, category, onClose }: CategoryDialogProps) {
-  const create = useCreateCategory();
-  const update = useUpdateCategory();
-  const pending = create.isPending || update.isPending;
+export function CategoryDialog({ open: isCategoryDialogOpen, category, onClose }: CategoryDialogProps) {
+  const createCategoryMutation = useCreateCategory();
+  const updateCategoryMutation = useUpdateCategory();
+  const isSavingCategory = createCategoryMutation.isPending || updateCategoryMutation.isPending;
 
   return (
     <Dialog
-      open={open}
+      open={isCategoryDialogOpen}
       onClose={onClose}
       title={category ? "Edit category" : "New category"}
-      dismissible={!pending}
+      dismissible={!isSavingCategory}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
+          <Button variant="outline" onClick={onClose} disabled={isSavingCategory}>
             Cancel
           </Button>
-          <Button type="submit" form="category-form" loading={pending}>
+          <Button type="submit" form="category-form" loading={isSavingCategory}>
             {category ? "Save changes" : "Create category"}
           </Button>
         </>
@@ -45,8 +45,8 @@ export function CategoryDialog({ open, category, onClose }: CategoryDialogProps)
                 form.setError("root", { message: (err as Error).message });
             },
           };
-          if (category) update.mutate({ id: category.id, body }, options);
-          else create.mutate(body, options);
+          if (category) updateCategoryMutation.mutate({ id: category.id, body }, options);
+          else createCategoryMutation.mutate(body, options);
         }}
       />
     </Dialog>

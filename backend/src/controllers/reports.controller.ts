@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import { prisma } from "../db.js";
 import { Decimal, money, toMoneyString } from "../lib/money.js";
 import { calculateProfitLoss } from "../lib/profit-loss.js";
-import { sendSuccess, validQuery } from "../lib/http.js";
+import { sendSuccessResponse, validQuery } from "../lib/http.js";
 import { zonedDay, zonedDayRange } from "../lib/time.js";
 import type { ProductReportQuery, RangeQuery, SalesQuery } from "../models/reports.model.js";
 import { getSettings } from "../models/settings.model.js";
@@ -29,32 +29,32 @@ import { getSettings } from "../models/settings.model.js";
  * Product/category figures use item line totals (before order-level discounts).
  */
 
-async function resolveRange(q: { from?: string; to?: string }) {
+async function resolveReportRange(reportQuery: { from?: string; to?: string }) {
   const settings = await getSettings();
   const today = zonedDay(new Date(), settings.timezone);
-  const from = q.from ?? q.to ?? today;
-  const to = q.to ?? (q.from && q.from > today ? q.from : today);
+  const from = reportQuery.from ?? reportQuery.to ?? today;
+  const to = reportQuery.to ?? (reportQuery.from && reportQuery.from > today ? reportQuery.from : today);
   return { from, to, tz: settings.timezone, range: zonedDayRange(from, to, settings.timezone) };
 }
 
-const typeFilter = (t?: OrderType) =>
-  t ? Prisma.sql`AND o."type" = ${t}::"OrderType"` : Prisma.empty;
-const str = (v: Prisma.Decimal | Decimal | number | null | undefined) =>
-  toMoneyString(money(v ?? 0));
+const orderTypeSqlFilter = (orderType?: OrderType) =>
+  orderType ? Prisma.sql`AND o."type" = ${orderType}::"OrderType"` : Prisma.empty;
+const formatReportMoney = (amount: Prisma.Decimal | Decimal | number | null | undefined) =>
+  toMoneyString(money(amount ?? 0));
 
 // ─── Report queries ──────────────────────────────────────────────────────────
 
-async function dashboardReport(q: RangeQuery) {
-  const { from, to, range } = await resolveRange(q);
-  const completed: Prisma.OrderWhereInput = {
+async function dashboardReport(reportQuery: RangeQuery) {
+  const { from, to, range } = await resolveReportRange(reportQuery);
+  const completedOrderFilter: Prisma.OrderWhereInput = {
     status: "COMPLETED",
     completedAt: range,
-    ...(q.orderType ? { type: q.orderType } : {}),
+    ...(reportQuery.orderType ? { type: reportQuery.orderType } : {}),
   };
 
-  const [sales, byType, payments, refunds, expenses, inventoryPurchases, cancelled, open] = await Promise.all([
+  const [sales, salesByOrderType, payments, refunds, expenses, inventoryPurchases, cancelledOrderCount, openOrderCount] = await Promise.all([
     prisma.order.aggregate({
-      where: completed,
+      where: completedOrderFilter,
       _count: true,
       _sum: {
         subtotal: true,
@@ -67,7 +67,7 @@ async function dashboardReport(q: RangeQuery) {
     }),
     prisma.order.groupBy({
       by: ["type"],
-      where: completed,
+      where: completedOrderFilter,
       _count: true,
       _sum: { subtotal: true, discountAmount: true, total: true },
     }),
@@ -100,51 +100,51 @@ async function dashboardReport(q: RangeQuery) {
     prisma.order.count({ where: { status: { in: ["OPEN", "HELD"] } } }),
   ]);
 
-  const gross = money(sales._sum.subtotal);
+  const grossSales = money(sales._sum.subtotal);
   const discounts = money(sales._sum.discountAmount);
-  const net = gross.minus(discounts);
-  const collections = payments.reduce((s, p) => s.plus(money(p._sum.amount)), new Decimal(0));
+  const netSales = grossSales.minus(discounts);
+  const collections = payments.reduce((collectedAmount, paymentTotals) => collectedAmount.plus(money(paymentTotals._sum.amount)), new Decimal(0));
   const refunded = money(refunds._sum.amount);
 
   const [topProducts, salesTrend, cashiers] = await Promise.all([
-    productReport({ from, to, orderType: q.orderType, limit: 5 }).then((r) => r.products),
-    salesReport({ from, to, orderType: q.orderType, groupBy: "day" }).then((r) => r.series),
-    cashierReport({ from, to, orderType: q.orderType }),
+    productReport({ from, to, orderType: reportQuery.orderType, limit: 5 }).then((productReportResult) => productReportResult.products),
+    salesReport({ from, to, orderType: reportQuery.orderType, groupBy: "day" }).then((salesReportResult) => salesReportResult.series),
+    cashierReport({ from, to, orderType: reportQuery.orderType }),
   ]);
 
   return {
     range: { from, to },
     summary: {
       orders: sales._count,
-      grossSales: str(gross),
-      discounts: str(discounts),
-      netSales: str(net),
-      serviceCharges: str(sales._sum.serviceChargeAmount),
-      tax: str(sales._sum.taxAmount),
-      deliveryFees: str(sales._sum.deliveryFee),
-      totalBilled: str(sales._sum.total),
-      averageOrderValue: str(sales._count ? net.div(sales._count) : 0),
-      collections: str(collections),
-      refunds: str(refunded),
+      grossSales: formatReportMoney(grossSales),
+      discounts: formatReportMoney(discounts),
+      netSales: formatReportMoney(netSales),
+      serviceCharges: formatReportMoney(sales._sum.serviceChargeAmount),
+      tax: formatReportMoney(sales._sum.taxAmount),
+      deliveryFees: formatReportMoney(sales._sum.deliveryFee),
+      totalBilled: formatReportMoney(sales._sum.total),
+      averageOrderValue: formatReportMoney(sales._count ? netSales.div(sales._count) : 0),
+      collections: formatReportMoney(collections),
+      refunds: formatReportMoney(refunded),
       refundCount: refunds._count,
-      netCollections: str(collections.minus(refunded)),
-      expenses: str(expenses._sum.amount),
+      netCollections: formatReportMoney(collections.minus(refunded)),
+      expenses: formatReportMoney(expenses._sum.amount),
       expenseCount: expenses._count,
-      inventoryPurchases: str(inventoryPurchases._sum.totalCost),
+      inventoryPurchases: formatReportMoney(inventoryPurchases._sum.totalCost),
       inventoryPurchaseCount: inventoryPurchases._count,
-      cancelledOrders: cancelled,
-      openOrders: open,
+      cancelledOrders: cancelledOrderCount,
+      openOrders: openOrderCount,
     },
-    byOrderType: byType.map((t) => ({
-      type: t.type,
-      orders: t._count,
-      netSales: str(money(t._sum.subtotal).minus(money(t._sum.discountAmount))),
-      totalBilled: str(t._sum.total),
+    byOrderType: salesByOrderType.map((orderTypeTotals) => ({
+      type: orderTypeTotals.type,
+      orders: orderTypeTotals._count,
+      netSales: formatReportMoney(money(orderTypeTotals._sum.subtotal).minus(money(orderTypeTotals._sum.discountAmount))),
+      totalBilled: formatReportMoney(orderTypeTotals._sum.total),
     })),
-    byPaymentMethod: payments.map((p) => ({
-      method: p.method,
-      count: p._count,
-      amount: str(p._sum.amount),
+    byPaymentMethod: payments.map((paymentTotals) => ({
+      method: paymentTotals.method,
+      count: paymentTotals._count,
+      amount: formatReportMoney(paymentTotals._sum.amount),
     })),
     topProducts,
     salesTrend,
@@ -152,9 +152,9 @@ async function dashboardReport(q: RangeQuery) {
   };
 }
 
-async function salesReport(q: SalesQuery) {
-  const { from, to, tz, range } = await resolveRange(q);
-  const rows = await prisma.$queryRaw<
+async function salesReport(reportQuery: SalesQuery) {
+  const { from, to, tz: timezone, range } = await resolveReportRange(reportQuery);
+  const salesBuckets = await prisma.$queryRaw<
     {
       bucket: Date;
       orders: number;
@@ -164,7 +164,7 @@ async function salesReport(q: SalesQuery) {
       total: Prisma.Decimal;
     }[]
   >`
-    SELECT date_trunc(${q.groupBy}, (o."completedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}) AS bucket,
+    SELECT date_trunc(${reportQuery.groupBy}, (o."completedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone}) AS bucket,
            COUNT(*)::int                  AS orders,
            COALESCE(SUM(o."subtotal"), 0)       AS gross,
            COALESCE(SUM(o."discountAmount"), 0) AS discounts,
@@ -173,28 +173,28 @@ async function salesReport(q: SalesQuery) {
     FROM "Order" o
     WHERE o."status" = 'COMPLETED'
       AND o."completedAt" >= ${range.gte} AND o."completedAt" < ${range.lt}
-      ${typeFilter(q.orderType)}
+      ${orderTypeSqlFilter(reportQuery.orderType)}
     GROUP BY 1
     ORDER BY 1`;
   return {
     range: { from, to },
-    groupBy: q.groupBy,
-    series: rows.map((r) => ({
-      period: r.bucket.toISOString().slice(0, 10),
-      orders: r.orders,
-      grossSales: str(r.gross),
-      discounts: str(r.discounts),
-      netSales: str(money(r.gross).minus(money(r.discounts))),
-      tax: str(r.tax),
-      totalBilled: str(r.total),
+    groupBy: reportQuery.groupBy,
+    series: salesBuckets.map((salesBucket) => ({
+      period: salesBucket.bucket.toISOString().slice(0, 10),
+      orders: salesBucket.orders,
+      grossSales: formatReportMoney(salesBucket.gross),
+      discounts: formatReportMoney(salesBucket.discounts),
+      netSales: formatReportMoney(money(salesBucket.gross).minus(money(salesBucket.discounts))),
+      tax: formatReportMoney(salesBucket.tax),
+      totalBilled: formatReportMoney(salesBucket.total),
     })),
   };
 }
 
-async function productReport(q: ProductReportQuery) {
-  const { from, to, range } = await resolveRange(q);
-  const categoryFilter = q.categoryId
-    ? Prisma.sql`AND i."categoryId" = ${q.categoryId}::uuid`
+async function productReport(reportQuery: ProductReportQuery) {
+  const { from, to, range } = await resolveReportRange(reportQuery);
+  const categoryFilter = reportQuery.categoryId
+    ? Prisma.sql`AND i."categoryId" = ${reportQuery.categoryId}::uuid`
     : Prisma.empty;
   const [products, categories] = await Promise.all([
     prisma.$queryRaw<
@@ -212,10 +212,10 @@ async function productReport(q: ProductReportQuery) {
              COUNT(DISTINCT i."orderId")::int AS orders
       FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
       WHERE o."status" = 'COMPLETED' AND o."completedAt" >= ${range.gte} AND o."completedAt" < ${range.lt}
-        ${typeFilter(q.orderType)} ${categoryFilter}
+        ${orderTypeSqlFilter(reportQuery.orderType)} ${categoryFilter}
       GROUP BY i."productId"
       ORDER BY sales DESC
-      LIMIT ${q.limit}`,
+      LIMIT ${reportQuery.limit}`,
     prisma.$queryRaw<
       { categoryId: string; name: string; quantity: number; sales: Prisma.Decimal }[]
     >`
@@ -223,19 +223,19 @@ async function productReport(q: ProductReportQuery) {
              SUM(i."quantity")::int AS quantity, SUM(i."lineTotal") AS sales
       FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
       WHERE o."status" = 'COMPLETED' AND o."completedAt" >= ${range.gte} AND o."completedAt" < ${range.lt}
-        ${typeFilter(q.orderType)}
+        ${orderTypeSqlFilter(reportQuery.orderType)}
       GROUP BY i."categoryId"
       ORDER BY sales DESC`,
   ]);
   return {
     range: { from, to },
-    products: products.map((p) => ({ ...p, sales: str(p.sales) })),
-    categories: categories.map((c) => ({ ...c, sales: str(c.sales) })),
+    products: products.map((productSales) => ({ ...productSales, sales: formatReportMoney(productSales.sales) })),
+    categories: categories.map((categorySales) => ({ ...categorySales, sales: formatReportMoney(categorySales.sales) })),
   };
 }
 
-async function paymentReport(q: RangeQuery) {
-  const { from, to, range } = await resolveRange(q);
+async function paymentReport(reportQuery: RangeQuery) {
+  const { from, to, range } = await resolveReportRange(reportQuery);
   const [payments, refunds] = await Promise.all([
     prisma.payment.groupBy({
       by: ["method"],
@@ -250,38 +250,38 @@ async function paymentReport(q: RangeQuery) {
       _sum: { amount: true },
     }),
   ]);
-  const methods = [...new Set([...payments.map((p) => p.method), ...refunds.map((r) => r.method)])];
-  const rows = methods.map((method) => {
-    const p = payments.find((x) => x.method === method);
-    const r = refunds.find((x) => x.method === method);
+  const methods = [...new Set([...payments.map((paymentTotals) => paymentTotals.method), ...refunds.map((refundTotals) => refundTotals.method)])];
+  const paymentMethodSummaries = methods.map((method) => {
+    const paymentTotals = payments.find((paymentTotals) => paymentTotals.method === method);
+    const refundTotals = refunds.find((refundTotals) => refundTotals.method === method);
     return {
       method,
-      paymentCount: p?._count ?? 0,
-      collected: str(p?._sum.amount),
-      refundCount: r?._count ?? 0,
-      refunded: str(r?._sum.amount),
-      net: str(money(p?._sum.amount).minus(money(r?._sum.amount))),
+      paymentCount: paymentTotals?._count ?? 0,
+      collected: formatReportMoney(paymentTotals?._sum.amount),
+      refundCount: refundTotals?._count ?? 0,
+      refunded: formatReportMoney(refundTotals?._sum.amount),
+      net: formatReportMoney(money(paymentTotals?._sum.amount).minus(money(refundTotals?._sum.amount))),
     };
   });
-  const total = (k: "collected" | "refunded" | "net") =>
-    str(rows.reduce((s, r) => s.plus(r[k]), new Decimal(0)));
+  const sumPaymentMetric = (metric: "collected" | "refunded" | "net") =>
+    formatReportMoney(paymentMethodSummaries.reduce((accumulatedAmount, methodSummary) => accumulatedAmount.plus(methodSummary[metric]), new Decimal(0)));
   return {
     range: { from, to },
-    methods: rows,
-    totals: { collected: total("collected"), refunded: total("refunded"), net: total("net") },
+    methods: paymentMethodSummaries,
+    totals: { collected: sumPaymentMetric("collected"), refunded: sumPaymentMetric("refunded"), net: sumPaymentMetric("net") },
   };
 }
 
 /** Per-cashier: orders they created that completed, and payments they personally received. */
-async function cashierReport(q: RangeQuery) {
-  const { range } = await resolveRange(q);
+async function cashierReport(reportQuery: RangeQuery) {
+  const { range } = await resolveReportRange(reportQuery);
   const [orders, payments, refunds, users] = await Promise.all([
     prisma.order.groupBy({
       by: ["createdById"],
       where: {
         status: "COMPLETED",
         completedAt: range,
-        ...(q.orderType ? { type: q.orderType } : {}),
+        ...(reportQuery.orderType ? { type: reportQuery.orderType } : {}),
       },
       _count: true,
       _sum: { subtotal: true, discountAmount: true },
@@ -299,34 +299,34 @@ async function cashierReport(q: RangeQuery) {
     }),
     prisma.user.findMany({ select: { id: true, name: true, role: true } }),
   ]);
-  const ids = new Set([
-    ...orders.map((o) => o.createdById),
-    ...payments.map((p) => p.receivedById),
-    ...refunds.map((r) => r.issuedById),
+  const activeCashierIds = new Set([
+    ...orders.map((orderTotals) => orderTotals.createdById),
+    ...payments.map((paymentTotals) => paymentTotals.receivedById),
+    ...refunds.map((refundTotals) => refundTotals.issuedById),
   ]);
   return users
-    .filter((u) => ids.has(u.id))
-    .map((u) => {
-      const o = orders.find((x) => x.createdById === u.id);
-      const p = payments.find((x) => x.receivedById === u.id);
-      const r = refunds.find((x) => x.issuedById === u.id);
+    .filter((cashier) => activeCashierIds.has(cashier.id))
+    .map((cashier) => {
+      const cashierOrderTotals = orders.find((orderTotals) => orderTotals.createdById === cashier.id);
+      const cashierPaymentTotals = payments.find((paymentTotals) => paymentTotals.receivedById === cashier.id);
+      const cashierRefundTotals = refunds.find((refundTotals) => refundTotals.issuedById === cashier.id);
       return {
-        user: u,
-        orders: o?._count ?? 0,
-        netSales: str(money(o?._sum.subtotal).minus(money(o?._sum.discountAmount))),
-        paymentsCount: p?._count ?? 0,
-        collected: str(p?._sum.amount),
-        refundsIssued: str(r?._sum.amount),
+        user: cashier,
+        orders: cashierOrderTotals?._count ?? 0,
+        netSales: formatReportMoney(money(cashierOrderTotals?._sum.subtotal).minus(money(cashierOrderTotals?._sum.discountAmount))),
+        paymentsCount: cashierPaymentTotals?._count ?? 0,
+        collected: formatReportMoney(cashierPaymentTotals?._sum.amount),
+        refundsIssued: formatReportMoney(cashierRefundTotals?._sum.amount),
       };
     })
-    .sort((a, b) => Number(b.netSales) - Number(a.netSales));
+    .sort((firstCashier, secondCashier) => Number(secondCashier.netSales) - Number(firstCashier.netSales));
 }
 
 // ─── Handlers ────────────────────────────────────────────────────────────────
 
 /** Whole-business purchase-based estimate; intentionally ignores orderType. */
-export async function profitLoss(req: Request, res: Response) {
-  const { from, to, range } = await resolveRange(validQuery<RangeQuery>(req));
+export async function getProfitLossReport(request: Request, response: Response) {
+  const { from, to, range } = await resolveReportRange(validQuery<RangeQuery>(request));
   const calendarRange = {
     gte: new Date(`${from}T00:00:00.000Z`),
     lte: new Date(`${to}T00:00:00.000Z`),
@@ -356,8 +356,8 @@ export async function profitLoss(req: Request, res: Response) {
     ],
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
   );
-  sendSuccess(
-    res,
+  sendSuccessResponse(
+    response,
     {
       range: { from, to },
       ...calculateProfitLoss({
@@ -376,26 +376,26 @@ export async function profitLoss(req: Request, res: Response) {
   );
 }
 
-export async function dashboard(req: Request, res: Response) {
-  sendSuccess(res, await dashboardReport(validQuery<RangeQuery>(req)), "Dashboard retrieved");
+export async function getDashboardReport(request: Request, response: Response) {
+  sendSuccessResponse(response, await dashboardReport(validQuery<RangeQuery>(request)), "Dashboard retrieved");
 }
 
-export async function sales(req: Request, res: Response) {
-  sendSuccess(res, await salesReport(validQuery<SalesQuery>(req)), "Sales report retrieved");
+export async function getSalesReport(request: Request, response: Response) {
+  sendSuccessResponse(response, await salesReport(validQuery<SalesQuery>(request)), "Sales report retrieved");
 }
 
-export async function products(req: Request, res: Response) {
-  sendSuccess(
-    res,
-    await productReport(validQuery<ProductReportQuery>(req)),
+export async function getProductReport(request: Request, response: Response) {
+  sendSuccessResponse(
+    response,
+    await productReport(validQuery<ProductReportQuery>(request)),
     "Product report retrieved",
   );
 }
 
-export async function payments(req: Request, res: Response) {
-  sendSuccess(res, await paymentReport(validQuery<RangeQuery>(req)), "Payment report retrieved");
+export async function getPaymentReport(request: Request, response: Response) {
+  sendSuccessResponse(response, await paymentReport(validQuery<RangeQuery>(request)), "Payment report retrieved");
 }
 
-export async function cashiers(req: Request, res: Response) {
-  sendSuccess(res, await cashierReport(validQuery<RangeQuery>(req)), "Cashier report retrieved");
+export async function getCashierReport(request: Request, response: Response) {
+  sendSuccessResponse(response, await cashierReport(validQuery<RangeQuery>(request)), "Cashier report retrieved");
 }

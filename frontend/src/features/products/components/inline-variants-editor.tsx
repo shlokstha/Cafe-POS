@@ -10,7 +10,7 @@ import { MoneyInput } from "@/components/forms";
 import { Button, Input } from "@/components/ui";
 import type { ProductFormValues } from "../schemas/product-schema";
 
-interface Props {
+interface InlineVariantsEditorProps {
   control: Control<ProductFormValues>;
   register: UseFormRegister<ProductFormValues>;
   setValue: UseFormSetValue<ProductFormValues>;
@@ -27,11 +27,11 @@ export function InlineVariantsEditor({
   errors,
   defaultIndex,
   symbol,
-}: Props) {
-  const { fields, append, remove } = useFieldArray({ control, name: "variants" });
+}: InlineVariantsEditorProps) {
+  const { fields, append, remove: removeVariantField } = useFieldArray({ control, name: "variants" });
 
-  const removeAt = (index: number) => {
-    remove(index);
+  const removeVariantAtIndex = (index: number) => {
+    removeVariantField(index);
     if (defaultIndex === index) setValue("defaultVariantIndex", 0);
     else if (defaultIndex > index) setValue("defaultVariantIndex", defaultIndex - 1);
   };
@@ -97,7 +97,7 @@ export function InlineVariantsEditor({
                   size="icon"
                   aria-label={`Remove variant ${index + 1}`}
                   className="text-red-600"
-                  onClick={() => removeAt(index)}
+                  onClick={() => removeVariantAtIndex(index)}
                 >
                   <Trash2 className="size-4" />
                 </Button>

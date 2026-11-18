@@ -3,9 +3,9 @@ import type { Request, Response } from "express";
 import { prisma } from "../db.js";
 import {
   ApiError,
-  sendCreated,
-  sendPage,
-  sendSuccess,
+  sendCreatedResponse,
+  sendPaginatedResponse,
+  sendSuccessResponse,
   validBody,
   validParams,
   validQuery,
@@ -14,7 +14,7 @@ import {
 import { money, toMoneyString } from "../lib/money.js";
 import { paginate } from "../lib/validation.js";
 import {
-  customerWithCount as include,
+  customerWithCount as customerRelations,
   toCustomerDto,
   type CreateCustomerInput,
   type CustomerListQuery,
@@ -23,83 +23,83 @@ import {
   type UpdateCustomerInput,
 } from "../models/customers.model.js";
 
-async function assertPhoneFree(phone: string | null | undefined, excludeId?: string) {
+async function assertCustomerPhoneAvailable(phone: string | null | undefined, excludeId?: string) {
   if (!phone) return;
-  const clash = await prisma.customer.findFirst({
+  const conflictingCustomer = await prisma.customer.findFirst({
     where: { phone, ...(excludeId ? { id: { not: excludeId } } : {}) },
   });
-  if (clash) {
+  if (conflictingCustomer) {
     throw ApiError.conflict("A customer with this phone number already exists", [
       { field: "phone", message: "Already registered" },
     ]);
   }
 }
 
-export async function list(req: Request, res: Response) {
-  const query = validQuery<CustomerListQuery>(req);
-  const where: Prisma.CustomerWhereInput = query.search
+export async function listCustomers(request: Request, response: Response) {
+  const customerQuery = validQuery<CustomerListQuery>(request);
+  const where: Prisma.CustomerWhereInput = customerQuery.search
     ? {
         OR: [
-          { name: { contains: query.search, mode: "insensitive" } },
-          { phone: { contains: query.search } },
-          { email: { contains: query.search, mode: "insensitive" } },
+          { name: { contains: customerQuery.search, mode: "insensitive" } },
+          { phone: { contains: customerQuery.search } },
+          { email: { contains: customerQuery.search, mode: "insensitive" } },
         ],
       }
     : {};
-  const [rows, total] = await prisma.$transaction([
+  const [matchingCustomers, total] = await prisma.$transaction([
     prisma.customer.findMany({
       where,
-      include,
-      orderBy: { [query.sortBy]: query.sortOrder },
-      ...paginate(query),
+      include: customerRelations,
+      orderBy: { [customerQuery.sortBy]: customerQuery.sortOrder },
+      ...paginate(customerQuery),
     }),
     prisma.customer.count({ where }),
   ]);
-  sendPage(res, rows.map(toCustomerDto), total, query, "Customers retrieved successfully");
+  sendPaginatedResponse(response, matchingCustomers.map(toCustomerDto), total, customerQuery, "Customers retrieved successfully");
 }
 
 /** Quick lookup for the POS customer picker. */
-export async function search(req: Request, res: Response) {
-  const { q } = validQuery<CustomerSearchQuery>(req);
-  const rows = await prisma.customer.findMany({
+export async function searchCustomers(request: Request, response: Response) {
+  const { q: searchTerm } = validQuery<CustomerSearchQuery>(request);
+  const matchingCustomers = await prisma.customer.findMany({
     where: {
       OR: [
-        { name: { contains: q, mode: "insensitive" } },
-        { phone: { contains: q.replace(/[\s-]/g, "") } },
+        { name: { contains: searchTerm, mode: "insensitive" } },
+        { phone: { contains: searchTerm.replace(/[\s-]/g, "") } },
       ],
     },
     orderBy: { updatedAt: "desc" },
     take: 10,
   });
-  sendSuccess(
-    res,
-    rows.map((c) => toCustomerDto(c)),
+  sendSuccessResponse(
+    response,
+    matchingCustomers.map((customer) => toCustomerDto(customer)),
     "Customers found",
   );
 }
 
-export async function get(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const customer = await prisma.customer.findUnique({ where: { id }, include });
+export async function getCustomer(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const customer = await prisma.customer.findUnique({ where: { id }, include: customerRelations });
   if (!customer) throw ApiError.notFound("Customer");
-  const spent = await prisma.order.aggregate({
+  const completedOrderTotals = await prisma.order.aggregate({
     where: { customerId: id, status: "COMPLETED" },
     _sum: { total: true, amountRefunded: true },
   });
   // Lifetime value: completed order totals minus refunds.
-  const totalSpent = money(spent._sum.total).minus(money(spent._sum.amountRefunded));
-  sendSuccess(
-    res,
+  const totalSpent = money(completedOrderTotals._sum.total).minus(money(completedOrderTotals._sum.amountRefunded));
+  sendSuccessResponse(
+    response,
     { ...toCustomerDto(customer), totalSpent: toMoneyString(totalSpent) },
     "Customer retrieved",
   );
 }
 
-export async function orders(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const query = validQuery<CustomerOrdersQuery>(req);
+export async function listCustomerOrders(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const customerQuery = validQuery<CustomerOrdersQuery>(request);
   const where = { customerId: id };
-  const [rows, total] = await prisma.$transaction([
+  const [customerOrders, total] = await prisma.$transaction([
     prisma.order.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -112,26 +112,26 @@ export async function orders(req: Request, res: Response) {
         total: true,
         createdAt: true,
       },
-      ...paginate(query),
+      ...paginate(customerQuery),
     }),
     prisma.order.count({ where }),
   ]);
-  const data = rows.map((o) => ({ ...o, total: toMoneyString(o.total) }));
-  sendPage(res, data, total, query, "Customer orders retrieved");
+  const customerOrderDtos = customerOrders.map((customerOrder) => ({ ...customerOrder, total: toMoneyString(customerOrder.total) }));
+  sendPaginatedResponse(response, customerOrderDtos, total, customerQuery, "Customer orders retrieved");
 }
 
-export async function create(req: Request, res: Response) {
-  const input = validBody<CreateCustomerInput>(req);
-  await assertPhoneFree(input.phone);
-  const customer = await prisma.customer.create({ data: input, include });
-  sendCreated(res, toCustomerDto(customer), "Customer created");
+export async function createCustomer(request: Request, response: Response) {
+  const input = validBody<CreateCustomerInput>(request);
+  await assertCustomerPhoneAvailable(input.phone);
+  const customer = await prisma.customer.create({ data: input, include: customerRelations });
+  sendCreatedResponse(response, toCustomerDto(customer), "Customer created");
 }
 
-export async function update(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const input = validBody<UpdateCustomerInput>(req);
+export async function updateCustomer(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const input = validBody<UpdateCustomerInput>(request);
   if (!(await prisma.customer.findUnique({ where: { id } }))) throw ApiError.notFound("Customer");
-  await assertPhoneFree(input.phone, id);
-  const customer = await prisma.customer.update({ where: { id }, data: input, include });
-  sendSuccess(res, toCustomerDto(customer), "Customer updated");
+  await assertCustomerPhoneAvailable(input.phone, id);
+  const customer = await prisma.customer.update({ where: { id }, data: input, include: customerRelations });
+  sendSuccessResponse(response, toCustomerDto(customer), "Customer updated");
 }

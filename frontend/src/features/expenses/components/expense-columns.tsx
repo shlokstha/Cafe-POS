@@ -5,11 +5,11 @@ import { RowActions } from "@/components/tables";
 import { formatDate } from "@/lib/format";
 import type { Expense } from "../types/expense.types";
 
-interface Handlers {
-  money: (v: string) => string;
+interface ExpenseColumnsOptions {
+  money: (inputValue: string) => string;
   canWrite: boolean;
-  onEdit: (e: Expense) => void;
-  onDelete: (e: Expense) => void;
+  onEdit: (expense: Expense) => void;
+  onDelete: (expense: Expense) => void;
 }
 
 export function expenseColumns({
@@ -17,7 +17,7 @@ export function expenseColumns({
   canWrite,
   onEdit,
   onDelete,
-}: Handlers): ColumnDef<Expense, unknown>[] {
+}: ExpenseColumnsOptions): ColumnDef<Expense, unknown>[] {
   return [
     {
       id: "expenseDate",
@@ -63,7 +63,7 @@ export function expenseColumns({
             href={row.original.receiptUrl}
             target="_blank"
             rel="noreferrer"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
             className="text-brand-700 inline-flex items-center gap-1 hover:underline"
           >
             <Paperclip className="size-3.5" />

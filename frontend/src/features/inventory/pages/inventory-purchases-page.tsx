@@ -19,22 +19,22 @@ import {
 } from "../hooks/use-inventory-purchases";
 import type { InventoryPurchase } from "../types/inventory-purchase.types";
 
-type Filters = { from: string; to: string; paymentMethod?: PaymentMethod };
+type InventoryPurchaseFilters = { from: string; to: string; paymentMethod?: PaymentMethod };
 
 export default function InventoryPurchasesPage() {
   const { can } = useAuth();
   const canWrite = can("inventory:write");
   const { money, today } = useFormatters();
   const todayStr = today();
-  const list = useListState<Filters>({
+  const inventoryPurchaseListState = useListState<InventoryPurchaseFilters>({
     sortBy: "purchaseDate",
     sortOrder: "desc",
     filters: { from: shiftDay(todayStr, -29), to: todayStr },
   });
-  const query = useInventoryPurchases(list.params);
-  const remove = useDeleteInventoryPurchase();
-  const [editing, setEditing] = useState<InventoryPurchase | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const inventoryPurchasesQuery = useInventoryPurchases(inventoryPurchaseListState.params);
+  const deleteInventoryPurchaseMutation = useDeleteInventoryPurchase();
+  const [editingInventoryPurchase, setEditingInventoryPurchase] = useState<InventoryPurchase | null>(null);
+  const [isInventoryPurchaseDialogOpen, setInventoryPurchaseDialogOpen] = useState(false);
   const [deleting, setDeleting] = useState<InventoryPurchase | null>(null);
   const columns = useMemo(
     () =>
@@ -42,14 +42,14 @@ export default function InventoryPurchasesPage() {
         money,
         canWrite,
         onEdit: (purchase) => {
-          setEditing(purchase);
-          setDialogOpen(true);
+          setEditingInventoryPurchase(purchase);
+          setInventoryPurchaseDialogOpen(true);
         },
         onDelete: setDeleting,
       }),
     [money, canWrite],
   );
-  const totalsReady = query.data && !query.isPlaceholderData && !query.isError;
+  const totalsReady = inventoryPurchasesQuery.data && !inventoryPurchasesQuery.isPlaceholderData && !inventoryPurchasesQuery.isError;
 
   return (
     <>
@@ -60,8 +60,8 @@ export default function InventoryPurchasesPage() {
           canWrite && (
             <Button
               onClick={() => {
-                setEditing(null);
-                setDialogOpen(true);
+                setEditingInventoryPurchase(null);
+                setInventoryPurchaseDialogOpen(true);
               }}
             >
               <Plus className="size-4" />
@@ -73,24 +73,24 @@ export default function InventoryPurchasesPage() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
         <DateRangeFilter
           today={todayStr}
-          value={{ from: list.filters.from, to: list.filters.to }}
+          value={{ from: inventoryPurchaseListState.filters.from, to: inventoryPurchaseListState.filters.to }}
           onChange={(range) => {
-            list.setFilter("from", range.from);
-            list.setFilter("to", range.to);
+            inventoryPurchaseListState.setFilter("from", range.from);
+            inventoryPurchaseListState.setFilter("to", range.to);
           }}
         />
-        <div className="flex flex-wrap gap-3" aria-busy={query.isFetching}>
+        <div className="flex flex-wrap gap-3" aria-busy={inventoryPurchasesQuery.isFetching}>
           <Card className="px-4 py-2">
             <p className="text-xs text-stone-500">Total for selection</p>
             <p className="text-lg font-semibold tabular-nums">
-              {totalsReady ? money(query.data.totalCost) : "—"}
+              {totalsReady ? money(inventoryPurchasesQuery.data.totalCost) : "—"}
             </p>
             <p className="text-xs text-stone-500">All matching purchases, across all pages</p>
           </Card>
           <Card className="px-4 py-2">
             <p className="text-xs text-stone-500">All-time total cost</p>
             <p className="text-lg font-semibold tabular-nums">
-              {totalsReady ? money(query.data.allTimeTotalCost) : "—"}
+              {totalsReady ? money(inventoryPurchasesQuery.data.allTimeTotalCost) : "—"}
             </p>
             <p className="text-xs text-stone-500">All purchases, regardless of filters</p>
           </Card>
@@ -99,34 +99,34 @@ export default function InventoryPurchasesPage() {
       <DataTable
         caption="Inventory purchases"
         columns={columns}
-        data={query.data?.items}
-        meta={query.data?.meta}
-        isLoading={query.isLoading}
-        isFetching={query.isFetching}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        sorting={list.sorting}
-        onSortingChange={list.setSorting}
-        page={list.page}
-        onPageChange={list.setPage}
-        limit={list.limit}
-        onLimitChange={list.setLimit}
+        data={inventoryPurchasesQuery.data?.items}
+        meta={inventoryPurchasesQuery.data?.meta}
+        isLoading={inventoryPurchasesQuery.isLoading}
+        isFetching={inventoryPurchasesQuery.isFetching}
+        error={inventoryPurchasesQuery.error}
+        onRetry={() => void inventoryPurchasesQuery.refetch()}
+        sorting={inventoryPurchaseListState.sorting}
+        onSortingChange={inventoryPurchaseListState.setSorting}
+        page={inventoryPurchaseListState.page}
+        onPageChange={inventoryPurchaseListState.setPage}
+        limit={inventoryPurchaseListState.limit}
+        onLimitChange={inventoryPurchaseListState.setLimit}
         getRowId={(purchase) => purchase.id}
         toolbar={({ columnToggle }) => (
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput
-              value={list.search}
-              onChange={list.setSearch}
+              value={inventoryPurchaseListState.search}
+              onChange={inventoryPurchaseListState.setSearch}
               placeholder="Search item name or vendor"
             />
             <Select
               aria-label="Payment method"
               className="w-40"
-              value={list.filters.paymentMethod ?? ""}
-              onChange={(e) =>
-                list.setFilter(
+              value={inventoryPurchaseListState.filters.paymentMethod ?? ""}
+              onChange={(event) =>
+                inventoryPurchaseListState.setFilter(
                   "paymentMethod",
-                  (e.target.value || undefined) as PaymentMethod | undefined,
+                  (event.target.value || undefined) as PaymentMethod | undefined,
                 )
               }
             >
@@ -150,9 +150,9 @@ export default function InventoryPurchasesPage() {
       {canWrite && (
         <>
           <InventoryPurchaseDialog
-            open={dialogOpen}
-            purchase={editing}
-            onClose={() => setDialogOpen(false)}
+            open={isInventoryPurchaseDialogOpen}
+            purchase={editingInventoryPurchase}
+            onClose={() => setInventoryPurchaseDialogOpen(false)}
           />
           <ConfirmDialog
             open={Boolean(deleting)}
@@ -164,14 +164,14 @@ export default function InventoryPurchasesPage() {
               </>
             }
             confirmLabel="Delete"
-            loading={remove.isPending}
+            loading={deleteInventoryPurchaseMutation.isPending}
             onClose={() => setDeleting(null)}
             onConfirm={() => {
               if (!deleting) return;
-              remove.mutate(deleting.id, {
+              deleteInventoryPurchaseMutation.mutate(deleting.id, {
                 onSuccess: () => {
                   setDeleting(null);
-                  if (list.page > 1 && query.data?.items.length === 1) list.setPage(list.page - 1);
+                  if (inventoryPurchaseListState.page > 1 && inventoryPurchasesQuery.data?.items.length === 1) inventoryPurchaseListState.setPage(inventoryPurchaseListState.page - 1);
                 },
               });
             }}

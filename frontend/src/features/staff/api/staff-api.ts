@@ -10,13 +10,13 @@ import type {
 export const staffKeys = {
   all: ["staff"] as const,
   lists: () => [...staffKeys.all, "list"] as const,
-  list: (params: StaffQueryParams) => [...staffKeys.lists(), params] as const,
+  list: (staffQueryParams: StaffQueryParams) => [...staffKeys.lists(), staffQueryParams] as const,
   options: () => [...staffKeys.all, "options"] as const,
 };
 
 export const staffApi = {
-  list: (params: StaffQueryParams, signal?: AbortSignal) =>
-    getPage<StaffMember>("/users", params, { signal }),
+  list: (staffQueryParams: StaffQueryParams, signal?: AbortSignal) =>
+    getPage<StaffMember>("/users", staffQueryParams, { signal }),
   options: () => getData<StaffOption[]>("/users/options"),
   create: (body: CreateStaffPayload) => postData<StaffMember>("/users", body),
   update: (id: string, body: UpdateStaffPayload) => patchData<StaffMember>(`/users/${id}`, body),

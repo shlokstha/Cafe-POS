@@ -17,24 +17,24 @@ import { ExpenseDialog } from "../components/expense-dialog";
 import { useDeleteExpense, useExpenseCategories, useExpenses } from "../hooks/use-expenses";
 import type { Expense } from "../types/expense.types";
 
-type Filters = { from: string; to: string; categoryId?: string; paymentMethod?: PaymentMethod };
+type ExpenseFilters = { from: string; to: string; categoryId?: string; paymentMethod?: PaymentMethod };
 
 export default function ExpensesPage() {
   const { can } = useAuth();
   const canWrite = can("expenses:write");
   const { money, today } = useFormatters();
   const todayStr = today();
-  const list = useListState<Filters>({
+  const expenseListState = useListState<ExpenseFilters>({
     sortBy: "expenseDate",
     sortOrder: "desc",
     filters: { from: shiftDay(todayStr, -29), to: todayStr },
   });
-  const query = useExpenses(list.params);
-  const categories = useExpenseCategories();
-  const remove = useDeleteExpense();
+  const expensesQuery = useExpenses(expenseListState.params);
+  const expenseCategoriesQuery = useExpenseCategories();
+  const deleteExpenseMutation = useDeleteExpense();
 
-  const [editing, setEditing] = useState<Expense | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [isExpenseDialogOpen, setExpenseDialogOpen] = useState(false);
   const [deleting, setDeleting] = useState<Expense | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
 
@@ -43,9 +43,9 @@ export default function ExpensesPage() {
       expenseColumns({
         money,
         canWrite,
-        onEdit: (e) => {
-          setEditing(e);
-          setDialogOpen(true);
+        onEdit: (expense) => {
+          setEditingExpense(expense);
+          setExpenseDialogOpen(true);
         },
         onDelete: setDeleting,
       }),
@@ -66,8 +66,8 @@ export default function ExpensesPage() {
               </Button>
               <Button
                 onClick={() => {
-                  setEditing(null);
-                  setDialogOpen(true);
+                  setEditingExpense(null);
+                  setExpenseDialogOpen(true);
                 }}
               >
                 <Plus className="size-4" />
@@ -80,63 +80,63 @@ export default function ExpensesPage() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
         <DateRangeFilter
           today={todayStr}
-          value={{ from: list.filters.from, to: list.filters.to }}
-          onChange={(r) => {
-            list.setFilter("from", r.from);
-            list.setFilter("to", r.to);
+          value={{ from: expenseListState.filters.from, to: expenseListState.filters.to }}
+          onChange={(dateRange) => {
+            expenseListState.setFilter("from", dateRange.from);
+            expenseListState.setFilter("to", dateRange.to);
           }}
         />
         <Card className="px-4 py-2">
           <p className="text-xs text-stone-500">Total for selection</p>
           <p className="text-lg font-semibold tabular-nums">
-            {query.data ? money(query.data.totalAmount) : "—"}
+            {expensesQuery.data ? money(expensesQuery.data.totalAmount) : "—"}
           </p>
         </Card>
       </div>
       <DataTable
         caption="Expenses"
         columns={columns}
-        data={query.data?.items}
-        meta={query.data?.meta}
-        isLoading={query.isLoading}
-        isFetching={query.isFetching}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        sorting={list.sorting}
-        onSortingChange={list.setSorting}
-        page={list.page}
-        onPageChange={list.setPage}
-        limit={list.limit}
-        onLimitChange={list.setLimit}
-        getRowId={(e) => e.id}
+        data={expensesQuery.data?.items}
+        meta={expensesQuery.data?.meta}
+        isLoading={expensesQuery.isLoading}
+        isFetching={expensesQuery.isFetching}
+        error={expensesQuery.error}
+        onRetry={() => void expensesQuery.refetch()}
+        sorting={expenseListState.sorting}
+        onSortingChange={expenseListState.setSorting}
+        page={expenseListState.page}
+        onPageChange={expenseListState.setPage}
+        limit={expenseListState.limit}
+        onLimitChange={expenseListState.setLimit}
+        getRowId={(expense) => expense.id}
         toolbar={({ columnToggle }) => (
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput
-              value={list.search}
-              onChange={list.setSearch}
+              value={expenseListState.search}
+              onChange={expenseListState.setSearch}
               placeholder="Search description or vendor"
             />
             <Select
               aria-label="Category"
               className="w-44"
-              value={list.filters.categoryId ?? ""}
-              onChange={(e) => list.setFilter("categoryId", e.target.value || undefined)}
+              value={expenseListState.filters.categoryId ?? ""}
+              onChange={(event) => expenseListState.setFilter("categoryId", event.target.value || undefined)}
             >
               <option value="">All categories</option>
-              {categories.data?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
+              {expenseCategoriesQuery.data?.map((expenseCategory) => (
+                <option key={expenseCategory.id} value={expenseCategory.id}>
+                  {expenseCategory.name}
                 </option>
               ))}
             </Select>
             <Select
               aria-label="Payment method"
               className="w-40"
-              value={list.filters.paymentMethod ?? ""}
-              onChange={(e) =>
-                list.setFilter(
+              value={expenseListState.filters.paymentMethod ?? ""}
+              onChange={(event) =>
+                expenseListState.setFilter(
                   "paymentMethod",
-                  (e.target.value || undefined) as PaymentMethod | undefined,
+                  (event.target.value || undefined) as PaymentMethod | undefined,
                 )
               }
             >
@@ -157,7 +157,7 @@ export default function ExpensesPage() {
           />
         }
       />
-      <ExpenseDialog open={dialogOpen} expense={editing} onClose={() => setDialogOpen(false)} />
+      <ExpenseDialog open={isExpenseDialogOpen} expense={editingExpense} onClose={() => setExpenseDialogOpen(false)} />
       <ExpenseCategoriesDialog open={categoriesOpen} onClose={() => setCategoriesOpen(false)} />
       <ConfirmDialog
         open={Boolean(deleting)}
@@ -169,10 +169,10 @@ export default function ExpensesPage() {
           </>
         }
         confirmLabel="Delete"
-        loading={remove.isPending}
+        loading={deleteExpenseMutation.isPending}
         onClose={() => setDeleting(null)}
         onConfirm={() =>
-          deleting && remove.mutate(deleting.id, { onSettled: () => setDeleting(null) })
+          deleting && deleteExpenseMutation.mutate(deleting.id, { onSettled: () => setDeleting(null) })
         }
       />
     </>

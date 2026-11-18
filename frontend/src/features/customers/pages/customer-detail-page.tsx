@@ -15,20 +15,20 @@ export default function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { can } = useAuth();
   const { money } = useFormatters();
-  const query = useCustomer(id);
-  const [editing, setEditing] = useState(false);
+  const customerQuery = useCustomer(id);
+  const [isEditingCustomer, setIsEditingCustomer] = useState(false);
 
-  if (query.isLoading) return <PageLoader />;
-  if (query.error || !query.data)
-    return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
-  const c = query.data;
+  if (customerQuery.isLoading) return <PageLoader />;
+  if (customerQuery.error || !customerQuery.data)
+    return <ErrorState error={customerQuery.error} onRetry={() => void customerQuery.refetch()} />;
+  const customer = customerQuery.data;
 
   const rows: [string, string][] = [
-    ["Phone", c.phone ?? "—"],
-    ["Email", c.email ?? "—"],
-    ["Address", c.address ?? "—"],
-    ["Customer since", formatDate(c.createdAt)],
-    ["Orders", String(c.orderCount)],
+    ["Phone", customer.phone ?? "—"],
+    ["Email", customer.email ?? "—"],
+    ["Address", customer.address ?? "—"],
+    ["Customer since", formatDate(customer.createdAt)],
+    ["Orders", String(customer.orderCount)],
   ];
 
   return (
@@ -41,10 +41,10 @@ export default function CustomerDetailPage() {
         Customers
       </Link>
       <PageHeader
-        title={c.name}
+        title={customer.name}
         actions={
           can("customers:write") && (
-            <Button variant="outline" onClick={() => setEditing(true)}>
+            <Button variant="outline" onClick={() => setIsEditingCustomer(true)}>
               <Pencil className="size-4" />
               Edit
             </Button>
@@ -58,7 +58,7 @@ export default function CustomerDetailPage() {
             <div className="bg-brand-50 rounded-lg px-3 py-2">
               <p className="text-brand-800 text-xs">Lifetime spend</p>
               <p className="text-brand-800 text-xl font-semibold tabular-nums">
-                {money(c.totalSpent)}
+                {money(customer.totalSpent)}
               </p>
             </div>
             <dl className="space-y-2">
@@ -69,20 +69,20 @@ export default function CustomerDetailPage() {
                 </div>
               ))}
             </dl>
-            {c.notes && (
+            {customer.notes && (
               <div>
                 <p className="text-stone-500">Notes</p>
-                <p className="mt-1 whitespace-pre-wrap">{c.notes}</p>
+                <p className="mt-1 whitespace-pre-wrap">{customer.notes}</p>
               </div>
             )}
           </CardBody>
         </Card>
         <Card className="lg:col-span-2">
           <CardHeader title="Order history" />
-          <CustomerOrderHistory customerId={c.id} />
+          <CustomerOrderHistory customerId={customer.id} />
         </Card>
       </div>
-      <CustomerDialog open={editing} customer={c} onClose={() => setEditing(false)} />
+      <CustomerDialog open={isEditingCustomer} customer={customer} onClose={() => setIsEditingCustomer(false)} />
     </>
   );
 }
