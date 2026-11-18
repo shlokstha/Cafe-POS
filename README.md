@@ -202,7 +202,7 @@ Covers currency (default NPR / `Rs.`), time zone (default `Asia/Kathmandu`), tax
 | Reset dev DB | `npm run db:reset` (drops data, re-applies, re-seeds) | — |
 | Browse data | `npm run db:studio` | — |
 
-No new automated test cases are included. Lint, type checks, migrations, production builds and manual smoke checks are the verification workflow (see §10).
+Lint, type checks, migrations, production builds and manual smoke checks are the verification workflow (see §10).
 
 ### Backups
 
@@ -239,7 +239,7 @@ lib/           framework-free helpers: api-error, response, pagination, money, t
                audit, session, password, order-math (totals, payment status, item pricing)
 ```
 
-Features: auth, users (staff), categories, products, variants, addons (add-ons and add-on groups), tables, orders, payments, shifts, customers, inventory-purchases, expenses, reports, settings, audit-logs, uploads.
+Features: auth, users (staff), categories, products, variants, addons (add-ons and add-on groups), tables, floors, orders, payments, shifts, customers, inventory-purchases, expenses, reports, settings, audit-logs, uploads.
 
 - **Routes** declare the path, `authorize("<permission>")`, `validate({ params, query, body })` and the controller function. They contain no logic.
 - **Controllers** are plain exported async functions. They read `req.valid`, enforce business rules, open transactions, write audit entries and send the response. Orders are split in two: `orders.controller.ts` (create, items, discount, lifecycle, quote) and `orders-table.controller.ts` (table transfer, merge, move items, receipts).
@@ -307,6 +307,14 @@ Each component is rounded half-up to 2 dp before summing, so printed lines alway
 - **Edits re-price at current prices.** Editing a line's quantity or customization prices it at today's menu prices. Untouched lines keep their original snapshot.
 - **One active order per table.** A dine-in table can hold at most one open or held order, enforced by a partial unique index plus row locks. Transfers, merges and item moves run in transactions with the affected order rows locked in a stable order.
 - **Split bills.** Use split payments, or move items or partial quantities to another open order. Merging combines two unpaid orders.
+
+### Floors and tables
+
+- Open **Tables → Floors** to add, rename, deactivate or reactivate a floor. Owners and managers can manage floors; cashiers only use active seating in the POS.
+- Choose a floor when creating or editing a table, or leave it unassigned. Existing table sections are migrated into floor records without deleting tables or orders.
+- Renaming a floor updates its tables' section labels. Deactivating a floor hides its tables from the POS without changing each table's own active status; reactivating the floor restores eligible tables.
+- A floor cannot be deactivated while any of its tables has an open or held order. Settle or move those orders first.
+- Apply the committed migrations and regenerate Prisma Client when updating an existing installation; do not reset or reseed the database.
 
 ### Payments, refunds and shifts
 
@@ -456,6 +464,7 @@ Routes check **permissions**, defined once in `backend/src/config.ts`, never rol
 | Add-ons | `GET /addons` · `GET /addons/options` · `POST /addons` · `PATCH /addons/:id` · `DELETE /addons/:id` · `POST /addons/:id/restore` |
 | Add-on groups | `GET /addon-groups` · `GET /addon-groups/options` · `GET /addon-groups/:id` · `POST /addon-groups` · `PATCH /addon-groups/:id` · `DELETE /addon-groups/:id` · `POST /addon-groups/:id/restore` |
 | Tables | `GET /tables` · `GET /tables/floor` (live occupancy) · `GET /tables/sections` · `POST /tables` · `PATCH /tables/:id` |
+| Floors | `GET /floors` · `POST /floors` · `PATCH /floors/:id` (rename or change active status) |
 | Orders | `GET /orders` · `GET /orders/active` · `GET /orders/:id` · `POST /orders/quote` · `POST /orders` · `PATCH /orders/:id` · `POST /orders/:id/items` · `PATCH /orders/:id/items/:itemId` · `DELETE /orders/:id/items/:itemId` · `PUT /orders/:id/discount` · `POST /orders/:id/hold` · `POST /orders/:id/resume` · `POST /orders/:id/complete` · `POST /orders/:id/cancel` · `POST /orders/:id/transfer-table` · `POST /orders/:id/merge` · `POST /orders/:id/move-items` · `GET /orders/:id/receipt` · `POST /orders/:id/receipt-prints` |
 | Payments | `GET /orders/:id/payments` · `POST /orders/:id/payments` · `GET /payments` · `POST /payments/:id/refunds` |
 | Shifts | `GET /shifts/current` · `GET /shifts` · `GET /shifts/:id` · `POST /shifts/open` · `POST /shifts/:id/close` |

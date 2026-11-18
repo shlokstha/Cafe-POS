@@ -254,10 +254,25 @@ model ProductAddonGroup {
 
 // ─── Floor ───────────────────────────────────────────────────────────────────
 
+model Floor {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique @db.VarChar(60)
+  nameKey   String   @unique @db.VarChar(60)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tables RestaurantTable[]
+
+  @@index([sortOrder, name])
+}
+
 model RestaurantTable {
   id        String   @id @default(uuid()) @db.Uuid
   name      String   @unique @db.VarChar(40)
   section   String?  @db.VarChar(60)
+  floor     Floor?   @relation(fields: [section], references: [name], onUpdate: Cascade, onDelete: Restrict)
   capacity  Int      @default(4)
   isActive  Boolean  @default(true)
   sortOrder Int      @default(0)

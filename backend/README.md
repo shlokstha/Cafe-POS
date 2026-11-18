@@ -25,6 +25,23 @@ npm run dev                        # http://localhost:4000/api/v1/health
 | `db:reset`                    | Drop, re-migrate and re-seed the dev database                  |
 | `db:studio`                   | Prisma Studio                                                  |
 
+## Floor management
+
+- `GET /api/v1/floors` returns all floors (including inactive ones), ordered by
+  `sortOrder`, then `name`, with child `tableCount`. Requires `tables:read`.
+- `POST /api/v1/floors` and `PATCH /api/v1/floors/:id` accept `name`, `isActive`
+  and `sortOrder`; mutations require `tables:write` and are audited atomically.
+- Names are trimmed and case-insensitively unique. Renames cascade to table
+  `section` values, preserving existing table/order API compatibility.
+- Tables retain `section: string | null` and additionally expose `floorIsActive`.
+  New assignments require an existing active floor. Unassigned tables and edits
+  retaining an inactive-floor assignment remain supported.
+- POS `/tables/floor`, dine-in order creation and table transfers exclude/reject
+  inactive floors. Deactivation fails with 409 if any child table has an OPEN or
+  HELD order, including inactive tables.
+- Floor mutations lock the parent row `FOR UPDATE`; assignments and order
+  placement/transfer hold `FOR SHARE` until commit, preventing deactivation races.
+
 ## Layout
 
 Each feature is three files with the same name: a model, a controller and a routes file.

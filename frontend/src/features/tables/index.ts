@@ -1,4 +1,4 @@
-export { tableApi, tableKeys } from "./api/table-api";
-export { useFloor, useTables } from "./hooks/use-tables";
+export { floorApi, floorKeys, tableApi, tableKeys } from "./api/table-api";
+export { useFloor, useFloors, useTables, useTableSections } from "./hooks/use-tables";
 export { FloorGrid } from "./components/floor-grid";
-export type { RestaurantTable } from "./types/table.types";
+export type { Floor, FloorPayload, RestaurantTable } from "./types/table.types";

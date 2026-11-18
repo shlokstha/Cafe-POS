@@ -23,9 +23,9 @@ export function tableColumns({
     },
     {
       id: "section",
-      header: "Section",
+      header: "Floor",
       enableSorting: true,
-      cell: ({ row }) => row.original.section ?? "—",
+      cell: ({ row }) => row.original.section ?? "Unassigned",
     },
     {
       id: "capacity",
@@ -45,6 +45,8 @@ export function tableColumns({
           >
             <Badge tone="warning">Occupied · {row.original.activeOrder.orderNumber}</Badge>
           </Link>
+        ) : !row.original.isActive || row.original.floorIsActive === false ? (
+          <Badge tone="neutral">Hidden from POS</Badge>
         ) : (
           <Badge tone="success">Available</Badge>
         ),
@@ -58,7 +60,12 @@ export function tableColumns({
     {
       id: "status",
       header: "Status",
-      cell: ({ row }) => <ActiveBadge active={row.original.isActive} />,
+      cell: ({ row }) => (
+        <div className="flex flex-wrap gap-1">
+          <ActiveBadge active={row.original.isActive} />
+          {row.original.floorIsActive === false && <Badge tone="warning">Inactive floor</Badge>}
+        </div>
+      ),
     },
     {
       id: "actions",

@@ -4,6 +4,7 @@ export interface RestaurantTable {
   id: string;
   name: string;
   section: string | null;
+  floorIsActive: boolean;
   capacity: number;
   isActive: boolean;
   sortOrder: number;
@@ -31,4 +32,20 @@ export interface TablePayload {
   capacity: number;
   isActive: boolean;
   sortOrder: number;
+}
+
+export interface Floor {
+  id: string;
+  name: string;
+  isActive: boolean;
+  sortOrder: number;
+  tableCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FloorPayload {
+  name: string;
+  isActive?: boolean;
+  sortOrder?: number;
 }

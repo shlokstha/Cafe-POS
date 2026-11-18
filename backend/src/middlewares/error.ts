@@ -15,7 +15,8 @@ function fromPrisma(err: Prisma.PrismaClientKnownRequestError): ApiError {
       const fields = Array.isArray(target) ? target : [target];
       return ApiError.conflict(
         "A record with the same unique value already exists",
-        fields.map((f) => ({ field: f, message: "Must be unique" })),
+        // nameKey is an internal case-insensitive key; forms expose only name.
+        fields.map((f) => ({ field: f === "nameKey" ? "name" : f, message: "Must be unique" })),
       );
     }
     case "P2025":

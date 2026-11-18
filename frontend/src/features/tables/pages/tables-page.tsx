@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { LayoutGrid, List, Plus } from "lucide-react";
 import { useNavigate } from "react-router";
 import { PageHeader } from "@/components/common/page-header";
@@ -6,31 +6,48 @@ import { EmptyState, ErrorState, PageLoader } from "@/components/feedback/states
 import { DataTable, SearchInput } from "@/components/tables";
 import { Button, Card, CardBody, SegmentedControl } from "@/components/ui";
 import { useListState } from "@/hooks/use-list-state";
+import { useAuth } from "@/features/auth";
 import { FloorGrid } from "../components/floor-grid";
+import { FloorDialog, FloorsManagement } from "../components/floors-management";
 import { TableDialog } from "../components/table-dialog";
 import { tableColumns } from "../components/table-columns";
 import { useFloor, useTables, useToggleTableActive } from "../hooks/use-tables";
-import type { RestaurantTable } from "../types/table.types";
+import type { Floor, RestaurantTable } from "../types/table.types";
 
-type View = "list" | "floor";
+type View = "list" | "floor" | "floors";
 
 export default function TablesPage() {
   const [view, setView] = useState<View>("list");
   const [editing, setEditing] = useState<RestaurantTable | null>(null);
   const [open, setOpen] = useState(false);
+  const [editingFloor, setEditingFloor] = useState<Floor | null>(null);
+  const [floorOpen, setFloorOpen] = useState(false);
+  const { can } = useAuth();
+  const canWrite = can("tables:write");
   const toggle = useToggleTableActive();
 
-  const edit = (t: RestaurantTable | null) => {
-    setEditing(t);
-    setOpen(true);
+  const edit = useCallback(
+    (t: RestaurantTable | null) => {
+      if (!canWrite) return;
+      setEditing(t);
+      setOpen(true);
+    },
+    [canWrite],
+  );
+  const editFloor = (floor: Floor | null) => {
+    if (!canWrite) return;
+    setEditingFloor(floor);
+    setFloorOpen(true);
   };
   const columns = useMemo(
     () =>
       tableColumns({
         onEdit: edit,
-        onToggle: (t) => toggle.mutate({ id: t.id, isActive: !t.isActive }),
-      }),
-    [toggle],
+        onToggle: (t) => {
+          if (canWrite) toggle.mutate({ id: t.id, isActive: !t.isActive });
+        },
+      }).filter((column) => canWrite || column.id !== "actions"),
+    [toggle, canWrite, edit],
   );
 
   return (
@@ -45,19 +62,43 @@ export default function TablesPage() {
               value={view}
               onChange={setView}
               options={[
-                { value: "list", label: "List", icon: <List className="size-4" /> },
-                { value: "floor", label: "Floor", icon: <LayoutGrid className="size-4" /> },
+                { value: "list", label: "Tables", icon: <List className="size-4" /> },
+                { value: "floor", label: "Live layout", icon: <LayoutGrid className="size-4" /> },
+                { value: "floors", label: "Floors" },
               ]}
             />
-            <Button onClick={() => edit(null)}>
-              <Plus className="size-4" />
-              New table
-            </Button>
+            {canWrite && (
+              <Button onClick={() => (view === "floors" ? editFloor(null) : edit(null))}>
+                <Plus className="size-4" />
+                {view === "floors" ? "New floor" : "New table"}
+              </Button>
+            )}
           </>
         }
       />
-      {view === "list" ? <TablesList columns={columns} /> : <FloorView />}
-      <TableDialog open={open} table={editing} onClose={() => setOpen(false)} />
+      {view === "list" ? (
+        <TablesList columns={columns} />
+      ) : view === "floor" ? (
+        <FloorView />
+      ) : (
+        <FloorsManagement onEdit={editFloor} />
+      )}
+      {open && canWrite && (
+        <TableDialog
+          key={editing?.id ?? "new"}
+          open={open}
+          table={editing}
+          onClose={() => setOpen(false)}
+        />
+      )}
+      {floorOpen && canWrite && (
+        <FloorDialog
+          key={editingFloor?.id ?? "new"}
+          open={floorOpen}
+          floor={editingFloor}
+          onClose={() => setFloorOpen(false)}
+        />
+      )}
     </>
   );
 }
@@ -87,7 +128,7 @@ function TablesList({ columns }: { columns: ReturnType<typeof tableColumns> }) {
           <SearchInput
             value={list.search}
             onChange={list.setSearch}
-            placeholder="Search tables or sections"
+            placeholder="Search tables or floors"
           />
           <div className="ml-auto">{columnToggle}</div>
         </div>
