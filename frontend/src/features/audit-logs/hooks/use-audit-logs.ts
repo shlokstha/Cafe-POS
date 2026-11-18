@@ -2,10 +2,10 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { auditLogApi, auditLogKeys } from "../api/audit-log-api";
 import type { AuditLogQueryParams } from "../types/audit-log.types";
 
-export function useAuditLogs(params: AuditLogQueryParams) {
+export function useAuditLogs(auditLogQueryParams: AuditLogQueryParams) {
   return useQuery({
-    queryKey: auditLogKeys.list(params),
-    queryFn: ({ signal }) => auditLogApi.list(params, signal),
+    queryKey: auditLogKeys.list(auditLogQueryParams),
+    queryFn: ({ signal }) => auditLogApi.list(auditLogQueryParams, signal),
     placeholderData: keepPreviousData,
   });
 }

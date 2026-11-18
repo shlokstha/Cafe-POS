@@ -14,34 +14,34 @@ import { ArchiveToggle } from "./archive-toggle";
 
 export function AddonsTable() {
   const { money } = useFormatters();
-  const list = useListState<{ archived: boolean }>({
+  const addonListState = useListState<{ archived: boolean }>({
     sortBy: "name",
     filters: { archived: false },
   });
-  const query = useAddons(list.params);
-  const archive = useArchiveAddon();
-  const restore = useRestoreAddon();
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editing, setEditing] = useState<Addon | null>(null);
-  const [archiving, setArchiving] = useState<Addon | null>(null);
+  const addonsQuery = useAddons(addonListState.params);
+  const archiveAddonMutation = useArchiveAddon();
+  const restoreAddonMutation = useRestoreAddon();
+  const [isAddonDialogOpen, setAddonDialogOpen] = useState(false);
+  const [editingAddon, setEditingAddon] = useState<Addon | null>(null);
+  const [addonToArchive, setAddonToArchive] = useState<Addon | null>(null);
 
   const columns = useMemo(
     () =>
       addonColumns({
         money,
-        onEdit: (a) => {
-          setEditing(a);
-          setDialogOpen(true);
+        onEdit: (addon) => {
+          setEditingAddon(addon);
+          setAddonDialogOpen(true);
         },
-        onArchive: setArchiving,
-        onRestore: (a) => restore.mutate(a.id),
+        onArchive: setAddonToArchive,
+        onRestore: (addon) => restoreAddonMutation.mutate(addon.id),
       }),
-    [money, restore],
+    [money, restoreAddonMutation],
   );
 
   const openCreate = () => {
-    setEditing(null);
-    setDialogOpen(true);
+    setEditingAddon(null);
+    setAddonDialogOpen(true);
   };
 
   return (
@@ -49,29 +49,29 @@ export function AddonsTable() {
       <DataTable
         caption="Add-ons"
         columns={columns}
-        data={query.data?.items}
-        meta={query.data?.meta}
-        isLoading={query.isLoading}
-        isFetching={query.isFetching}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        sorting={list.sorting}
-        onSortingChange={list.setSorting}
-        page={list.page}
-        onPageChange={list.setPage}
-        limit={list.limit}
-        onLimitChange={list.setLimit}
-        getRowId={(a) => a.id}
+        data={addonsQuery.data?.items}
+        meta={addonsQuery.data?.meta}
+        isLoading={addonsQuery.isLoading}
+        isFetching={addonsQuery.isFetching}
+        error={addonsQuery.error}
+        onRetry={() => void addonsQuery.refetch()}
+        sorting={addonListState.sorting}
+        onSortingChange={addonListState.setSorting}
+        page={addonListState.page}
+        onPageChange={addonListState.setPage}
+        limit={addonListState.limit}
+        onLimitChange={addonListState.setLimit}
+        getRowId={(addon) => addon.id}
         toolbar={({ columnToggle }) => (
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput
-              value={list.search}
-              onChange={list.setSearch}
+              value={addonListState.search}
+              onChange={addonListState.setSearch}
               placeholder="Search add-ons"
             />
             <ArchiveToggle
-              archived={list.filters.archived}
-              onChange={(v) => list.setFilter("archived", v)}
+              archived={addonListState.filters.archived}
+              onChange={(isEnabled) => addonListState.setFilter("archived", isEnabled)}
             />
             <div className="ml-auto flex gap-2">
               {columnToggle}
@@ -84,26 +84,26 @@ export function AddonsTable() {
         )}
         emptyState={
           <EmptyState
-            title={list.search ? "No matching add-ons" : "No add-ons yet"}
+            title={addonListState.search ? "No matching add-ons" : "No add-ons yet"}
             description="Add-ons are extras such as milk choices or syrups."
           />
         }
       />
-      <AddonDialog open={dialogOpen} addon={editing} onClose={() => setDialogOpen(false)} />
+      <AddonDialog open={isAddonDialogOpen} addon={editingAddon} onClose={() => setAddonDialogOpen(false)} />
       <ConfirmDialog
-        open={Boolean(archiving)}
+        open={Boolean(addonToArchive)}
         title="Archive add-on?"
         description={
           <>
-            “{archiving?.name}” will no longer be offered in any group. Past orders keep their
+            “{addonToArchive?.name}” will no longer be offered in any group. Past orders keep their
             recorded price.
           </>
         }
         confirmLabel="Archive"
-        loading={archive.isPending}
-        onClose={() => setArchiving(null)}
+        loading={archiveAddonMutation.isPending}
+        onClose={() => setAddonToArchive(null)}
         onConfirm={() =>
-          archiving && archive.mutate(archiving.id, { onSettled: () => setArchiving(null) })
+          addonToArchive && archiveAddonMutation.mutate(addonToArchive.id, { onSettled: () => setAddonToArchive(null) })
         }
       />
     </>

@@ -16,19 +16,19 @@ export const userRoutes = Router();
 const canRead = authorize("staff:read");
 const canManage = [sensitiveLimiter, authorize("staff:manage")];
 
-userRoutes.get("/", canRead, validate({ query: userListQuerySchema }), users.list);
-userRoutes.get("/options", canRead, users.options);
-userRoutes.get("/:id", canRead, validateId, users.get);
-userRoutes.post("/", canManage, validate({ body: createUserSchema }), users.create);
+userRoutes.get("/", canRead, validate({ query: userListQuerySchema }), users.listUsers);
+userRoutes.get("/options", canRead, users.listUserOptions);
+userRoutes.get("/:id", canRead, validateId, users.getUser);
+userRoutes.post("/", canManage, validate({ body: createUserSchema }), users.createUser);
 userRoutes.patch(
   "/:id",
   canManage,
   validate({ params: uuidParam, body: updateUserSchema }),
-  users.update,
+  users.updateUser,
 );
 userRoutes.post(
   "/:id/reset-password",
   canManage,
   validate({ params: uuidParam, body: resetPasswordSchema }),
-  users.resetPassword,
+  users.resetUserPassword,
 );

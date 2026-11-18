@@ -5,12 +5,12 @@ import { Button } from "@/components/ui";
 import { formatDateTime } from "@/lib/format";
 import type { AuditLog } from "../types/audit-log.types";
 
-interface Handlers {
+interface AuditLogColumnsOptions {
   timeZone?: string;
   onView: (log: AuditLog) => void;
 }
 
-export function auditLogColumns({ timeZone, onView }: Handlers): ColumnDef<AuditLog, unknown>[] {
+export function auditLogColumns({ timeZone, onView }: AuditLogColumnsOptions): ColumnDef<AuditLog, unknown>[] {
   return [
     {
       id: "createdAt",
@@ -51,7 +51,7 @@ export function auditLogColumns({ timeZone, onView }: Handlers): ColumnDef<Audit
       header: "Record",
       cell: ({ row }) => {
         const { entityType, entityId } = row.original;
-        const short = entityId ? `${entityId.slice(0, 8)}…` : "";
+        const shortEntityId = entityId ? `${entityId.slice(0, 8)}…` : "";
         return (
           <div className="text-xs">
             <p className="font-medium text-stone-700">{entityType}</p>
@@ -62,11 +62,11 @@ export function auditLogColumns({ timeZone, onView }: Handlers): ColumnDef<Audit
                   className="text-brand-700 font-mono hover:underline"
                   title={entityId}
                 >
-                  {short}
+                  {shortEntityId}
                 </Link>
               ) : (
                 <span className="font-mono text-stone-500" title={entityId}>
-                  {short}
+                  {shortEntityId}
                 </span>
               ))}
           </div>

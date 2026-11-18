@@ -31,29 +31,29 @@ type ActiveOrder = Pick<
   "id" | "orderNumber" | "status" | "total" | "guestCount" | "createdAt"
 >;
 
-export function toTableDto(t: RestaurantTable & { orders?: ActiveOrder[]; floor: Pick<Floor, "isActive"> | null }) {
-  const active = t.orders?.[0];
+export function toTableDto(table: RestaurantTable & { orders?: ActiveOrder[]; floor: Pick<Floor, "isActive"> | null }) {
+  const activeOrder = table.orders?.[0];
   return {
-    id: t.id,
-    name: t.name,
-    section: t.section,
-    floorIsActive: t.floor?.isActive ?? true,
-    capacity: t.capacity,
-    isActive: t.isActive,
-    sortOrder: t.sortOrder,
-    isOccupied: Boolean(active),
-    activeOrder: active
+    id: table.id,
+    name: table.name,
+    section: table.section,
+    floorIsActive: table.floor?.isActive ?? true,
+    capacity: table.capacity,
+    isActive: table.isActive,
+    sortOrder: table.sortOrder,
+    isOccupied: Boolean(activeOrder),
+    activeOrder: activeOrder
       ? {
-          id: active.id,
-          orderNumber: active.orderNumber,
-          status: active.status,
-          total: toMoneyString(active.total),
-          guestCount: active.guestCount,
-          createdAt: active.createdAt,
+          id: activeOrder.id,
+          orderNumber: activeOrder.orderNumber,
+          status: activeOrder.status,
+          total: toMoneyString(activeOrder.total),
+          guestCount: activeOrder.guestCount,
+          createdAt: activeOrder.createdAt,
         }
       : null,
-    createdAt: t.createdAt,
-    updatedAt: t.updatedAt,
+    createdAt: table.createdAt,
+    updatedAt: table.updatedAt,
   };
 }
 

@@ -7,15 +7,15 @@ import { useChangePassword } from "../hooks/use-auth";
 import { changePasswordSchema, type ChangePasswordValues } from "../schemas/auth-schema";
 
 export function ChangePasswordForm({ onSuccess }: { onSuccess?: () => void }) {
-  const change = useChangePassword();
+  const changePasswordMutation = useChangePassword();
   const form = useForm<ChangePasswordValues>({
     resolver: zodResolver(changePasswordSchema),
     defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
   });
   const { errors } = form.formState;
 
-  const submit = form.handleSubmit(({ currentPassword, newPassword }) =>
-    change.mutate(
+  const handleChangePasswordSubmit = form.handleSubmit(({ currentPassword, newPassword }) =>
+    changePasswordMutation.mutate(
       { currentPassword, newPassword },
       {
         onSuccess: () => {
@@ -31,7 +31,7 @@ export function ChangePasswordForm({ onSuccess }: { onSuccess?: () => void }) {
   );
 
   return (
-    <form onSubmit={submit} className="space-y-4" noValidate>
+    <form onSubmit={handleChangePasswordSubmit} className="space-y-4" noValidate>
       <FormField label="Current password" error={errors.currentPassword?.message} required>
         <Input
           type="password"
@@ -50,7 +50,7 @@ export function ChangePasswordForm({ onSuccess }: { onSuccess?: () => void }) {
       <FormField label="Confirm new password" error={errors.confirmPassword?.message} required>
         <Input type="password" autoComplete="new-password" {...form.register("confirmPassword")} />
       </FormField>
-      <Button type="submit" loading={change.isPending}>
+      <Button type="submit" loading={changePasswordMutation.isPending}>
         Update password
       </Button>
     </form>

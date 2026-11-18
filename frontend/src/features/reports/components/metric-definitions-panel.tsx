@@ -1,7 +1,7 @@
 import { Info } from "lucide-react";
 import { METRIC_DEFINITIONS } from "./metric-definitions";
 
-const LABELS: Record<keyof typeof METRIC_DEFINITIONS, string> = {
+const METRIC_LABELS: Record<keyof typeof METRIC_DEFINITIONS, string> = {
   grossSales: "Gross sales",
   discounts: "Discounts",
   netSales: "Net sales",
@@ -32,10 +32,10 @@ export function MetricDefinitionsPanel() {
         <span className="ml-auto hidden text-xs text-stone-400 group-open:inline">Hide</span>
       </summary>
       <dl className="grid gap-x-8 gap-y-3 border-t border-stone-100 px-5 py-4 text-sm sm:grid-cols-2">
-        {(Object.keys(METRIC_DEFINITIONS) as (keyof typeof METRIC_DEFINITIONS)[]).map((k) => (
-          <div key={k}>
-            <dt className="font-medium text-stone-800">{LABELS[k]}</dt>
-            <dd className="text-stone-500">{METRIC_DEFINITIONS[k]}</dd>
+        {(Object.keys(METRIC_DEFINITIONS) as (keyof typeof METRIC_DEFINITIONS)[]).map((metricKey) => (
+          <div key={metricKey}>
+            <dt className="font-medium text-stone-800">{METRIC_LABELS[metricKey]}</dt>
+            <dd className="text-stone-500">{METRIC_DEFINITIONS[metricKey]}</dd>
           </div>
         ))}
       </dl>

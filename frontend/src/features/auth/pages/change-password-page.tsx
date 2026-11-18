@@ -7,7 +7,7 @@ import { ChangePasswordForm } from "../components/change-password-form";
 /** Forced password change for accounts with a temporary password. */
 export default function ChangePasswordPage() {
   const { user } = useAuth();
-  const logout = useLogout();
+  const logoutMutation = useLogout();
   const navigate = useNavigate();
 
   if (!user) return <Navigate to="/login" replace />;
@@ -28,7 +28,7 @@ export default function ChangePasswordPage() {
           </div>
         </div>
         <ChangePasswordForm onSuccess={() => navigate("/", { replace: true })} />
-        <Button variant="ghost" size="sm" className="mt-4" onClick={() => logout.mutate()}>
+        <Button variant="ghost" size="sm" className="mt-4" onClick={() => logoutMutation.mutate()}>
           Sign out instead
         </Button>
       </div>

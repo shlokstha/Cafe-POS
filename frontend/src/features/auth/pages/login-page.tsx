@@ -7,13 +7,13 @@ import { LoginForm } from "../components/login-form";
 function useNow(intervalMs = 1000) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), intervalMs);
-    return () => clearInterval(id);
+    const clockIntervalId = setInterval(() => setNow(new Date()), intervalMs);
+    return () => clearInterval(clockIntervalId);
   }, [intervalMs]);
   return now;
 }
 
-function greeting(hour: number) {
+function getTimeOfDayGreeting(hour: number) {
   if (hour < 5) return "Burning the midnight oil";
   if (hour < 12) return "Good morning";
   if (hour < 17) return "Good afternoon";
@@ -49,10 +49,10 @@ export default function LoginPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? "/";
+  const redirectPath = (location.state as { from?: string } | null)?.from ?? "/";
   const now = useNow();
 
-  if (user) return <Navigate to={user.mustChangePassword ? "/change-password" : from} replace />;
+  if (user) return <Navigate to={user.mustChangePassword ? "/change-password" : redirectPath} replace />;
 
   const time = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const date = now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
@@ -85,7 +85,7 @@ export default function LoginPage() {
           </p>
           <p className="mt-2 hidden text-sm text-stone-400 lg:block">{date}</p>
           <h1 className="text-2xl leading-tight font-semibold sm:text-3xl lg:mt-8 lg:max-w-md lg:text-4xl">
-            {greeting(now.getHours())}. <span className="text-stone-400">Welcome back.</span>
+            {getTimeOfDayGreeting(now.getHours())}. <span className="text-stone-400">Welcome back.</span>
           </h1>
         </div>
 
@@ -109,7 +109,7 @@ export default function LoginPage() {
             <p className="mt-1 mb-6 text-sm text-stone-500">
               Enter your email and password to continue.
             </p>
-            <LoginForm onSuccess={() => navigate(from, { replace: true })} />
+            <LoginForm onSuccess={() => navigate(redirectPath, { replace: true })} />
           </div>
         </div>
       </section>

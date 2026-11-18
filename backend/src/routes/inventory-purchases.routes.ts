@@ -14,18 +14,18 @@ inventoryPurchaseRoutes.get(
   "/",
   authorize("inventory:read"),
   validate({ query: inventoryPurchaseListQuerySchema }),
-  purchases.list,
+  purchases.listInventoryPurchases,
 );
 inventoryPurchaseRoutes.patch(
   "/:id",
   authorize("inventory:write"),
   validate({ params: uuidParam, body: updateInventoryPurchaseSchema }),
-  purchases.update,
+  purchases.updateInventoryPurchase,
 );
-inventoryPurchaseRoutes.delete("/:id", authorize("inventory:write"), validateId, purchases.remove);
+inventoryPurchaseRoutes.delete("/:id", authorize("inventory:write"), validateId, purchases.deleteInventoryPurchase);
 inventoryPurchaseRoutes.post(
   "/",
   authorize("inventory:write"),
   validate({ body: createInventoryPurchaseSchema }),
-  purchases.create,
+  purchases.createInventoryPurchase,
 );

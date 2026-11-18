@@ -12,39 +12,39 @@ import { MoveProductsDialog } from "../components/move-products-dialog";
 import { useArchiveCategory, useCategories, useRestoreCategory } from "../hooks/use-categories";
 import type { Category } from "../types/category.types";
 
-type View = "active" | "archived";
+type CategoryArchiveView = "active" | "archived";
 
 export default function CategoriesPage() {
-  const list = useListState<{ archived: boolean }>({
+  const categoryListState = useListState<{ archived: boolean }>({
     sortBy: "displayOrder",
     filters: { archived: false },
   });
-  const query = useCategories(list.params);
-  const archive = useArchiveCategory();
-  const restore = useRestoreCategory();
+  const categoriesQuery = useCategories(categoryListState.params);
+  const archiveCategoryMutation = useArchiveCategory();
+  const restoreCategoryMutation = useRestoreCategory();
 
-  const [editing, setEditing] = useState<Category | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [archiving, setArchiving] = useState<Category | null>(null);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [isCategoryDialogOpen, setCategoryDialogOpen] = useState(false);
+  const [categoryToArchive, setCategoryToArchive] = useState<Category | null>(null);
   const [moving, setMoving] = useState<Category | null>(null);
 
   const columns = useMemo(
     () =>
       categoryColumns({
-        onEdit: (c) => {
-          setEditing(c);
-          setDialogOpen(true);
+        onEdit: (category) => {
+          setEditingCategory(category);
+          setCategoryDialogOpen(true);
         },
-        onArchive: setArchiving,
-        onRestore: (c) => restore.mutate(c.id),
+        onArchive: setCategoryToArchive,
+        onRestore: (category) => restoreCategoryMutation.mutate(category.id),
         onMove: setMoving,
       }),
-    [restore],
+    [restoreCategoryMutation],
   );
 
   const openCreate = () => {
-    setEditing(null);
-    setDialogOpen(true);
+    setEditingCategory(null);
+    setCategoryDialogOpen(true);
   };
 
   return (
@@ -62,30 +62,30 @@ export default function CategoriesPage() {
       <DataTable
         caption="Categories"
         columns={columns}
-        data={query.data?.items}
-        meta={query.data?.meta}
-        isLoading={query.isLoading}
-        isFetching={query.isFetching}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        sorting={list.sorting}
-        onSortingChange={list.setSorting}
-        page={list.page}
-        onPageChange={list.setPage}
-        limit={list.limit}
-        onLimitChange={list.setLimit}
-        getRowId={(c) => c.id}
+        data={categoriesQuery.data?.items}
+        meta={categoriesQuery.data?.meta}
+        isLoading={categoriesQuery.isLoading}
+        isFetching={categoriesQuery.isFetching}
+        error={categoriesQuery.error}
+        onRetry={() => void categoriesQuery.refetch()}
+        sorting={categoryListState.sorting}
+        onSortingChange={categoryListState.setSorting}
+        page={categoryListState.page}
+        onPageChange={categoryListState.setPage}
+        limit={categoryListState.limit}
+        onLimitChange={categoryListState.setLimit}
+        getRowId={(category) => category.id}
         toolbar={({ columnToggle }) => (
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput
-              value={list.search}
-              onChange={list.setSearch}
+              value={categoryListState.search}
+              onChange={categoryListState.setSearch}
               placeholder="Search categories"
             />
-            <SegmentedControl<View>
+            <SegmentedControl<CategoryArchiveView>
               ariaLabel="Category view"
-              value={list.filters.archived ? "archived" : "active"}
-              onChange={(v) => list.setFilter("archived", v === "archived")}
+              value={categoryListState.filters.archived ? "archived" : "active"}
+              onChange={(archiveView) => categoryListState.setFilter("archived", archiveView === "archived")}
               options={[
                 { value: "active", label: "Current" },
                 { value: "archived", label: "Archived" },
@@ -96,14 +96,14 @@ export default function CategoriesPage() {
         )}
         emptyState={
           <EmptyState
-            title={list.search ? "No matching categories" : "No categories yet"}
+            title={categoryListState.search ? "No matching categories" : "No categories yet"}
             description={
-              list.search
+              categoryListState.search
                 ? "Try a different search."
                 : "Create a category to start building your menu."
             }
             action={
-              !list.search && !list.filters.archived ? (
+              !categoryListState.search && !categoryListState.filters.archived ? (
                 <Button size="sm" onClick={openCreate}>
                   New category
                 </Button>
@@ -113,22 +113,22 @@ export default function CategoriesPage() {
         }
       />
 
-      <CategoryDialog open={dialogOpen} category={editing} onClose={() => setDialogOpen(false)} />
+      <CategoryDialog open={isCategoryDialogOpen} category={editingCategory} onClose={() => setCategoryDialogOpen(false)} />
       <MoveProductsDialog category={moving} onClose={() => setMoving(null)} />
       <ConfirmDialog
-        open={Boolean(archiving)}
+        open={Boolean(categoryToArchive)}
         title="Archive category?"
         description={
           <>
-            “{archiving?.name}” will be hidden from the POS and menu lists. Categories that still
+            “{categoryToArchive?.name}” will be hidden from the POS and menu lists. Categories that still
             contain products cannot be archived — move or archive those products first.
           </>
         }
         confirmLabel="Archive"
-        loading={archive.isPending}
-        onClose={() => setArchiving(null)}
+        loading={archiveCategoryMutation.isPending}
+        onClose={() => setCategoryToArchive(null)}
         onConfirm={() =>
-          archiving && archive.mutate(archiving.id, { onSettled: () => setArchiving(null) })
+          categoryToArchive && archiveCategoryMutation.mutate(categoryToArchive.id, { onSettled: () => setCategoryToArchive(null) })
         }
       />
     </>

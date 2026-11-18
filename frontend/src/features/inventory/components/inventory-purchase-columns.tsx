@@ -5,7 +5,7 @@ import { RowActions } from "@/components/tables";
 import { formatDate, formatDateTime } from "@/lib/format";
 import type { InventoryPurchase } from "../types/inventory-purchase.types";
 
-interface Handlers {
+interface InventoryPurchaseColumnsOptions {
   money: (value: string) => string;
   canWrite: boolean;
   onEdit: (purchase: InventoryPurchase) => void;
@@ -17,7 +17,7 @@ export function inventoryPurchaseColumns({
   canWrite,
   onEdit,
   onDelete,
-}: Handlers): ColumnDef<InventoryPurchase, unknown>[] {
+}: InventoryPurchaseColumnsOptions): ColumnDef<InventoryPurchase, unknown>[] {
   return [
     {
       id: "purchaseDate",
@@ -82,7 +82,7 @@ export function inventoryPurchaseColumns({
             href={row.original.receiptUrl}
             target="_blank"
             rel="noreferrer"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
             className="text-brand-700 inline-flex items-center gap-1 hover:underline"
           >
             <Paperclip className="size-3.5" />

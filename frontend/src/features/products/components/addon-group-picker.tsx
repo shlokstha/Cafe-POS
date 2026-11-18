@@ -5,10 +5,10 @@ import { Badge, Button, Select } from "@/components/ui";
 import { useAddonGroupOptions } from "@/features/addons";
 import type { ProductDetail } from "../types/product.types";
 
-const ruleLabel = (g: { selectionType: "SINGLE" | "MULTIPLE"; isRequired: boolean }) =>
-  `${g.selectionType === "SINGLE" ? "Single" : "Multiple"} choice${g.isRequired ? " · required" : " · optional"}`;
+const formatAddonGroupRule = (selectionRule: { selectionType: "SINGLE" | "MULTIPLE"; isRequired: boolean }) =>
+  `${selectionRule.selectionType === "SINGLE" ? "Single" : "Multiple"} choice${selectionRule.isRequired ? " · required" : " · optional"}`;
 
-interface Props {
+interface AddonGroupPickerProps {
   value: string[];
   onChange: (ids: string[]) => void;
   /** Groups already attached (keeps names visible even if a group is archived). */
@@ -16,23 +16,23 @@ interface Props {
 }
 
 /** Ordered multi-select of reusable add-on groups; array order is the POS display order. */
-export function AddonGroupPicker({ value, onChange, attached = [] }: Props) {
-  const options = useAddonGroupOptions();
-  const [pick, setPick] = useState("");
-  const byId = new Map<string, { name: string; rule: string; isActive: boolean }>();
-  attached.forEach((g) =>
-    byId.set(g.addonGroupId, { name: g.name, rule: ruleLabel(g), isActive: g.isActive }),
+export function AddonGroupPicker({ value: selectedAddonGroupIds, onChange, attached = [] }: AddonGroupPickerProps) {
+  const addonGroupOptionsQuery = useAddonGroupOptions();
+  const [selectedAddonGroupId, setSelectedAddonGroupId] = useState("");
+  const addonGroupDetailsById = new Map<string, { name: string; rule: string; isActive: boolean }>();
+  attached.forEach((attachedAddonGroup) =>
+    addonGroupDetailsById.set(attachedAddonGroup.addonGroupId, { name: attachedAddonGroup.name, rule: formatAddonGroupRule(attachedAddonGroup), isActive: attachedAddonGroup.isActive }),
   );
-  options.data?.forEach((g) =>
-    byId.set(g.id, { name: g.name, rule: ruleLabel(g), isActive: g.isActive }),
+  addonGroupOptionsQuery.data?.forEach((addonGroupOption) =>
+    addonGroupDetailsById.set(addonGroupOption.id, { name: addonGroupOption.name, rule: formatAddonGroupRule(addonGroupOption), isActive: addonGroupOption.isActive }),
   );
-  const available = options.data?.filter((g) => !value.includes(g.id)) ?? [];
+  const availableAddonGroups = addonGroupOptionsQuery.data?.filter((addonGroupOption) => !selectedAddonGroupIds.includes(addonGroupOption.id)) ?? [];
 
-  const moveItem = (from: number, to: number) => {
-    const next = [...value];
-    const [item] = next.splice(from, 1);
-    next.splice(to, 0, item!);
-    onChange(next);
+  const moveAddonGroup = (sourceIndex: number, destinationIndex: number) => {
+    const reorderedAddonGroupIds = [...selectedAddonGroupIds];
+    const [item] = reorderedAddonGroupIds.splice(sourceIndex, 1);
+    reorderedAddonGroupIds.splice(destinationIndex, 0, item!);
+    onChange(reorderedAddonGroupIds);
   };
 
   return (
@@ -40,34 +40,34 @@ export function AddonGroupPicker({ value, onChange, attached = [] }: Props) {
       <div className="flex gap-2">
         <Select
           aria-label="Choose an add-on group"
-          value={pick}
-          onChange={(e) => setPick(e.target.value)}
+          value={selectedAddonGroupId}
+          onChange={(event) => setSelectedAddonGroupId(event.target.value)}
           className="flex-1"
         >
           <option value="">
-            {options.isLoading ? "Loading groups…" : "Choose an add-on group…"}
+            {addonGroupOptionsQuery.isLoading ? "Loading groups…" : "Choose an add-on group…"}
           </option>
-          {available.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-              {g.isRequired ? " (required)" : ""}
-              {!g.isActive ? " (inactive)" : ""}
+          {availableAddonGroups.map((addonGroupOption) => (
+            <option key={addonGroupOption.id} value={addonGroupOption.id}>
+              {addonGroupOption.name}
+              {addonGroupOption.isRequired ? " (required)" : ""}
+              {!addonGroupOption.isActive ? " (inactive)" : ""}
             </option>
           ))}
         </Select>
         <Button
           variant="outline"
-          disabled={!pick}
+          disabled={!selectedAddonGroupId}
           onClick={() => {
-            onChange([...value, pick]);
-            setPick("");
+            onChange([...selectedAddonGroupIds, selectedAddonGroupId]);
+            setSelectedAddonGroupId("");
           }}
         >
           <Plus className="size-4" />
           Attach
         </Button>
       </div>
-      {value.length === 0 ? (
+      {selectedAddonGroupIds.length === 0 ? (
         <p className="text-sm text-stone-500">
           No add-on groups. Manage groups on the{" "}
           <Link to="/addons" className="text-brand-700 hover:underline">
@@ -77,23 +77,23 @@ export function AddonGroupPicker({ value, onChange, attached = [] }: Props) {
         </p>
       ) : (
         <ol className="divide-y divide-stone-100 rounded-lg border border-stone-200">
-          {value.map((id, index) => {
-            const g = byId.get(id);
+          {selectedAddonGroupIds.map((id, index) => {
+            const addonGroupDetails = addonGroupDetailsById.get(id);
             return (
               <li key={id} className="flex items-center gap-3 px-3 py-2">
                 <span className="w-5 text-xs text-stone-400 tabular-nums">{index + 1}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{g?.name ?? "Unknown group"}</p>
-                  <p className="text-xs text-stone-500">{g?.rule}</p>
+                  <p className="truncate text-sm font-medium">{addonGroupDetails?.name ?? "Unknown group"}</p>
+                  <p className="text-xs text-stone-500">{addonGroupDetails?.rule}</p>
                 </div>
-                {g && !g.isActive && <Badge tone="warning">Inactive</Badge>}
+                {addonGroupDetails && !addonGroupDetails.isActive && <Badge tone="warning">Inactive</Badge>}
                 <div className="flex gap-1">
                   <Button
                     variant="ghost"
                     size="icon-sm"
                     aria-label="Move up"
                     disabled={index === 0}
-                    onClick={() => moveItem(index, index - 1)}
+                    onClick={() => moveAddonGroup(index, index - 1)}
                   >
                     <ArrowUp className="size-4" />
                   </Button>
@@ -101,17 +101,17 @@ export function AddonGroupPicker({ value, onChange, attached = [] }: Props) {
                     variant="ghost"
                     size="icon-sm"
                     aria-label="Move down"
-                    disabled={index === value.length - 1}
-                    onClick={() => moveItem(index, index + 1)}
+                    disabled={index === selectedAddonGroupIds.length - 1}
+                    onClick={() => moveAddonGroup(index, index + 1)}
                   >
                     <ArrowDown className="size-4" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Detach ${g?.name ?? "group"}`}
+                    aria-label={`Detach ${addonGroupDetails?.name ?? "group"}`}
                     className="text-red-600"
-                    onClick={() => onChange(value.filter((v) => v !== id))}
+                    onClick={() => onChange(selectedAddonGroupIds.filter((addonGroupId) => addonGroupId !== id))}
                   >
                     <X className="size-4" />
                   </Button>

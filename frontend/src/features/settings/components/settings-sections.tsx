@@ -15,7 +15,7 @@ import { ORDER_TYPE_LABEL, PAYMENT_METHOD_LABEL } from "@/lib/format";
 import type { OrderType, PaymentMethod } from "@/types/api";
 import { DATE_FORMATS, TIME_FORMATS, type SettingsFormValues } from "../schemas/settings-schema";
 
-type Form = UseFormReturn<SettingsFormValues>;
+type SettingsSectionForm = UseFormReturn<SettingsFormValues>;
 
 const COMMON_TIMEZONES = [
   "Asia/Kathmandu",
@@ -35,11 +35,11 @@ const COMMON_TIMEZONES = [
 ];
 
 /** Toggles a value in an array-valued field. */
-function toggle<T>(list: T[], value: T, on: boolean) {
-  return on ? [...new Set([...list, value])] : list.filter((v) => v !== value);
+function toggleSelectedValue<T>(selectedValues: T[], value: T, isEnabled: boolean) {
+  return isEnabled ? [...new Set([...selectedValues, value])] : selectedValues.filter((selectedValue) => selectedValue !== value);
 }
 
-export function BusinessSection({ form }: { form: Form }) {
+export function BusinessSection({ form }: { form: SettingsSectionForm }) {
   const { errors } = form.formState;
   return (
     <Card>
@@ -77,7 +77,7 @@ export function BusinessSection({ form }: { form: Form }) {
             render={({ field }) => (
               <ImageUpload
                 value={field.value}
-                onChange={(v) => field.onChange(v)}
+                onChange={(logoUrl) => field.onChange(logoUrl)}
                 label="Upload logo"
               />
             )}
@@ -88,12 +88,12 @@ export function BusinessSection({ form }: { form: Form }) {
   );
 }
 
-export function RegionalSection({ form }: { form: Form }) {
+export function RegionalSection({ form }: { form: SettingsSectionForm }) {
   const { errors } = form.formState;
-  const current = form.getValues("timezone");
-  const zones = COMMON_TIMEZONES.includes(current)
+  const currentTimeZone = form.getValues("timezone");
+  const timeZoneOptions = COMMON_TIMEZONES.includes(currentTimeZone)
     ? COMMON_TIMEZONES
-    : [current, ...COMMON_TIMEZONES];
+    : [currentTimeZone, ...COMMON_TIMEZONES];
   return (
     <Card>
       <CardHeader
@@ -114,9 +114,9 @@ export function RegionalSection({ form }: { form: Form }) {
         </FormField>
         <FormField label="Time zone" error={errors.timezone?.message} required>
           <Select {...form.register("timezone")}>
-            {zones.map((z) => (
-              <option key={z} value={z}>
-                {z}
+            {timeZoneOptions.map((timeZone) => (
+              <option key={timeZone} value={timeZone}>
+                {timeZone}
               </option>
             ))}
           </Select>
@@ -124,18 +124,18 @@ export function RegionalSection({ form }: { form: Form }) {
         <div className="grid grid-cols-2 gap-4">
           <FormField label="Date format" error={errors.dateFormat?.message}>
             <Select {...form.register("dateFormat")}>
-              {DATE_FORMATS.map((f) => (
-                <option key={f} value={f}>
-                  {f}
+              {DATE_FORMATS.map((dateFormat) => (
+                <option key={dateFormat} value={dateFormat}>
+                  {dateFormat}
                 </option>
               ))}
             </Select>
           </FormField>
           <FormField label="Time format" error={errors.timeFormat?.message}>
             <Select {...form.register("timeFormat")}>
-              {TIME_FORMATS.map((f) => (
-                <option key={f} value={f}>
-                  {f}
+              {TIME_FORMATS.map((timeFormat) => (
+                <option key={timeFormat} value={timeFormat}>
+                  {timeFormat}
                 </option>
               ))}
             </Select>
@@ -146,7 +146,7 @@ export function RegionalSection({ form }: { form: Form }) {
   );
 }
 
-export function TaxSection({ form }: { form: Form }) {
+export function TaxSection({ form }: { form: SettingsSectionForm }) {
   const { errors } = form.formState;
   const taxEnabled = form.watch("taxEnabled");
   const serviceEnabled = form.watch("serviceChargeEnabled");
@@ -193,7 +193,7 @@ export function TaxSection({ form }: { form: Form }) {
               <Checkbox
                 checked={field.value}
                 disabled={!taxEnabled}
-                onChange={(e) => field.onChange(e.target.checked)}
+                onChange={(event) => field.onChange(event.target.checked)}
                 label="Apply tax to the service charge"
               />
             )}
@@ -231,13 +231,13 @@ export function TaxSection({ form }: { form: Form }) {
               name="serviceChargeOrderTypes"
               render={({ field }) => (
                 <div className="flex flex-wrap gap-4">
-                  {(Object.keys(ORDER_TYPE_LABEL) as OrderType[]).map((t) => (
+                  {(Object.keys(ORDER_TYPE_LABEL) as OrderType[]).map((orderType) => (
                     <Checkbox
-                      key={t}
-                      label={ORDER_TYPE_LABEL[t]}
+                      key={orderType}
+                      label={ORDER_TYPE_LABEL[orderType]}
                       disabled={!serviceEnabled}
-                      checked={field.value.includes(t)}
-                      onChange={(e) => field.onChange(toggle(field.value, t, e.target.checked))}
+                      checked={field.value.includes(orderType)}
+                      onChange={(event) => field.onChange(toggleSelectedValue(field.value, orderType, event.target.checked))}
                     />
                   ))}
                 </div>
@@ -250,7 +250,7 @@ export function TaxSection({ form }: { form: Form }) {
   );
 }
 
-export function OrdersPaymentsSection({ form, symbol }: { form: Form; symbol: string }) {
+export function OrdersPaymentsSection({ form, symbol }: { form: SettingsSectionForm; symbol: string }) {
   const { errors } = form.formState;
   return (
     <Card>
@@ -265,7 +265,7 @@ export function OrdersPaymentsSection({ form, symbol }: { form: Form; symbol: st
             <Input
               className="uppercase"
               {...form.register("orderNumberPrefix", {
-                setValueAs: (v: string) => v.toUpperCase(),
+                setValueAs: (orderNumberPrefix: string) => orderNumberPrefix.toUpperCase(),
               })}
             />
           </FormField>
@@ -289,12 +289,12 @@ export function OrdersPaymentsSection({ form, symbol }: { form: Form; symbol: st
             name="enabledPaymentMethods"
             render={({ field }) => (
               <div className="flex flex-wrap gap-4">
-                {(Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[]).map((m) => (
+                {(Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[]).map((paymentMethod) => (
                   <Checkbox
-                    key={m}
-                    label={PAYMENT_METHOD_LABEL[m]}
-                    checked={field.value.includes(m)}
-                    onChange={(e) => field.onChange(toggle(field.value, m, e.target.checked))}
+                    key={paymentMethod}
+                    label={PAYMENT_METHOD_LABEL[paymentMethod]}
+                    checked={field.value.includes(paymentMethod)}
+                    onChange={(event) => field.onChange(toggleSelectedValue(field.value, paymentMethod, event.target.checked))}
                   />
                 ))}
               </div>
@@ -313,7 +313,7 @@ export function OrdersPaymentsSection({ form, symbol }: { form: Form; symbol: st
   );
 }
 
-export function ReceiptSection({ form }: { form: Form }) {
+export function ReceiptSection({ form }: { form: SettingsSectionForm }) {
   const { errors } = form.formState;
   return (
     <Card>

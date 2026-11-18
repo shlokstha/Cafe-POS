@@ -13,7 +13,7 @@ import type { OrderStatus, OrderType, PaymentStatus } from "@/types/api";
 import { orderColumns } from "../components/order-columns";
 import { useOrders } from "../hooks/use-orders";
 
-interface Filters extends Record<string, unknown> {
+interface OrderListFilters extends Record<string, unknown> {
   status?: OrderStatus;
   type?: OrderType;
   paymentStatus?: PaymentStatus;
@@ -24,15 +24,15 @@ interface Filters extends Record<string, unknown> {
 export default function OrdersPage() {
   const navigate = useNavigate();
   const { money, timeZone, today } = useFormatters();
-  const t = today();
-  const list = useListState<Filters>({
+  const todayDate = today();
+  const orderListState = useListState<OrderListFilters>({
     sortBy: "createdAt",
     sortOrder: "desc",
-    filters: { from: shiftDay(t, -6), to: t },
+    filters: { from: shiftDay(todayDate, -6), to: todayDate },
   });
-  const query = useOrders(list.params);
+  const ordersQuery = useOrders(orderListState.params);
   const columns = useMemo(() => orderColumns({ money, timeZone }), [money, timeZone]);
-  const range: DateRange = { from: list.filters.from ?? t, to: list.filters.to ?? t };
+  const dateRange: DateRange = { from: orderListState.filters.from ?? todayDate, to: orderListState.filters.to ?? todayDate };
 
   return (
     <>
@@ -49,81 +49,81 @@ export default function OrdersPage() {
       <DataTable
         caption="Orders"
         columns={columns}
-        data={query.data?.items}
-        meta={query.data?.meta}
-        isLoading={query.isLoading}
-        isFetching={query.isFetching}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        sorting={list.sorting}
-        onSortingChange={list.setSorting}
-        page={list.page}
-        onPageChange={list.setPage}
-        limit={list.limit}
-        onLimitChange={list.setLimit}
-        getRowId={(o) => o.id}
-        onRowClick={(o) => navigate(`/orders/${o.id}`)}
+        data={ordersQuery.data?.items}
+        meta={ordersQuery.data?.meta}
+        isLoading={ordersQuery.isLoading}
+        isFetching={ordersQuery.isFetching}
+        error={ordersQuery.error}
+        onRetry={() => void ordersQuery.refetch()}
+        sorting={orderListState.sorting}
+        onSortingChange={orderListState.setSorting}
+        page={orderListState.page}
+        onPageChange={orderListState.setPage}
+        limit={orderListState.limit}
+        onLimitChange={orderListState.setLimit}
+        getRowId={(order) => order.id}
+        onRowClick={(order) => navigate(`/orders/${order.id}`)}
         toolbar={({ columnToggle }) => (
           <div className="space-y-3">
             <DateRangeFilter
-              today={t}
-              value={range}
-              onChange={(r) => {
-                list.setFilter("from", r.from);
-                list.setFilter("to", r.to);
+              today={todayDate}
+              value={dateRange}
+              onChange={(selectedDateRange) => {
+                orderListState.setFilter("from", selectedDateRange.from);
+                orderListState.setFilter("to", selectedDateRange.to);
               }}
             />
             <div className="flex flex-wrap items-center gap-2">
               <SearchInput
-                value={list.search}
-                onChange={list.setSearch}
+                value={orderListState.search}
+                onChange={orderListState.setSearch}
                 placeholder="Order no., customer or phone"
               />
               <Select
                 aria-label="Status"
                 className="w-40"
-                value={list.filters.status ?? ""}
-                onChange={(e) =>
-                  list.setFilter("status", (e.target.value || undefined) as OrderStatus | undefined)
+                value={orderListState.filters.status ?? ""}
+                onChange={(event) =>
+                  orderListState.setFilter("status", (event.target.value || undefined) as OrderStatus | undefined)
                 }
               >
                 <option value="">All statuses</option>
-                {Object.entries(ORDER_STATUS_LABEL).map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
+                {Object.entries(ORDER_STATUS_LABEL).map(([orderStatus, statusLabel]) => (
+                  <option key={orderStatus} value={orderStatus}>
+                    {statusLabel}
                   </option>
                 ))}
               </Select>
               <Select
                 aria-label="Order type"
                 className="w-36"
-                value={list.filters.type ?? ""}
-                onChange={(e) =>
-                  list.setFilter("type", (e.target.value || undefined) as OrderType | undefined)
+                value={orderListState.filters.type ?? ""}
+                onChange={(event) =>
+                  orderListState.setFilter("type", (event.target.value || undefined) as OrderType | undefined)
                 }
               >
                 <option value="">All types</option>
-                {Object.entries(ORDER_TYPE_LABEL).map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
+                {Object.entries(ORDER_TYPE_LABEL).map(([orderType, typeLabel]) => (
+                  <option key={orderType} value={orderType}>
+                    {typeLabel}
                   </option>
                 ))}
               </Select>
               <Select
                 aria-label="Payment status"
                 className="w-44"
-                value={list.filters.paymentStatus ?? ""}
-                onChange={(e) =>
-                  list.setFilter(
+                value={orderListState.filters.paymentStatus ?? ""}
+                onChange={(event) =>
+                  orderListState.setFilter(
                     "paymentStatus",
-                    (e.target.value || undefined) as PaymentStatus | undefined,
+                    (event.target.value || undefined) as PaymentStatus | undefined,
                   )
                 }
               >
                 <option value="">All payments</option>
-                {Object.entries(PAYMENT_STATUS_LABEL).map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
+                {Object.entries(PAYMENT_STATUS_LABEL).map(([paymentStatus, paymentStatusLabel]) => (
+                  <option key={paymentStatus} value={paymentStatus}>
+                    {paymentStatusLabel}
                   </option>
                 ))}
               </Select>

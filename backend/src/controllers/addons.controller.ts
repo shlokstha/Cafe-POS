@@ -1,12 +1,12 @@
 import type { Prisma } from "@prisma/client";
 import type { Request, Response } from "express";
-import { prisma, type Tx } from "../db.js";
+import { prisma, type TransactionClient } from "../db.js";
 import { audit } from "../lib/audit.js";
 import {
   ApiError,
-  sendCreated,
-  sendPage,
-  sendSuccess,
+  sendCreatedResponse,
+  sendPaginatedResponse,
+  sendSuccessResponse,
   validBody,
   validParams,
   validQuery,
@@ -16,7 +16,7 @@ import { money } from "../lib/money.js";
 import { paginate } from "../lib/validation.js";
 import {
   addonGroupInclude,
-  groupRuleIssues,
+  addonGroupRuleIssues,
   toAddonDto,
   toAddonGroupDto,
   type AddonGroupListQuery,
@@ -35,85 +35,85 @@ async function findAddonOrThrow(id: string) {
   return addon;
 }
 
-export async function listAddons(req: Request, res: Response) {
-  const query = validQuery<AddonListQuery>(req);
+export async function listAddons(request: Request, response: Response) {
+  const addonQuery = validQuery<AddonListQuery>(request);
   const where: Prisma.AddonWhereInput = {
-    archivedAt: query.archived ? { not: null } : null,
-    ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
-    ...(query.search ? { name: { contains: query.search, mode: "insensitive" } } : {}),
+    archivedAt: addonQuery.archived ? { not: null } : null,
+    ...(addonQuery.isActive !== undefined ? { isActive: addonQuery.isActive } : {}),
+    ...(addonQuery.search ? { name: { contains: addonQuery.search, mode: "insensitive" } } : {}),
   };
-  const [rows, total] = await prisma.$transaction([
+  const [matchingAddons, total] = await prisma.$transaction([
     prisma.addon.findMany({
       where,
       include: { _count: { select: { groups: true } } },
-      orderBy: [{ [query.sortBy]: query.sortOrder }, { name: "asc" }],
-      ...paginate(query),
+      orderBy: [{ [addonQuery.sortBy]: addonQuery.sortOrder }, { name: "asc" }],
+      ...paginate(addonQuery),
     }),
     prisma.addon.count({ where }),
   ]);
-  sendPage(res, rows.map(toAddonDto), total, query, "Add-ons retrieved successfully");
+  sendPaginatedResponse(response, matchingAddons.map(toAddonDto), total, addonQuery, "Add-ons retrieved successfully");
 }
 
-export async function addonOptions(_req: Request, res: Response) {
-  const rows = await prisma.addon.findMany({
+export async function listAddonOptions(_request: Request, response: Response) {
+  const addonOptions = await prisma.addon.findMany({
     where: { archivedAt: null },
     orderBy: { name: "asc" },
   });
-  sendSuccess(res, rows.map(toAddonDto), "Add-on options retrieved");
+  sendSuccessResponse(response, addonOptions.map(toAddonDto), "Add-on options retrieved");
 }
 
-export async function createAddon(req: Request, res: Response) {
-  const input = validBody<CreateAddonInput>(req);
+export async function createAddon(request: Request, response: Response) {
+  const input = validBody<CreateAddonInput>(request);
   const addon = await prisma.addon.create({ data: input });
-  await audit(req, "addon.created", "Addon", addon.id, { name: addon.name, price: input.price });
-  sendCreated(res, toAddonDto(addon), "Add-on created");
+  await audit(request, "addon.created", "Addon", addon.id, { name: addon.name, price: input.price });
+  sendCreatedResponse(response, toAddonDto(addon), "Add-on created");
 }
 
-export async function updateAddon(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const input = validBody<UpdateAddonInput>(req);
+export async function updateAddon(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const input = validBody<UpdateAddonInput>(request);
   const existing = await findAddonOrThrow(id);
   if (existing.archivedAt) throw ApiError.conflict("Restore the add-on before editing it");
   const addon = await prisma.addon.update({ where: { id }, data: input });
   const priceChanged = input.price !== undefined && !money(input.price).eq(money(existing.price));
-  await audit(req, priceChanged ? "addon.price_changed" : "addon.updated", "Addon", id, {
+  await audit(request, priceChanged ? "addon.price_changed" : "addon.updated", "Addon", id, {
     name: existing.name,
     fields: Object.keys(input),
     ...(priceChanged ? { from: existing.price.toFixed(2), to: input.price } : {}),
   });
-  sendSuccess(res, toAddonDto(addon), "Add-on updated");
+  sendSuccessResponse(response, toAddonDto(addon), "Add-on updated");
 }
 
-export async function archiveAddon(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
+export async function archiveAddon(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
   const existing = await findAddonOrThrow(id);
   if (!existing.archivedAt) {
     await prisma.addon.update({ where: { id }, data: { archivedAt: new Date(), isActive: false } });
-    await audit(req, "addon.archived", "Addon", id, { name: existing.name });
+    await audit(request, "addon.archived", "Addon", id, { name: existing.name });
   }
-  sendSuccess(res, null, "Add-on archived");
+  sendSuccessResponse(response, null, "Add-on archived");
 }
 
-export async function restoreAddon(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
+export async function restoreAddon(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
   const existing = await findAddonOrThrow(id);
   const addon = await prisma.addon.update({ where: { id }, data: { archivedAt: null } });
-  if (existing.archivedAt) await audit(req, "addon.restored", "Addon", id);
-  sendSuccess(res, toAddonDto(addon), "Add-on restored");
+  if (existing.archivedAt) await audit(request, "addon.restored", "Addon", id);
+  sendSuccessResponse(response, toAddonDto(addon), "Add-on restored");
 }
 
 // ─── Add-on groups ───────────────────────────────────────────────────────────
 
-async function findGroupOrThrow(id: string) {
+async function findAddonGroupOrThrow(id: string) {
   const group = await prisma.addonGroup.findUnique({ where: { id }, include: addonGroupInclude });
   if (!group) throw ApiError.notFound("Add-on group");
   return group;
 }
 
-async function assertAddonsExist(ids: string[]) {
-  if (!ids.length) return;
-  const count = await prisma.addon.count({ where: { id: { in: ids }, archivedAt: null } });
-  if (count !== ids.length) {
+async function assertAddonsExist(addonIds: string[]) {
+  if (!addonIds.length) return;
+  const matchingAddonCount = await prisma.addon.count({ where: { id: { in: addonIds }, archivedAt: null } });
+  if (matchingAddonCount !== addonIds.length) {
     throw ApiError.unprocessable("Validation failed", [
       { field: "items", message: "One or more add-ons were not found" },
     ]);
@@ -121,12 +121,12 @@ async function assertAddonsExist(ids: string[]) {
 }
 
 /** Replaces a group's add-ons; array order becomes display order. */
-async function replaceItems(tx: Tx, groupId: string, items: CreateAddonGroupInput["items"]) {
-  await tx.addonGroupItem.deleteMany({ where: { addonGroupId: groupId } });
+async function replaceAddonGroupItems(transaction: TransactionClient, addonGroupId: string, items: CreateAddonGroupInput["items"]) {
+  await transaction.addonGroupItem.deleteMany({ where: { addonGroupId } });
   if (items.length) {
-    await tx.addonGroupItem.createMany({
+    await transaction.addonGroupItem.createMany({
       data: items.map((item, displayOrder) => ({
-        addonGroupId: groupId,
+        addonGroupId,
         addonId: item.addonId,
         isDefault: item.isDefault,
         displayOrder,
@@ -135,108 +135,108 @@ async function replaceItems(tx: Tx, groupId: string, items: CreateAddonGroupInpu
   }
 }
 
-export async function listGroups(req: Request, res: Response) {
-  const query = validQuery<AddonGroupListQuery>(req);
+export async function listAddonGroups(request: Request, response: Response) {
+  const addonGroupQuery = validQuery<AddonGroupListQuery>(request);
   const where: Prisma.AddonGroupWhereInput = {
-    archivedAt: query.archived ? { not: null } : null,
-    ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
-    ...(query.search ? { name: { contains: query.search, mode: "insensitive" } } : {}),
+    archivedAt: addonGroupQuery.archived ? { not: null } : null,
+    ...(addonGroupQuery.isActive !== undefined ? { isActive: addonGroupQuery.isActive } : {}),
+    ...(addonGroupQuery.search ? { name: { contains: addonGroupQuery.search, mode: "insensitive" } } : {}),
   };
-  const [rows, total] = await prisma.$transaction([
+  const [matchingAddonGroups, total] = await prisma.$transaction([
     prisma.addonGroup.findMany({
       where,
       include: addonGroupInclude,
-      orderBy: [{ [query.sortBy]: query.sortOrder }, { name: "asc" }],
-      ...paginate(query),
+      orderBy: [{ [addonGroupQuery.sortBy]: addonGroupQuery.sortOrder }, { name: "asc" }],
+      ...paginate(addonGroupQuery),
     }),
     prisma.addonGroup.count({ where }),
   ]);
-  sendPage(res, rows.map(toAddonGroupDto), total, query, "Add-on groups retrieved successfully");
+  sendPaginatedResponse(response, matchingAddonGroups.map(toAddonGroupDto), total, addonGroupQuery, "Add-on groups retrieved successfully");
 }
 
-export async function groupOptions(_req: Request, res: Response) {
-  const rows = await prisma.addonGroup.findMany({
+export async function listAddonGroupOptions(_request: Request, response: Response) {
+  const addonGroupOptions = await prisma.addonGroup.findMany({
     where: { archivedAt: null },
     orderBy: { name: "asc" },
     select: { id: true, name: true, selectionType: true, isRequired: true, isActive: true },
   });
-  sendSuccess(res, rows, "Add-on group options retrieved");
+  sendSuccessResponse(response, addonGroupOptions, "Add-on group options retrieved");
 }
 
-export async function getGroup(req: Request, res: Response) {
-  const group = await findGroupOrThrow(validParams<IdParams>(req).id);
-  sendSuccess(res, toAddonGroupDto(group), "Add-on group retrieved");
+export async function getAddonGroup(request: Request, response: Response) {
+  const group = await findAddonGroupOrThrow(validParams<IdParams>(request).id);
+  sendSuccessResponse(response, toAddonGroupDto(group), "Add-on group retrieved");
 }
 
-export async function createGroup(req: Request, res: Response) {
-  const input = validBody<CreateAddonGroupInput>(req);
-  await assertAddonsExist(input.items.map((i) => i.addonId));
+export async function createAddonGroup(request: Request, response: Response) {
+  const input = validBody<CreateAddonGroupInput>(request);
+  await assertAddonsExist(input.items.map((addonGroupItem) => addonGroupItem.addonId));
   const { items, ...data } = input;
-  const id = await prisma.$transaction(async (tx) => {
-    const group = await tx.addonGroup.create({
+  const id = await prisma.$transaction(async (transaction) => {
+    const group = await transaction.addonGroup.create({
       data: { ...data, maxSelections: data.selectionType === "SINGLE" ? 1 : data.maxSelections },
     });
-    await replaceItems(tx, group.id, items);
-    await audit(req, "addon_group.created", "AddonGroup", group.id, { name: group.name }, tx);
+    await replaceAddonGroupItems(transaction, group.id, items);
+    await audit(request, "addon_group.created", "AddonGroup", group.id, { name: group.name }, transaction);
     return group.id;
   });
-  sendCreated(res, toAddonGroupDto(await findGroupOrThrow(id)), "Add-on group created");
+  sendCreatedResponse(response, toAddonGroupDto(await findAddonGroupOrThrow(id)), "Add-on group created");
 }
 
-export async function updateGroup(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const input = validBody<UpdateAddonGroupInput>(req);
-  const existing = await findGroupOrThrow(id);
+export async function updateAddonGroup(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const input = validBody<UpdateAddonGroupInput>(request);
+  const existing = await findAddonGroupOrThrow(id);
   if (existing.archivedAt) throw ApiError.conflict("Restore the add-on group before editing it");
 
   // Validate selection rules against the merged (resulting) state.
-  const merged = {
+  const mergedSelectionRules = {
     selectionType: input.selectionType ?? existing.selectionType,
     isRequired: input.isRequired ?? existing.isRequired,
     minSelections: input.minSelections ?? existing.minSelections,
     maxSelections: input.maxSelections !== undefined ? input.maxSelections : existing.maxSelections,
     items:
-      input.items ?? existing.items.map((i) => ({ addonId: i.addonId, isDefault: i.isDefault })),
+      input.items ?? existing.items.map((addonGroupItem) => ({ addonId: addonGroupItem.addonId, isDefault: addonGroupItem.isDefault })),
   };
-  if (merged.selectionType === "SINGLE") merged.maxSelections = 1;
-  const issues = groupRuleIssues(merged);
+  if (mergedSelectionRules.selectionType === "SINGLE") mergedSelectionRules.maxSelections = 1;
+  const issues = addonGroupRuleIssues(mergedSelectionRules);
   if (issues.length) {
     throw ApiError.unprocessable(
       "Validation failed",
-      issues.map((i) => ({ field: i.path, message: i.message })),
+      issues.map((validationIssue) => ({ field: validationIssue.path, message: validationIssue.message })),
     );
   }
-  if (input.items) await assertAddonsExist(input.items.map((i) => i.addonId));
+  if (input.items) await assertAddonsExist(input.items.map((addonGroupItem) => addonGroupItem.addonId));
 
   const { items, ...data } = input;
-  await prisma.$transaction(async (tx) => {
-    await tx.addonGroup.update({
+  await prisma.$transaction(async (transaction) => {
+    await transaction.addonGroup.update({
       where: { id },
-      data: { ...data, maxSelections: merged.maxSelections },
+      data: { ...data, maxSelections: mergedSelectionRules.maxSelections },
     });
-    if (items) await replaceItems(tx, id, items);
-    await audit(req, "addon_group.updated", "AddonGroup", id, { fields: Object.keys(input) }, tx);
+    if (items) await replaceAddonGroupItems(transaction, id, items);
+    await audit(request, "addon_group.updated", "AddonGroup", id, { fields: Object.keys(input) }, transaction);
   });
-  sendSuccess(res, toAddonGroupDto(await findGroupOrThrow(id)), "Add-on group updated");
+  sendSuccessResponse(response, toAddonGroupDto(await findAddonGroupOrThrow(id)), "Add-on group updated");
 }
 
-export async function archiveGroup(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const existing = await findGroupOrThrow(id);
+export async function archiveAddonGroup(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const existing = await findAddonGroupOrThrow(id);
   if (!existing.archivedAt) {
     await prisma.addonGroup.update({
       where: { id },
       data: { archivedAt: new Date(), isActive: false },
     });
-    await audit(req, "addon_group.archived", "AddonGroup", id, { name: existing.name });
+    await audit(request, "addon_group.archived", "AddonGroup", id, { name: existing.name });
   }
-  sendSuccess(res, null, "Add-on group archived");
+  sendSuccessResponse(response, null, "Add-on group archived");
 }
 
-export async function restoreGroup(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  await findGroupOrThrow(id);
+export async function restoreAddonGroup(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  await findAddonGroupOrThrow(id);
   await prisma.addonGroup.update({ where: { id }, data: { archivedAt: null } });
-  await audit(req, "addon_group.restored", "AddonGroup", id);
-  sendSuccess(res, toAddonGroupDto(await findGroupOrThrow(id)), "Add-on group restored");
+  await audit(request, "addon_group.restored", "AddonGroup", id);
+  sendSuccessResponse(response, toAddonGroupDto(await findAddonGroupOrThrow(id)), "Add-on group restored");
 }

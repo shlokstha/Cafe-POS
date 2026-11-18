@@ -19,7 +19,7 @@ import { useActiveOrders } from "../../hooks/use-orders";
 
 interface PosHeaderProps {
   orderType: OrderType;
-  onOrderTypeChange: (t: OrderType) => void;
+  onOrderTypeChange: (selectedOrderType: OrderType) => void;
   orderTypeLocked: boolean;
   onShowActive: () => void;
 }
@@ -31,11 +31,11 @@ export function PosHeader({
   onShowActive,
 }: PosHeaderProps) {
   const { user, can } = useAuth();
-  const logout = useLogout();
-  const active = useActiveOrders();
-  const shift = useCurrentShift();
-  const [shiftOpen, setShiftOpen] = useState(false);
-  const activeCount = active.data?.length ?? 0;
+  const logoutMutation = useLogout();
+  const activeOrdersQuery = useActiveOrders();
+  const currentShiftQuery = useCurrentShift();
+  const [isShiftDialogOpen, setIsShiftDialogOpen] = useState(false);
+  const activeOrderCount = activeOrdersQuery.data?.length ?? 0;
 
   return (
     <header className="flex flex-wrap items-center gap-3 border-b border-stone-200 bg-white px-4 py-2.5">
@@ -54,7 +54,7 @@ export function PosHeader({
         ariaLabel="Order type"
         size="lg"
         value={orderType}
-        onChange={(t) => !orderTypeLocked && onOrderTypeChange(t)}
+        onChange={(selectedOrderType) => !orderTypeLocked && onOrderTypeChange(selectedOrderType)}
         className={cn(orderTypeLocked && "pointer-events-none opacity-60")}
         options={[
           { value: "DINE_IN", label: "Dine-in", icon: <UtensilsCrossed className="size-4" /> },
@@ -67,17 +67,17 @@ export function PosHeader({
         <Button
           variant="outline"
           onClick={onShowActive}
-          aria-label={`Open orders (${activeCount})`}
+          aria-label={`Open orders (${activeOrderCount})`}
         >
           <ClipboardList className="size-4" />
           <span className="hidden sm:inline">Open orders</span>
-          {activeCount > 0 && (
+          {activeOrderCount > 0 && (
             <span className="bg-brand-600 rounded-full px-2 py-0.5 text-xs text-white">
-              {activeCount}
+              {activeOrderCount}
             </span>
           )}
         </Button>
-        {shift.data ? (
+        {currentShiftQuery.data ? (
           <Link to="/shifts">
             <Button variant="ghost" className="text-emerald-700">
               <Clock className="size-4" />
@@ -88,8 +88,8 @@ export function PosHeader({
           <Button
             variant="ghost"
             className="text-amber-700"
-            onClick={() => setShiftOpen(true)}
-            disabled={shift.isLoading}
+            onClick={() => setIsShiftDialogOpen(true)}
+            disabled={currentShiftQuery.isLoading}
           >
             <Clock className="size-4" />
             <span className="hidden lg:inline">Open shift</span>
@@ -103,11 +103,11 @@ export function PosHeader({
           </Link>
         )}
         <span className="hidden text-sm text-stone-600 xl:inline">{user?.name}</span>
-        <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => logout.mutate()}>
+        <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => logoutMutation.mutate()}>
           <LogOut className="size-5" />
         </Button>
       </div>
-      <OpenShiftDialog open={shiftOpen} onClose={() => setShiftOpen(false)} />
+      <OpenShiftDialog open={isShiftDialogOpen} onClose={() => setIsShiftDialogOpen(false)} />
     </header>
   );
 }

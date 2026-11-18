@@ -15,23 +15,23 @@ export function useSettings() {
 }
 
 export function useUpdateSettings() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: settingsApi.update,
     meta: { skipErrorToast: true },
-    onSuccess: (data) => qc.setQueryData(settingsKeys.detail(), data),
+    onSuccess: (savedSettings) => queryClient.setQueryData(settingsKeys.detail(), savedSettings),
   });
 }
 
 /** Currency/time-zone aware formatters driven by business settings. */
 export function useFormatters() {
-  const { data } = useSettings();
-  const symbol = data?.currencySymbol ?? "";
-  const timeZone = data?.timezone;
+  const { data: settingsData } = useSettings();
+  const symbol = settingsData?.currencySymbol ?? "";
+  const timeZone = settingsData?.timezone;
   const money = useCallback(
-    (v: string | number | null | undefined) => formatMoney(v, { symbol }),
+    (inputValue: string | number | null | undefined) => formatMoney(inputValue, { symbol }),
     [symbol],
   );
   const today = useCallback(() => todayIn(timeZone), [timeZone]);
-  return { money, symbol, timeZone, today, settings: data };
+  return { money, symbol, timeZone, today, settings: settingsData };
 }

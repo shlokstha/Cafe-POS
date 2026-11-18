@@ -26,7 +26,7 @@ export interface PosState {
   discount: DiscountInput | null;
 }
 
-type Action =
+type PosAction =
   | { type: "setOrderType"; orderType: OrderType }
   | { type: "addLine"; line: Omit<DraftLine, "key"> }
   | { type: "updateLine"; key: string; line: Omit<DraftLine, "key"> }
@@ -40,7 +40,7 @@ type Action =
   | { type: "openOrder"; orderId: string; orderType: OrderType }
   | { type: "reset"; keepType?: boolean };
 
-const initial: PosState = {
+const initialPosState: PosState = {
   orderType: "DINE_IN",
   activeOrderId: null,
   lines: [],
@@ -52,10 +52,10 @@ const initial: PosState = {
   discount: null,
 };
 
-let counter = 0;
-const newKey = () => `line-${Date.now()}-${counter++}`;
+let draftLineCounter = 0;
+const createDraftLineKey = () => `line-${Date.now()}-${draftLineCounter++}`;
 
-function reducer(state: PosState, action: Action): PosState {
+function posReducer(state: PosState, action: PosAction): PosState {
   switch (action.type) {
     case "setOrderType":
       return {
@@ -64,35 +64,35 @@ function reducer(state: PosState, action: Action): PosState {
         tableId: action.orderType === "DINE_IN" ? state.tableId : null,
       };
     case "addLine": {
-      const sig = lineSignature(action.line);
-      const existing = state.lines.find((l) => lineSignature(l) === sig);
-      if (existing) {
+      const lineCustomizationSignature = lineSignature(action.line);
+      const matchingDraftLine = state.lines.find((draftLine) => lineSignature(draftLine) === lineCustomizationSignature);
+      if (matchingDraftLine) {
         return {
           ...state,
-          lines: state.lines.map((l) =>
-            l.key === existing.key ? { ...l, quantity: l.quantity + action.line.quantity } : l,
+          lines: state.lines.map((draftLine) =>
+            draftLine.key === matchingDraftLine.key ? { ...draftLine, quantity: draftLine.quantity + action.line.quantity } : draftLine,
           ),
         };
       }
-      return { ...state, lines: [...state.lines, { ...action.line, key: newKey() }] };
+      return { ...state, lines: [...state.lines, { ...action.line, key: createDraftLineKey() }] };
     }
     case "updateLine":
       return {
         ...state,
-        lines: state.lines.map((l) => (l.key === action.key ? { ...action.line, key: l.key } : l)),
+        lines: state.lines.map((draftLine) => (draftLine.key === action.key ? { ...action.line, key: draftLine.key } : draftLine)),
       };
     case "setQuantity":
       return {
         ...state,
         lines:
           action.quantity <= 0
-            ? state.lines.filter((l) => l.key !== action.key)
-            : state.lines.map((l) =>
-                l.key === action.key ? { ...l, quantity: Math.min(999, action.quantity) } : l,
+            ? state.lines.filter((draftLine) => draftLine.key !== action.key)
+            : state.lines.map((draftLine) =>
+                draftLine.key === action.key ? { ...draftLine, quantity: Math.min(999, action.quantity) } : draftLine,
               ),
       };
     case "removeLine":
-      return { ...state, lines: state.lines.filter((l) => l.key !== action.key) };
+      return { ...state, lines: state.lines.filter((draftLine) => draftLine.key !== action.key) };
     case "setTable":
       return {
         ...state,
@@ -108,13 +108,13 @@ function reducer(state: PosState, action: Action): PosState {
     case "setDiscount":
       return { ...state, discount: action.discount };
     case "openOrder":
-      return { ...initial, orderType: action.orderType, activeOrderId: action.orderId };
+      return { ...initialPosState, orderType: action.orderType, activeOrderId: action.orderId };
     case "reset":
-      return { ...initial, orderType: action.keepType ? state.orderType : initial.orderType };
+      return { ...initialPosState, orderType: action.keepType ? state.orderType : initialPosState.orderType };
   }
 }
 
-export function usePosState(init?: Partial<PosState>) {
-  return useReducer(reducer, { ...initial, ...init });
+export function usePosState(initialStateOverrides?: Partial<PosState>) {
+  return useReducer(posReducer, { ...initialPosState, ...initialStateOverrides });
 }
 export type PosDispatch = ReturnType<typeof usePosState>[1];

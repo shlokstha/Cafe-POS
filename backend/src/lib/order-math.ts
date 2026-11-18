@@ -1,7 +1,7 @@
 import type { DiscountType, OrderStatus, OrderType, PaymentStatus, Prisma } from "@prisma/client";
-import type { Tx } from "../db.js";
+import type { TransactionClient } from "../db.js";
 import { ApiError, type FieldError } from "./http.js";
-import { Decimal, money, round2, type MoneyInput } from "./money.js";
+import { Decimal, money, roundMoneyToTwoDecimals, type MoneyInput } from "./money.js";
 
 /*
  * Order money rules shared by the order and payment controllers:
@@ -10,13 +10,13 @@ import { Decimal, money, round2, type MoneyInput } from "./money.js";
 
 // ─── Totals ──────────────────────────────────────────────────────────────────
 
-export interface CalcLine {
+export interface OrderTotalLine {
   lineTotal: MoneyInput;
   isTaxable: boolean;
 }
 
-export interface CalcInput {
-  lines: CalcLine[];
+export interface OrderTotalsInput {
+  lines: OrderTotalLine[];
   discount: { type: DiscountType; value: MoneyInput } | null;
   /** Percentage (0–100). Pass 0 when service charge does not apply to the order type. */
   serviceChargeRate: MoneyInput;
@@ -26,7 +26,7 @@ export interface CalcInput {
   deliveryFee: MoneyInput;
 }
 
-export interface CalcResult {
+export interface OrderTotalsResult {
   subtotal: Decimal;
   discountAmount: Decimal;
   serviceChargeAmount: Decimal;
@@ -52,33 +52,33 @@ const HUNDRED = new Decimal(100);
  * Each component is rounded half-up to 2 dp before being summed, so the printed
  * components always add up to the printed total.
  */
-export function calculateOrderTotals(input: CalcInput): CalcResult {
-  const subtotal = round2(
-    input.lines.reduce((sum, l) => sum.plus(money(l.lineTotal)), new Decimal(0)),
+export function calculateOrderTotals(input: OrderTotalsInput): OrderTotalsResult {
+  const subtotal = roundMoneyToTwoDecimals(
+    input.lines.reduce((sum, line) => sum.plus(money(line.lineTotal)), new Decimal(0)),
   );
   const taxableSubtotal = input.lines
-    .filter((l) => l.isTaxable)
-    .reduce((sum, l) => sum.plus(money(l.lineTotal)), new Decimal(0));
+    .filter((line) => line.isTaxable)
+    .reduce((sum, line) => sum.plus(money(line.lineTotal)), new Decimal(0));
 
   let discountAmount = new Decimal(0);
   if (input.discount && subtotal.gt(0)) {
-    const value = money(input.discount.value);
+    const discountValue = money(input.discount.value);
     discountAmount =
       input.discount.type === "PERCENTAGE"
-        ? round2(subtotal.times(Decimal.min(value, HUNDRED)).div(HUNDRED))
-        : round2(Decimal.min(value, subtotal));
+        ? roundMoneyToTwoDecimals(subtotal.times(Decimal.min(discountValue, HUNDRED)).div(HUNDRED))
+        : roundMoneyToTwoDecimals(Decimal.min(discountValue, subtotal));
   }
 
-  const net = subtotal.minus(discountAmount);
-  const serviceChargeAmount = round2(net.times(money(input.serviceChargeRate)).div(HUNDRED));
+  const discountedSubtotal = subtotal.minus(discountAmount);
+  const serviceChargeAmount = roundMoneyToTwoDecimals(discountedSubtotal.times(money(input.serviceChargeRate)).div(HUNDRED));
 
-  const discountRatio = subtotal.gt(0) ? net.div(subtotal) : new Decimal(0);
+  const discountRatio = subtotal.gt(0) ? discountedSubtotal.div(subtotal) : new Decimal(0);
   const taxableNet = taxableSubtotal.times(discountRatio);
   const taxBase = taxableNet.plus(input.taxOnServiceCharge ? serviceChargeAmount : 0);
-  const taxAmount = round2(taxBase.times(money(input.taxRate)).div(HUNDRED));
+  const taxAmount = roundMoneyToTwoDecimals(taxBase.times(money(input.taxRate)).div(HUNDRED));
 
-  const deliveryFee = round2(money(input.deliveryFee));
-  const total = net.plus(serviceChargeAmount).plus(taxAmount).plus(deliveryFee);
+  const deliveryFee = roundMoneyToTwoDecimals(money(input.deliveryFee));
+  const total = discountedSubtotal.plus(serviceChargeAmount).plus(taxAmount).plus(deliveryFee);
 
   return {
     subtotal,
@@ -86,15 +86,15 @@ export function calculateOrderTotals(input: CalcInput): CalcResult {
     serviceChargeAmount,
     taxAmount,
     deliveryFee,
-    total: round2(total),
+    total: roundMoneyToTwoDecimals(total),
   };
 }
 
 /** Equivalent percentage of a discount relative to the subtotal (for permission checks). */
 export function discountPercentOf(subtotal: MoneyInput, discountAmount: MoneyInput): Decimal {
-  const sub = money(subtotal);
-  if (sub.lte(0)) return new Decimal(0);
-  return money(discountAmount).times(HUNDRED).div(sub);
+  const subtotalAmount = money(subtotal);
+  if (subtotalAmount.lte(0)) return new Decimal(0);
+  return money(discountAmount).times(HUNDRED).div(subtotalAmount);
 }
 
 // ─── Status ──────────────────────────────────────────────────────────────────
@@ -109,11 +109,11 @@ export function derivePaymentStatus(
   paid: MoneyInput,
   refunded: MoneyInput,
 ): PaymentStatus {
-  const p = money(paid);
-  const r = money(refunded);
-  if (r.gt(0)) return p.minus(r).lte(0) ? "REFUNDED" : "PARTIALLY_REFUNDED";
-  if (p.lte(0)) return "UNPAID";
-  return p.gte(money(total)) ? "PAID" : "PARTIALLY_PAID";
+  const paidAmount = money(paid);
+  const refundedAmount = money(refunded);
+  if (refundedAmount.gt(0)) return paidAmount.minus(refundedAmount).lte(0) ? "REFUNDED" : "PARTIALLY_REFUNDED";
+  if (paidAmount.lte(0)) return "UNPAID";
+  return paidAmount.gte(money(total)) ? "PAID" : "PARTIALLY_PAID";
 }
 
 export function netPaid(order: { amountPaid: MoneyInput; amountRefunded: MoneyInput }) {
@@ -123,15 +123,15 @@ export function netPaid(order: { amountPaid: MoneyInput; amountRefunded: MoneyIn
 export const ACTIVE_STATUSES: OrderStatus[] = ["OPEN", "HELD"];
 
 export async function recordStatusChange(
-  tx: Tx,
+  transaction: TransactionClient,
   orderId: string,
-  from: OrderStatus | null,
-  to: OrderStatus,
+  previousStatus: OrderStatus | null,
+  nextStatus: OrderStatus,
   changedById: string,
   note?: string | null,
 ) {
-  await tx.orderStatusHistory.create({
-    data: { orderId, fromStatus: from, toStatus: to, changedById, note: note ?? null },
+  await transaction.orderStatusHistory.create({
+    data: { orderId, fromStatus: previousStatus, toStatus: nextStatus, changedById, note: note ?? null },
   });
 }
 
@@ -170,7 +170,7 @@ export interface PricedItem {
   }[];
 }
 
-const productInclude = {
+const productPricingInclude = {
   category: true,
   variants: { where: { archivedAt: null, isActive: true } },
   addonGroups: {
@@ -193,24 +193,24 @@ const ORDER_TYPE_LABEL: Record<OrderType, string> = {
  * Client-supplied prices are never accepted — only ids, quantities and notes.
  */
 export async function priceItems(
-  tx: Tx,
+  transaction: TransactionClient,
   items: OrderItemInput[],
   orderType: OrderType,
 ): Promise<PricedItem[]> {
-  const productIds = [...new Set(items.map((i) => i.productId))];
-  const products = await tx.product.findMany({
+  const productIds = [...new Set(items.map((item) => item.productId))];
+  const products = await transaction.product.findMany({
     where: { id: { in: productIds } },
-    include: productInclude,
+    include: productPricingInclude,
   });
-  const byId = new Map(products.map((p) => [p.id, p]));
+  const productsById = new Map(products.map((product) => [product.id, product]));
 
   const errors: FieldError[] = [];
-  const priced: PricedItem[] = [];
+  const pricedItems: PricedItem[] = [];
 
   items.forEach((item, index) => {
-    const field = (name: string) => `items.${index}.${name}`;
-    const fail = (name: string, message: string) => errors.push({ field: field(name), message });
-    const product = byId.get(item.productId);
+    const itemFieldPath = (name: string) => `items.${index}.${name}`;
+    const addItemError = (name: string, message: string) => errors.push({ field: itemFieldPath(name), message });
+    const product = productsById.get(item.productId);
 
     if (
       !product ||
@@ -219,11 +219,11 @@ export async function priceItems(
       product.category.archivedAt ||
       !product.category.isActive
     ) {
-      return fail("productId", "Product is not on the menu");
+      return addItemError("productId", "Product is not on the menu");
     }
-    if (!product.isAvailable) return fail("productId", `${product.name} is currently unavailable`);
+    if (!product.isAvailable) return addItemError("productId", `${product.name} is currently unavailable`);
     if (!product.availableOrderTypes.includes(orderType)) {
-      return fail(
+      return addItemError(
         "productId",
         `${product.name} is not available for ${ORDER_TYPE_LABEL[orderType]} orders`,
       );
@@ -233,26 +233,26 @@ export async function priceItems(
     let basePrice = money(product.basePrice);
     let variantName: string | null = null;
     if (product.pricingMode === "VARIANT_REQUIRED") {
-      if (!item.variantId) return fail("variantId", `Choose a size/option for ${product.name}`);
-      const variant = product.variants.find((v) => v.id === item.variantId);
-      if (!variant) return fail("variantId", `Selected variant does not belong to ${product.name}`);
+      if (!item.variantId) return addItemError("variantId", `Choose a size/option for ${product.name}`);
+      const variant = product.variants.find((candidateVariant) => candidateVariant.id === item.variantId);
+      if (!variant) return addItemError("variantId", `Selected variant does not belong to ${product.name}`);
       basePrice = money(variant.price);
       variantName = variant.name;
     } else if (item.variantId) {
-      return fail("variantId", `${product.name} does not use variants`);
+      return addItemError("variantId", `${product.name} does not use variants`);
     }
 
     // Add-on rules, validated per group attached to this product.
     const groups = new Map(
       product.addonGroups
-        .filter((g) => g.addonGroup.isActive && !g.addonGroup.archivedAt)
-        .map((g) => [g.addonGroupId, g.addonGroup]),
+        .filter((productAddonGroup) => productAddonGroup.addonGroup.isActive && !productAddonGroup.addonGroup.archivedAt)
+        .map((productAddonGroup) => [productAddonGroup.addonGroupId, productAddonGroup.addonGroup]),
     );
     const selectedByGroup = new Map<string, string[]>();
-    for (const sel of item.addons) {
-      const list = selectedByGroup.get(sel.addonGroupId) ?? [];
-      list.push(sel.addonId);
-      selectedByGroup.set(sel.addonGroupId, list);
+    for (const selection of item.addons) {
+      const selectedAddonIds = selectedByGroup.get(selection.addonGroupId) ?? [];
+      selectedAddonIds.push(selection.addonId);
+      selectedByGroup.set(selection.addonGroupId, selectedAddonIds);
     }
 
     const addons: PricedItem["addons"] = [];
@@ -260,19 +260,19 @@ export async function priceItems(
     for (const [groupId, addonIds] of selectedByGroup) {
       const group = groups.get(groupId);
       if (!group) {
-        fail("addons", `An add-on group is not available for ${product.name}`);
+        addItemError("addons", `An add-on group is not available for ${product.name}`);
         addonError = true;
         continue;
       }
       if (new Set(addonIds).size !== addonIds.length) {
-        fail("addons", `Duplicate selection in "${group.name}"`);
+        addItemError("addons", `Duplicate selection in "${group.name}"`);
         addonError = true;
         continue;
       }
       for (const addonId of addonIds) {
-        const membership = group.items.find((i) => i.addonId === addonId);
+        const membership = group.items.find((groupItem) => groupItem.addonId === addonId);
         if (!membership || !membership.addon.isActive || membership.addon.archivedAt) {
-          fail("addons", `An option in "${group.name}" is not available`);
+          addItemError("addons", `An option in "${group.name}" is not available`);
           addonError = true;
           continue;
         }
@@ -287,22 +287,22 @@ export async function priceItems(
     }
     for (const group of groups.values()) {
       const count = selectedByGroup.get(group.id)?.length ?? 0;
-      const max = group.selectionType === "SINGLE" ? 1 : group.maxSelections;
-      const min = group.isRequired ? Math.max(1, group.minSelections) : group.minSelections;
-      if (count < min) {
-        fail("addons", `"${group.name}" requires at least ${min} selection(s)`);
+      const maximumSelections = group.selectionType === "SINGLE" ? 1 : group.maxSelections;
+      const minimumSelections = group.isRequired ? Math.max(1, group.minSelections) : group.minSelections;
+      if (count < minimumSelections) {
+        addItemError("addons", `"${group.name}" requires at least ${minimumSelections} selection(s)`);
         addonError = true;
       }
-      if (max !== null && count > max) {
-        fail("addons", `"${group.name}" allows at most ${max} selection(s)`);
+      if (maximumSelections !== null && count > maximumSelections) {
+        addItemError("addons", `"${group.name}" allows at most ${maximumSelections} selection(s)`);
         addonError = true;
       }
     }
     if (addonError) return;
 
-    const addonsPrice = addons.reduce((s, a) => s.plus(a.price), new Decimal(0));
+    const addonsPrice = addons.reduce((totalAddonPrice, addon) => totalAddonPrice.plus(addon.price), new Decimal(0));
     const unitPrice = basePrice.plus(addonsPrice);
-    priced.push({
+    pricedItems.push({
       productId: product.id,
       variantId: item.variantId ?? null,
       productName: product.name,
@@ -313,7 +313,7 @@ export async function priceItems(
       addonsPrice,
       unitPrice,
       quantity: item.quantity,
-      lineTotal: round2(unitPrice.times(item.quantity)),
+      lineTotal: roundMoneyToTwoDecimals(unitPrice.times(item.quantity)),
       isTaxable: product.isTaxable,
       notes: item.notes ?? null,
       addons,
@@ -321,7 +321,7 @@ export async function priceItems(
   });
 
   if (errors.length) throw ApiError.unprocessable("Some items could not be added", errors);
-  return priced;
+  return pricedItems;
 }
 
 /** Prisma nested-create payload for a priced item. */
@@ -341,12 +341,12 @@ export function pricedItemCreateData(item: PricedItem) {
     isTaxable: item.isTaxable,
     notes: item.notes,
     addons: {
-      create: item.addons.map((a) => ({
-        addonId: a.addonId,
-        addonGroupId: a.addonGroupId,
-        addonName: a.addonName,
-        groupName: a.groupName,
-        price: a.price.toFixed(2),
+      create: item.addons.map((addon) => ({
+        addonId: addon.addonId,
+        addonGroupId: addon.addonGroupId,
+        addonName: addon.addonName,
+        groupName: addon.groupName,
+        price: addon.price.toFixed(2),
       })),
     },
   };

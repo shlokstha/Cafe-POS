@@ -3,7 +3,7 @@ import { prisma } from "./db.js";
 import { createApp } from "./app.js";
 import { sessionService } from "./lib/session.js";
 
-async function main() {
+async function startServer() {
   await prisma.$connect();
   const app = createApp();
   const server = app.listen(env.PORT, () => {
@@ -11,17 +11,17 @@ async function main() {
   });
 
   // Periodically remove expired sessions.
-  const purge = setInterval(() => {
-    sessionService.purgeExpired().catch((err) => logger.warn({ err }, "Session purge failed"));
+  const sessionPurgeInterval = setInterval(() => {
+    sessionService.purgeExpired().catch((sessionPurgeError) => logger.warn({ err: sessionPurgeError }, "Session purge failed"));
   }, 60 * 60_000);
-  purge.unref();
+  sessionPurgeInterval.unref();
 
   let shuttingDown = false;
   const shutdown = (signal: string) => {
     if (shuttingDown) return;
     shuttingDown = true;
     logger.info(`${signal} received — shutting down`);
-    clearInterval(purge);
+    clearInterval(sessionPurgeInterval);
     server.close(async () => {
       await prisma.$disconnect();
       logger.info("Shutdown complete");
@@ -37,8 +37,8 @@ async function main() {
   );
 }
 
-main().catch(async (err) => {
-  logger.fatal({ err }, "Failed to start server");
+startServer().catch(async (startupError) => {
+  logger.fatal({ err: startupError }, "Failed to start server");
   await prisma.$disconnect().catch(() => undefined);
   process.exit(1);
 });

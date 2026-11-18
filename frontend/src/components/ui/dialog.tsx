@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-const widths = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" } as const;
+const dialogWidthClasses = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" } as const;
 
 interface DialogProps {
   open: boolean;
@@ -11,7 +11,7 @@ interface DialogProps {
   description?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
-  size?: keyof typeof widths;
+  size?: keyof typeof dialogWidthClasses;
   /** Prevent closing via Escape/backdrop (e.g. while a request is in flight). */
   dismissible?: boolean;
   className?: string;
@@ -32,30 +32,30 @@ export function Dialog({
   dismissible = true,
   className,
 }: DialogProps) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    if (!open && el.open) el.close();
+    const dialogElement = dialogRef.current;
+    if (!dialogElement) return;
+    if (open && !dialogElement.open) dialogElement.showModal();
+    if (!open && dialogElement.open) dialogElement.close();
   }, [open]);
 
   return (
     <dialog
-      ref={ref}
+      ref={dialogRef}
       aria-labelledby="dialog-title"
-      onCancel={(e) => {
-        e.preventDefault();
+      onCancel={(event) => {
+        event.preventDefault();
         if (dismissible) onClose();
       }}
-      onClick={(e) => {
-        if (dismissible && e.target === ref.current) onClose();
+      onClick={(event) => {
+        if (dismissible && event.target === dialogRef.current) onClose();
       }}
       className={cn(
         "m-auto w-[calc(100%-2rem)] rounded-2xl bg-white p-0 text-stone-900 shadow-xl",
         "max-h-[calc(100dvh-2rem)]",
-        widths[size],
+        dialogWidthClasses[size],
         className,
       )}
     >

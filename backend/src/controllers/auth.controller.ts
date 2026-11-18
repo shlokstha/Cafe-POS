@@ -1,15 +1,15 @@
 import type { Request, Response } from "express";
 import { prisma } from "../db.js";
 import { audit, recordAudit } from "../lib/audit.js";
-import { ApiError, currentUser, sendSuccess, validBody } from "../lib/http.js";
+import { ApiError, currentUser, sendSuccessResponse, validBody } from "../lib/http.js";
 import { burnPasswordCheck, hashPassword, verifyPassword } from "../lib/password.js";
 import { SESSION_COOKIE, sessionCookieOptions, sessionService } from "../lib/session.js";
 import { toSessionUser, type ChangePasswordInput, type LoginInput } from "../models/auth.model.js";
 
-export async function login(req: Request, res: Response) {
-  const input = validBody<LoginInput>(req);
+export async function login(request: Request, response: Response) {
+  const input = validBody<LoginInput>(request);
   const user = await prisma.user.findUnique({ where: { email: input.email } });
-  const genericError = ApiError.unauthorized("Invalid email or password");
+  const invalidCredentialsError = ApiError.unauthorized("Invalid email or password");
 
   if (!user) {
     await burnPasswordCheck(input.password);
@@ -18,26 +18,26 @@ export async function login(req: Request, res: Response) {
       action: "auth.login_failed",
       entityType: "User",
       metadata: { reason: "unknown_email" },
-      ipAddress: req.ip,
+      ipAddress: request.ip,
     });
-    throw genericError;
+    throw invalidCredentialsError;
   }
-  const ok = await verifyPassword(input.password, user.passwordHash);
-  if (!ok || !user.isActive) {
+  const passwordMatches = await verifyPassword(input.password, user.passwordHash);
+  if (!passwordMatches || !user.isActive) {
     await recordAudit({
       actorId: user.id,
       action: "auth.login_failed",
       entityType: "User",
       entityId: user.id,
-      metadata: { reason: ok ? "inactive" : "bad_password" },
-      ipAddress: req.ip,
+      metadata: { reason: passwordMatches ? "inactive" : "bad_password" },
+      ipAddress: request.ip,
     });
-    throw ok ? ApiError.forbidden("This account has been deactivated") : genericError;
+    throw passwordMatches ? ApiError.forbidden("This account has been deactivated") : invalidCredentialsError;
   }
 
-  const token = await sessionService.create(user.id, {
-    ip: req.ip,
-    userAgent: req.get("user-agent"),
+  const sessionToken = await sessionService.create(user.id, {
+    ip: request.ip,
+    userAgent: request.get("user-agent"),
   });
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await recordAudit({
@@ -45,26 +45,26 @@ export async function login(req: Request, res: Response) {
     action: "auth.login",
     entityType: "User",
     entityId: user.id,
-    ipAddress: req.ip,
+    ipAddress: request.ip,
   });
-  res.cookie(SESSION_COOKIE, token, sessionCookieOptions());
-  sendSuccess(res, toSessionUser(user), "Signed in successfully");
+  response.cookie(SESSION_COOKIE, sessionToken, sessionCookieOptions());
+  sendSuccessResponse(response, toSessionUser(user), "Signed in successfully");
 }
 
-export async function logout(req: Request, res: Response) {
-  await sessionService.revoke(currentUser(req).sessionId);
-  const { maxAge: _maxAge, ...opts } = sessionCookieOptions();
-  res.clearCookie(SESSION_COOKIE, opts);
-  sendSuccess(res, null, "Signed out");
+export async function logout(request: Request, response: Response) {
+  await sessionService.revoke(currentUser(request).sessionId);
+  const { maxAge: _maxAge, ...clearCookieOptions } = sessionCookieOptions();
+  response.clearCookie(SESSION_COOKIE, clearCookieOptions);
+  sendSuccessResponse(response, null, "Signed out");
 }
 
-export async function me(req: Request, res: Response) {
-  sendSuccess(res, toSessionUser(currentUser(req)), "Current user");
+export async function getCurrentUser(request: Request, response: Response) {
+  sendSuccessResponse(response, toSessionUser(currentUser(request)), "Current user");
 }
 
-export async function changePassword(req: Request, res: Response) {
-  const actor = currentUser(req);
-  const input = validBody<ChangePasswordInput>(req);
+export async function changePassword(request: Request, response: Response) {
+  const actor = currentUser(request);
+  const input = validBody<ChangePasswordInput>(request);
   const user = await prisma.user.findUniqueOrThrow({ where: { id: actor.id } });
   
   if (!(await verifyPassword(input.currentPassword, user.passwordHash))) {
@@ -72,12 +72,12 @@ export async function changePassword(req: Request, res: Response) {
       { field: "currentPassword", message: "Current password is incorrect" },
     ]);
   }
-  const updated = await prisma.user.update({
+  const updatedUser = await prisma.user.update({
     where: { id: actor.id },
     data: { passwordHash: await hashPassword(input.newPassword), mustChangePassword: false },
   });
   // Sign out every other device.
   await sessionService.revokeAllForUser(actor.id, actor.sessionId);
-  await audit(req, "auth.password_changed", "User", actor.id);
-  sendSuccess(res, toSessionUser(updated), "Password changed successfully");
+  await audit(request, "auth.password_changed", "User", actor.id);
+  sendSuccessResponse(response, toSessionUser(updatedUser), "Password changed successfully");
 }

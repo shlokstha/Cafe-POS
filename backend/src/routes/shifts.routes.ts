@@ -9,12 +9,12 @@ export const shiftRoutes = Router();
 
 // Anyone who can take payments runs their own shift; seeing others' shifts is checked in the controller.
 shiftRoutes.use(authorize("payments:record"));
-shiftRoutes.get("/current", shifts.current);
-shiftRoutes.get("/", validate({ query: shiftListQuerySchema }), shifts.list);
-shiftRoutes.get("/:id", validateId, shifts.summary);
-shiftRoutes.post("/open", validate({ body: openShiftSchema }), shifts.open);
+shiftRoutes.get("/current", shifts.getCurrentShift);
+shiftRoutes.get("/", validate({ query: shiftListQuerySchema }), shifts.listShifts);
+shiftRoutes.get("/:id", validateId, shifts.getShiftSummary);
+shiftRoutes.post("/open", validate({ body: openShiftSchema }), shifts.openShift);
 shiftRoutes.post(
   "/:id/close",
   validate({ params: uuidParam, body: closeShiftSchema }),
-  shifts.close,
+  shifts.closeShift,
 );

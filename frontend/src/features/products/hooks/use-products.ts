@@ -7,10 +7,10 @@ import type {
   ProductQueryParams,
 } from "../types/product.types";
 
-export function useProducts(params: ProductQueryParams) {
+export function useProducts(productQueryParams: ProductQueryParams) {
   return useQuery({
-    queryKey: productKeys.list(params),
-    queryFn: ({ signal }) => productApi.list(params, signal),
+    queryKey: productKeys.list(productQueryParams),
+    queryFn: ({ signal }) => productApi.list(productQueryParams, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -25,43 +25,43 @@ export function useProduct(id: string | undefined) {
 
 /** Product changes affect lists, details, the POS catalog and category product counts. */
 function useInvalidateProducts() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return () => {
-    void qc.invalidateQueries({ queryKey: productKeys.all });
-    void qc.invalidateQueries({ queryKey: ["categories"] });
-    void qc.invalidateQueries({ queryKey: ["variants"] });
-    void qc.invalidateQueries({ queryKey: ["addon-groups"] });
+    void queryClient.invalidateQueries({ queryKey: productKeys.all });
+    void queryClient.invalidateQueries({ queryKey: ["categories"] });
+    void queryClient.invalidateQueries({ queryKey: ["variants"] });
+    void queryClient.invalidateQueries({ queryKey: ["addon-groups"] });
   };
 }
 
 export function useCreateProduct() {
-  const invalidate = useInvalidateProducts();
+  const invalidateProductsQueries = useInvalidateProducts();
   return useMutation({
     mutationFn: (body: CreateProductPayload) => productApi.create(body),
     meta: { skipErrorToast: true },
-    onSuccess: (p) => {
-      toast.success(`Product "${p.name}" created`);
-      invalidate();
+    onSuccess: (product) => {
+      toast.success(`Product "${product.name}" created`);
+      invalidateProductsQueries();
     },
   });
 }
 
 export function useUpdateProduct() {
-  const invalidate = useInvalidateProducts();
+  const invalidateProductsQueries = useInvalidateProducts();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: Partial<ProductPayload> }) =>
       productApi.update(id, body),
     meta: { skipErrorToast: true },
-    onSuccess: (p) => {
-      toast.success(`Product "${p.name}" saved`);
-      invalidate();
+    onSuccess: (product) => {
+      toast.success(`Product "${product.name}" saved`);
+      invalidateProductsQueries();
     },
   });
 }
 
 /** Quick availability toggle for one or many products (e.g. sold out today). */
 export function useSetAvailability() {
-  const invalidate = useInvalidateProducts();
+  const invalidateProductsQueries = useInvalidateProducts();
   return useMutation({
     mutationFn: async ({ ids, isAvailable }: { ids: string[]; isAvailable: boolean }) => {
       for (const id of ids) await productApi.update(id, { isAvailable });
@@ -69,28 +69,28 @@ export function useSetAvailability() {
     },
     onSuccess: ({ count, isAvailable }) =>
       toast.success(`${count} product(s) marked ${isAvailable ? "available" : "unavailable"}`),
-    onSettled: () => invalidate(),
+    onSettled: () => invalidateProductsQueries(),
   });
 }
 
 export function useArchiveProduct() {
-  const invalidate = useInvalidateProducts();
+  const invalidateProductsQueries = useInvalidateProducts();
   return useMutation({
     mutationFn: productApi.archive,
-    onSuccess: (p) => {
-      toast.success(`Product "${p.name}" archived`);
-      invalidate();
+    onSuccess: (product) => {
+      toast.success(`Product "${product.name}" archived`);
+      invalidateProductsQueries();
     },
   });
 }
 
 export function useRestoreProduct() {
-  const invalidate = useInvalidateProducts();
+  const invalidateProductsQueries = useInvalidateProducts();
   return useMutation({
     mutationFn: productApi.restore,
-    onSuccess: (p) => {
-      toast.success(`Product "${p.name}" restored`);
-      invalidate();
+    onSuccess: (product) => {
+      toast.success(`Product "${product.name}" restored`);
+      invalidateProductsQueries();
     },
   });
 }

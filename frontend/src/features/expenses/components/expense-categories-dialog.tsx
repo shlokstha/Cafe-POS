@@ -13,16 +13,16 @@ import {
 import { expenseCategorySchema, type ExpenseCategoryFormValues } from "../schemas/expense-schema";
 import type { ExpenseCategory } from "../types/expense.types";
 
-export function ExpenseCategoriesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const categories = useExpenseCategories();
-  const create = useCreateExpenseCategory();
+export function ExpenseCategoriesDialog({ open: isExpenseCategoriesDialogOpen, onClose }: { open: boolean; onClose: () => void }) {
+  const expenseCategoriesQuery = useExpenseCategories();
+  const createExpenseCategoryMutation = useCreateExpenseCategory();
   const form = useForm<ExpenseCategoryFormValues>({
     resolver: zodResolver(expenseCategorySchema),
     defaultValues: { name: "" },
   });
 
-  const submit = form.handleSubmit((values) =>
-    create.mutate(values, {
+  const handleExpenseCategorySubmit = form.handleSubmit((values) =>
+    createExpenseCategoryMutation.mutate(values, {
       onSuccess: () => form.reset(),
       onError: (err) => {
         if (!applyServerErrors(err, form.setError)) form.setError("name", { message: err.message });
@@ -31,8 +31,8 @@ export function ExpenseCategoriesDialog({ open, onClose }: { open: boolean; onCl
   );
 
   return (
-    <Dialog open={open} onClose={onClose} title="Expense categories" size="md">
-      <form onSubmit={submit} className="mb-4 flex items-start gap-2" noValidate>
+    <Dialog open={isExpenseCategoriesDialogOpen} onClose={onClose} title="Expense categories" size="md">
+      <form onSubmit={handleExpenseCategorySubmit} className="mb-4 flex items-start gap-2" noValidate>
         <div className="flex-1">
           <Input
             placeholder="New category name"
@@ -44,20 +44,20 @@ export function ExpenseCategoriesDialog({ open, onClose }: { open: boolean; onCl
             <p className="mt-1 text-sm text-red-600">{form.formState.errors.name.message}</p>
           )}
         </div>
-        <Button type="submit" loading={create.isPending}>
+        <Button type="submit" loading={createExpenseCategoryMutation.isPending}>
           Add
         </Button>
       </form>
-      {categories.isLoading ? (
+      {expenseCategoriesQuery.isLoading ? (
         <div className="flex justify-center py-6">
           <Spinner />
         </div>
-      ) : !categories.data?.length ? (
+      ) : !expenseCategoriesQuery.data?.length ? (
         <EmptyState title="No categories yet" />
       ) : (
         <ul className="divide-y divide-stone-100 rounded-lg border border-stone-200">
-          {categories.data.map((c) => (
-            <CategoryRow key={c.id} category={c} />
+          {expenseCategoriesQuery.data.map((expenseCategory) => (
+            <CategoryRow key={expenseCategory.id} category={expenseCategory} />
           ))}
         </ul>
       )}
@@ -66,41 +66,41 @@ export function ExpenseCategoriesDialog({ open, onClose }: { open: boolean; onCl
 }
 
 function CategoryRow({ category }: { category: ExpenseCategory }) {
-  const update = useUpdateExpenseCategory();
-  const [editing, setEditing] = useState(false);
+  const updateExpenseCategoryMutation = useUpdateExpenseCategory();
+  const [isEditingExpenseCategory, setIsEditingExpenseCategory] = useState(false);
   const [name, setName] = useState(category.name);
 
-  const save = () => {
+  const saveExpenseCategoryName = () => {
     if (!name.trim() || name.trim() === category.name) {
-      setEditing(false);
+      setIsEditingExpenseCategory(false);
       return;
     }
-    update.mutate(
+    updateExpenseCategoryMutation.mutate(
       { id: category.id, body: { name: name.trim() } },
-      { onSuccess: () => setEditing(false) },
+      { onSuccess: () => setIsEditingExpenseCategory(false) },
     );
   };
 
   return (
     <li className="flex items-center gap-3 px-3 py-2">
-      {editing ? (
+      {isEditingExpenseCategory ? (
         <>
           <Input
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(event) => setName(event.target.value)}
             aria-label="Category name"
             className="h-9"
             autoFocus
-            onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), save())}
+            onKeyDown={(event) => event.key === "Enter" && (event.preventDefault(), saveExpenseCategoryName())}
           />
           <Button
             size="icon-sm"
             variant="ghost"
             aria-label="Save"
-            onClick={save}
-            loading={update.isPending}
+            onClick={saveExpenseCategoryName}
+            loading={updateExpenseCategoryMutation.isPending}
           >
-            {!update.isPending && <Check className="size-4" />}
+            {!updateExpenseCategoryMutation.isPending && <Check className="size-4" />}
           </Button>
           <Button
             size="icon-sm"
@@ -108,7 +108,7 @@ function CategoryRow({ category }: { category: ExpenseCategory }) {
             aria-label="Cancel"
             onClick={() => {
               setName(category.name);
-              setEditing(false);
+              setIsEditingExpenseCategory(false);
             }}
           >
             <X className="size-4" />
@@ -124,14 +124,14 @@ function CategoryRow({ category }: { category: ExpenseCategory }) {
             size="icon-sm"
             variant="ghost"
             aria-label={`Rename ${category.name}`}
-            onClick={() => setEditing(true)}
+            onClick={() => setIsEditingExpenseCategory(true)}
           >
             <Pencil className="size-4" />
           </Button>
           <Switch
             checked={category.isActive}
-            disabled={update.isPending}
-            onCheckedChange={(isActive) => update.mutate({ id: category.id, body: { isActive } })}
+            disabled={updateExpenseCategoryMutation.isPending}
+            onCheckedChange={(isActive) => updateExpenseCategoryMutation.mutate({ id: category.id, body: { isActive } })}
           />
         </>
       )}

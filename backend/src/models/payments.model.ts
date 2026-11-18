@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
-import type { Tx } from "../db.js";
+import type { TransactionClient } from "../db.js";
 import { toMoneyString, toNullableMoneyString } from "../lib/money.js";
 import {
   dateOnly,
@@ -11,7 +11,7 @@ import {
   positiveMoneySchema,
 } from "../lib/validation.js";
 
-const idempotencyKey = z
+const idempotencyKeySchema = z
   .string()
   .trim()
   .min(8, "Missing idempotency key")
@@ -26,18 +26,18 @@ export const recordPaymentSchema = z
     /** Cash handed over; change = tendered − amount. Cash only. */
     tenderedAmount: moneySchema.optional().nullable(),
     reference: optionalText(120),
-    idempotencyKey,
+    idempotencyKey: idempotencyKeySchema,
   })
-  .superRefine((p, ctx) => {
-    if (p.method !== "CASH" && p.tenderedAmount) {
-      ctx.addIssue({
+  .superRefine((paymentInput, validationContext) => {
+    if (paymentInput.method !== "CASH" && paymentInput.tenderedAmount) {
+      validationContext.addIssue({
         code: "custom",
         path: ["tenderedAmount"],
         message: "Tendered amount applies to cash only",
       });
     }
-    if (p.tenderedAmount && Number(p.tenderedAmount) < Number(p.amount)) {
-      ctx.addIssue({
+    if (paymentInput.tenderedAmount && Number(paymentInput.tenderedAmount) < Number(paymentInput.amount)) {
+      validationContext.addIssue({
         code: "custom",
         path: ["tenderedAmount"],
         message: "Tendered amount is less than the payment",
@@ -51,7 +51,7 @@ export const refundSchema = z.object({
   /** Defaults to the original payment method. */
   method: paymentMethodSchema.optional(),
   reason: z.string().trim().min(3, "Give a reason for the refund").max(300),
-  idempotencyKey,
+  idempotencyKey: idempotencyKeySchema,
 });
 export type RefundInput = z.infer<typeof refundSchema>;
 
@@ -78,29 +78,29 @@ export const paymentListInclude = {
 
 export type PaymentListRow = Prisma.PaymentGetPayload<{ include: typeof paymentListInclude }>;
 
-export function toPaymentDto(p: PaymentListRow) {
+export function toPaymentDto(payment: PaymentListRow) {
   return {
-    id: p.id,
-    order: p.order,
-    method: p.method,
-    amount: toMoneyString(p.amount),
-    tenderedAmount: toNullableMoneyString(p.tenderedAmount),
-    changeAmount: toMoneyString(p.changeAmount),
-    reference: p.reference,
-    amountRefunded: toMoneyString(p.amountRefunded),
-    refundable: toMoneyString(p.amount.minus(p.amountRefunded)),
-    receivedBy: p.receivedBy,
-    shiftId: p.shiftId,
-    refunds: p.refunds.map((r) => ({ ...r, amount: toMoneyString(r.amount) })),
+    id: payment.id,
+    order: payment.order,
+    method: payment.method,
+    amount: toMoneyString(payment.amount),
+    tenderedAmount: toNullableMoneyString(payment.tenderedAmount),
+    changeAmount: toMoneyString(payment.changeAmount),
+    reference: payment.reference,
+    amountRefunded: toMoneyString(payment.amountRefunded),
+    refundable: toMoneyString(payment.amount.minus(payment.amountRefunded)),
+    receivedBy: payment.receivedBy,
+    shiftId: payment.shiftId,
+    refunds: payment.refunds.map((refund) => ({ ...refund, amount: toMoneyString(refund.amount) })),
     /** Recording a card/QR/wallet payment does not verify it with a provider. */
     verified: false,
-    createdAt: p.createdAt,
+    createdAt: payment.createdAt,
   };
 }
 
 /** The caller's open cash shift, if any; payments and refunds are attributed to it. */
-export async function findOpenShiftId(tx: Tx, userId: string) {
-  const shift = await tx.shift.findFirst({
+export async function findOpenShiftId(transaction: TransactionClient, userId: string) {
+  const shift = await transaction.shift.findFirst({
     where: { userId, status: "OPEN" },
     select: { id: true },
   });

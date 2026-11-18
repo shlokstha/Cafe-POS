@@ -3,10 +3,10 @@ import { toast } from "sonner";
 import { variantApi, variantKeys } from "../api/variant-api";
 import type { VariantPayload, VariantQueryParams } from "../types/variant.types";
 
-export function useVariants(params: VariantQueryParams, enabled = true) {
+export function useVariants(variantQueryParams: VariantQueryParams, enabled = true) {
   return useQuery({
-    queryKey: variantKeys.list(params),
-    queryFn: ({ signal }) => variantApi.list(params, signal),
+    queryKey: variantKeys.list(variantQueryParams),
+    queryFn: ({ signal }) => variantApi.list(variantQueryParams, signal),
     placeholderData: keepPreviousData,
     enabled,
   });
@@ -22,57 +22,57 @@ export function useVariantProductOptions() {
 
 /** Variant changes alter product details and the POS catalog. */
 function useInvalidateVariants() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return () => {
-    void qc.invalidateQueries({ queryKey: variantKeys.all });
-    void qc.invalidateQueries({ queryKey: ["products"] });
+    void queryClient.invalidateQueries({ queryKey: variantKeys.all });
+    void queryClient.invalidateQueries({ queryKey: ["products"] });
   };
 }
 
 export function useCreateVariant() {
-  const invalidate = useInvalidateVariants();
+  const invalidateVariantsQueries = useInvalidateVariants();
   return useMutation({
     mutationFn: (body: VariantPayload) => variantApi.create(body),
     meta: { skipErrorToast: true },
-    onSuccess: (v) => {
-      toast.success(`Variant "${v.name}" added`);
-      invalidate();
+    onSuccess: (variant) => {
+      toast.success(`Variant "${variant.name}" added`);
+      invalidateVariantsQueries();
     },
   });
 }
 
 export function useUpdateVariant() {
-  const invalidate = useInvalidateVariants();
+  const invalidateVariantsQueries = useInvalidateVariants();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: Partial<Omit<VariantPayload, "productId">> }) =>
       variantApi.update(id, body),
     meta: { skipErrorToast: true },
-    onSuccess: (v) => {
-      toast.success(`Variant "${v.name}" updated`);
-      invalidate();
+    onSuccess: (variant) => {
+      toast.success(`Variant "${variant.name}" updated`);
+      invalidateVariantsQueries();
     },
   });
 }
 
 /** Sets a variant as its product's default (non-form action, errors toast globally). */
 export function useSetDefaultVariant() {
-  const invalidate = useInvalidateVariants();
+  const invalidateVariantsQueries = useInvalidateVariants();
   return useMutation({
     mutationFn: (id: string) => variantApi.update(id, { isDefault: true }),
-    onSuccess: (v) => {
-      toast.success(`"${v.name}" is now the default`);
-      invalidate();
+    onSuccess: (variant) => {
+      toast.success(`"${variant.name}" is now the default`);
+      invalidateVariantsQueries();
     },
   });
 }
 
 export function useArchiveVariant() {
-  const invalidate = useInvalidateVariants();
+  const invalidateVariantsQueries = useInvalidateVariants();
   return useMutation({
     mutationFn: variantApi.archive,
     onSuccess: () => {
       toast.success("Variant archived");
-      invalidate();
+      invalidateVariantsQueries();
     },
   });
 }

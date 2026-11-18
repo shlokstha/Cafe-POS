@@ -5,10 +5,10 @@ import type { OrderType } from "@/types/api";
 
 interface ReportFiltersProps {
   range: DateRange;
-  onRangeChange: (r: DateRange) => void;
+  onRangeChange: (dateRange: DateRange) => void;
   today: string;
   orderType: OrderType | "";
-  onOrderTypeChange: (t: OrderType | "") => void;
+  onOrderTypeChange: (orderType: OrderType | "") => void;
   orderTypeDisabled?: boolean;
 }
 
@@ -29,12 +29,12 @@ export function ReportFilters({
         value={orderType}
         disabled={orderTypeDisabled}
         title={orderTypeDisabled ? "This report covers all order types" : undefined}
-        onChange={(e) => onOrderTypeChange(e.target.value as OrderType | "")}
+        onChange={(event) => onOrderTypeChange(event.target.value as OrderType | "")}
       >
         <option value="">All order types</option>
-        {(Object.keys(ORDER_TYPE_LABEL) as OrderType[]).map((t) => (
-          <option key={t} value={t}>
-            {ORDER_TYPE_LABEL[t]}
+        {(Object.keys(ORDER_TYPE_LABEL) as OrderType[]).map((orderType) => (
+          <option key={orderType} value={orderType}>
+            {ORDER_TYPE_LABEL[orderType]}
           </option>
         ))}
       </Select>

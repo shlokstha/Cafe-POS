@@ -4,9 +4,9 @@ import type { OrderReceipt } from "../types/order.types";
 /** Narrow (80mm) receipt layout; the `.print-area` class makes it the only thing printed. */
 export function ReceiptView({ receipt }: { receipt: OrderReceipt }) {
   const { order, business } = receipt;
-  const m = (v: string | number) => formatMoney(v);
+  const formatReceiptAmount = (amount: string | number) => formatMoney(amount);
   const isBill = order.status !== "COMPLETED";
-  const reprint = order.receiptPrintCount > 1;
+  const isReprint = order.receiptPrintCount > 1;
 
   return (
     <div className="print-area mx-auto max-w-[80mm] font-mono text-[12px] leading-snug text-black">
@@ -25,92 +25,92 @@ export function ReceiptView({ receipt }: { receipt: OrderReceipt }) {
         {business.receiptHeader && <p className="mt-1">{business.receiptHeader}</p>}
         <p className="mt-2 font-bold">
           {isBill ? "BILL" : "RECEIPT"}
-          {reprint ? " — REPRINT" : ""}
+          {isReprint ? " — REPRINT" : ""}
         </p>
       </div>
-      <Divider />
-      <Line left="Order" right={order.orderNumber} />
-      <Line
+      <ReceiptDivider />
+      <ReceiptLine left="Order" right={order.orderNumber} />
+      <ReceiptLine
         left="Date"
         right={formatDateTime(order.completedAt ?? order.createdAt, business.timezone)}
       />
-      <Line
+      <ReceiptLine
         left="Type"
         right={`${ORDER_TYPE_LABEL[order.type]}${order.table ? ` · Table ${order.table.name}` : ""}`}
       />
       {(order.customerName || order.customer) && (
-        <Line left="Customer" right={order.customerName ?? order.customer?.name ?? ""} />
+        <ReceiptLine left="Customer" right={order.customerName ?? order.customer?.name ?? ""} />
       )}
       {order.deliveryAddress && <p>Deliver to: {order.deliveryAddress}</p>}
-      <Line left="Served by" right={order.createdBy.name} />
-      <Divider />
-      {order.items.map((i) => (
-        <div key={i.id} className="mb-1">
-          <Line
-            left={`${i.quantity} × ${i.productName}${i.variantName ? ` (${i.variantName})` : ""}`}
-            right={m(i.lineTotal)}
+      <ReceiptLine left="Served by" right={order.createdBy.name} />
+      <ReceiptDivider />
+      {order.items.map((orderItem) => (
+        <div key={orderItem.id} className="mb-1">
+          <ReceiptLine
+            left={`${orderItem.quantity} × ${orderItem.productName}${orderItem.variantName ? ` (${orderItem.variantName})` : ""}`}
+            right={formatReceiptAmount(orderItem.lineTotal)}
           />
-          {i.addons.map((a) => (
-            <p key={a.id} className="pl-3">
-              + {a.addonName}
-              {Number(a.price) > 0 ? ` ${m(a.price)}` : ""}
+          {orderItem.addons.map((addon) => (
+            <p key={addon.id} className="pl-3">
+              + {addon.addonName}
+              {Number(addon.price) > 0 ? ` ${formatReceiptAmount(addon.price)}` : ""}
             </p>
           ))}
-          {i.quantity > 1 && <p className="pl-3">@ {m(i.unitPrice)}</p>}
-          {i.notes && <p className="pl-3 italic">“{i.notes}”</p>}
+          {orderItem.quantity > 1 && <p className="pl-3">@ {formatReceiptAmount(orderItem.unitPrice)}</p>}
+          {orderItem.notes && <p className="pl-3 italic">“{orderItem.notes}”</p>}
         </div>
       ))}
-      <Divider />
-      <Line left="Subtotal" right={m(order.subtotal)} />
+      <ReceiptDivider />
+      <ReceiptLine left="Subtotal" right={formatReceiptAmount(order.subtotal)} />
       {Number(order.discountAmount) > 0 && (
-        <Line
+        <ReceiptLine
           left={`Discount${order.discountType === "PERCENTAGE" ? ` (${Number(order.discountValue)}%)` : ""}`}
-          right={`-${m(order.discountAmount)}`}
+          right={`-${formatReceiptAmount(order.discountAmount)}`}
         />
       )}
       {Number(order.serviceChargeAmount) > 0 && (
-        <Line
+        <ReceiptLine
           left={`Service (${Number(order.serviceChargeRate)}%)`}
-          right={m(order.serviceChargeAmount)}
+          right={formatReceiptAmount(order.serviceChargeAmount)}
         />
       )}
       {Number(order.taxAmount) > 0 && (
-        <Line left={`${business.taxName} (${Number(order.taxRate)}%)`} right={m(order.taxAmount)} />
+        <ReceiptLine left={`${business.taxName} (${Number(order.taxRate)}%)`} right={formatReceiptAmount(order.taxAmount)} />
       )}
-      {Number(order.deliveryFee) > 0 && <Line left="Delivery" right={m(order.deliveryFee)} />}
+      {Number(order.deliveryFee) > 0 && <ReceiptLine left="Delivery" right={formatReceiptAmount(order.deliveryFee)} />}
       <div className="mt-1 flex justify-between border-t border-dashed border-black pt-1 text-sm font-bold">
         <span>TOTAL {business.currency}</span>
-        <span>{m(order.total)}</span>
+        <span>{formatReceiptAmount(order.total)}</span>
       </div>
       {order.payments.length > 0 && (
         <>
-          <Divider />
-          {order.payments.map((p) => (
-            <div key={p.id}>
-              <Line
-                left={`${PAYMENT_METHOD_LABEL[p.method]}${p.reference ? ` #${p.reference}` : ""}`}
-                right={m(p.tenderedAmount ?? p.amount)}
+          <ReceiptDivider />
+          {order.payments.map((payment) => (
+            <div key={payment.id}>
+              <ReceiptLine
+                left={`${PAYMENT_METHOD_LABEL[payment.method]}${payment.reference ? ` #${payment.reference}` : ""}`}
+                right={formatReceiptAmount(payment.tenderedAmount ?? payment.amount)}
               />
-              {Number(p.changeAmount) > 0 && <Line left="Change" right={m(p.changeAmount)} />}
-              {p.refunds.map((r) => (
-                <Line
-                  key={r.id}
-                  left={`Refund (${PAYMENT_METHOD_LABEL[r.method]})`}
-                  right={`-${m(r.amount)}`}
+              {Number(payment.changeAmount) > 0 && <ReceiptLine left="Change" right={formatReceiptAmount(payment.changeAmount)} />}
+              {payment.refunds.map((refund) => (
+                <ReceiptLine
+                  key={refund.id}
+                  left={`Refund (${PAYMENT_METHOD_LABEL[refund.method]})`}
+                  right={`-${formatReceiptAmount(refund.amount)}`}
                 />
               ))}
             </div>
           ))}
-          {Number(order.balanceDue) > 0 && <Line left="Balance due" right={m(order.balanceDue)} />}
+          {Number(order.balanceDue) > 0 && <ReceiptLine left="Balance due" right={formatReceiptAmount(order.balanceDue)} />}
         </>
       )}
-      <Divider />
+      <ReceiptDivider />
       {business.receiptFooter && <p className="text-center">{business.receiptFooter}</p>}
     </div>
   );
 }
 
-function Line({ left, right }: { left: string; right: string }) {
+function ReceiptLine({ left, right }: { left: string; right: string }) {
   return (
     <div className="flex justify-between gap-2">
       <span className="min-w-0 break-words">{left}</span>
@@ -119,4 +119,4 @@ function Line({ left, right }: { left: string; right: string }) {
   );
 }
 
-const Divider = () => <div className="my-1.5 border-t border-dashed border-black" />;
+const ReceiptDivider = () => <div className="my-1.5 border-t border-dashed border-black" />;

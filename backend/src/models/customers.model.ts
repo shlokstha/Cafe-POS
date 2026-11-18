@@ -8,18 +8,18 @@ export type CustomerListQuery = z.infer<typeof customerListQuerySchema>;
 export const customerSearchQuerySchema = z.object({ q: z.string().trim().min(1).max(60) });
 export type CustomerSearchQuery = z.infer<typeof customerSearchQuerySchema>;
 
-const phone = z
+const customerPhoneSchema = z
   .string()
   .trim()
   .regex(/^\+?[0-9\s-]{6,20}$/, "Enter a valid phone number")
-  .transform((v) => v.replace(/[\s-]/g, ""))
+  .transform((phoneNumber) => phoneNumber.replace(/[\s-]/g, ""))
   .optional()
   .nullable()
   .or(z.literal("").transform(() => null));
 
 export const createCustomerSchema = z.object({
   name: z.string().trim().min(1, "Customer name is required").max(120),
-  phone,
+  phone: customerPhoneSchema,
   email: z
     .email("Enter a valid email")
     .optional()
@@ -39,17 +39,17 @@ export const customerOrdersQuerySchema = z.object({
 });
 export type CustomerOrdersQuery = z.infer<typeof customerOrdersQuerySchema>;
 
-export function toCustomerDto(c: Customer & { _count?: { orders: number } }) {
+export function toCustomerDto(customer: Customer & { _count?: { orders: number } }) {
   return {
-    id: c.id,
-    name: c.name,
-    phone: c.phone,
-    email: c.email,
-    address: c.address,
-    notes: c.notes,
-    orderCount: c._count?.orders ?? 0,
-    createdAt: c.createdAt,
-    updatedAt: c.updatedAt,
+    id: customer.id,
+    name: customer.name,
+    phone: customer.phone,
+    email: customer.email,
+    address: customer.address,
+    notes: customer.notes,
+    orderCount: customer._count?.orders ?? 0,
+    createdAt: customer.createdAt,
+    updatedAt: customer.updatedAt,
   };
 }
 

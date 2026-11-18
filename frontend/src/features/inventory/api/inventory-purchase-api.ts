@@ -10,27 +10,27 @@ import type {
 
 export const inventoryPurchaseKeys = {
   all: ["inventory-purchases"] as const,
-  list: (params: InventoryPurchaseQueryParams) =>
-    [...inventoryPurchaseKeys.all, "list", params] as const,
+  list: (inventoryPurchaseQueryParams: InventoryPurchaseQueryParams) =>
+    [...inventoryPurchaseKeys.all, "list", inventoryPurchaseQueryParams] as const,
 };
 
 export const inventoryPurchaseApi = {
   async list(
-    params: InventoryPurchaseQueryParams,
+    inventoryPurchaseQueryParams: InventoryPurchaseQueryParams,
     signal?: AbortSignal,
   ): Promise<InventoryPurchaseListResult> {
-    const res = await apiClient.get<
+    const inventoryPurchasesResponse = await apiClient.get<
       ApiResponse<InventoryPurchase[]> & {
         meta: PaginationMeta;
         totalCost: string;
         allTimeTotalCost: string;
       }
-    >("/inventory-purchases", { params: cleanParams(params), signal });
+    >("/inventory-purchases", { params: cleanParams(inventoryPurchaseQueryParams), signal });
     return {
-      items: res.data.data,
-      meta: res.data.meta,
-      totalCost: res.data.totalCost,
-      allTimeTotalCost: res.data.allTimeTotalCost,
+      items: inventoryPurchasesResponse.data.data,
+      meta: inventoryPurchasesResponse.data.meta,
+      totalCost: inventoryPurchasesResponse.data.totalCost,
+      allTimeTotalCost: inventoryPurchasesResponse.data.allTimeTotalCost,
     };
   },
   create: (body: InventoryPurchasePayload) =>

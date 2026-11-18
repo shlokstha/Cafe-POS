@@ -16,13 +16,13 @@ import type { AddonGroup, SelectionType } from "../types/addon.types";
 import { describeRule } from "../utils/rule-summary";
 import { AddonItemsEditor } from "./addon-items-editor";
 
-interface Props {
+interface AddonGroupFormProps {
   id: string;
   group?: AddonGroup | null;
   onSubmit: (values: AddonGroupFormValues, form: UseFormReturn<AddonGroupFormValues>) => void;
 }
 
-export function AddonGroupForm({ id, group, onSubmit }: Props) {
+export function AddonGroupForm({ id, group, onSubmit }: AddonGroupFormProps) {
   const form = useForm<AddonGroupFormValues>({
     resolver: zodResolver(addonGroupSchema),
     defaultValues: {
@@ -33,7 +33,7 @@ export function AddonGroupForm({ id, group, onSubmit }: Props) {
       minSelections: group?.minSelections ?? 0,
       maxSelections: group?.maxSelections ?? null,
       isActive: group?.isActive ?? true,
-      items: group?.items.map((i) => ({ addonId: i.addonId, isDefault: i.isDefault })) ?? [],
+      items: group?.items.map((addonItem) => ({ addonId: addonItem.addonId, isDefault: addonItem.isDefault })) ?? [],
     },
   });
   const { errors } = form.formState;
@@ -45,31 +45,31 @@ export function AddonGroupForm({ id, group, onSubmit }: Props) {
   ]);
   const isSingle = selectionType === "SINGLE";
 
-  const setSelectionType = (v: SelectionType) => {
-    form.setValue("selectionType", v);
-    if (v === "SINGLE") {
+  const handleSelectionTypeChange = (nextSelectionType: SelectionType) => {
+    form.setValue("selectionType", nextSelectionType);
+    if (nextSelectionType === "SINGLE") {
       form.setValue("maxSelections", 1);
       form.setValue("minSelections", isRequired ? 1 : 0);
       // A single-select group can only have one default.
       const items = form.getValues("items");
-      let seen = false;
-      items.forEach((item, i) => {
+      let hasDefaultAddon = false;
+      items.forEach((item, itemIndex) => {
         if (item.isDefault) {
-          if (seen) form.setValue(`items.${i}.isDefault`, false);
-          seen = true;
+          if (hasDefaultAddon) form.setValue(`items.${itemIndex}.isDefault`, false);
+          hasDefaultAddon = true;
         }
       });
     }
   };
 
-  const setRequired = (v: boolean) => {
-    form.setValue("isRequired", v, { shouldValidate: form.formState.isSubmitted });
-    const min = form.getValues("minSelections");
-    if (v && (!min || min < 1)) form.setValue("minSelections", 1);
-    if (!v) form.setValue("minSelections", 0);
+  const handleRequiredChange = (nextIsRequired: boolean) => {
+    form.setValue("isRequired", nextIsRequired, { shouldValidate: form.formState.isSubmitted });
+    const minimumSelections = form.getValues("minSelections");
+    if (nextIsRequired && (!minimumSelections || minimumSelections < 1)) form.setValue("minSelections", 1);
+    if (!nextIsRequired) form.setValue("minSelections", 0);
   };
 
-  const summary = describeRule({
+  const selectionRuleSummary = describeRule({
     selectionType,
     isRequired,
     minSelections: Number.isFinite(minSelections) ? minSelections : 0,
@@ -79,8 +79,8 @@ export function AddonGroupForm({ id, group, onSubmit }: Props) {
   return (
     <form
       id={id}
-      onSubmit={form.handleSubmit((v) =>
-        onSubmit({ ...v, maxSelections: v.selectionType === "SINGLE" ? 1 : v.maxSelections }, form),
+      onSubmit={form.handleSubmit((formValues) =>
+        onSubmit({ ...formValues, maxSelections: formValues.selectionType === "SINGLE" ? 1 : formValues.maxSelections }, form),
       )}
       className="grid gap-6 lg:grid-cols-5"
       noValidate
@@ -147,7 +147,7 @@ export function AddonGroupForm({ id, group, onSubmit }: Props) {
                 ariaLabel="Selection type"
                 className="w-full"
                 value={selectionType}
-                onChange={setSelectionType}
+                onChange={handleSelectionTypeChange}
                 options={[
                   { value: "SINGLE", label: "Single choice" },
                   { value: "MULTIPLE", label: "Multiple choice" },
@@ -157,7 +157,7 @@ export function AddonGroupForm({ id, group, onSubmit }: Props) {
             <Switch
               id="group-required"
               checked={isRequired}
-              onCheckedChange={setRequired}
+              onCheckedChange={handleRequiredChange}
               label="Required"
               description="Staff must pick before adding the item"
             />
@@ -184,8 +184,8 @@ export function AddonGroupForm({ id, group, onSubmit }: Props) {
                     min={1}
                     max={50}
                     {...form.register("maxSelections", {
-                      setValueAs: (v: unknown) =>
-                        v === "" || v === null || v === undefined ? null : Number(v),
+                      setValueAs: (inputValue: unknown) =>
+                        inputValue === "" || inputValue === null || inputValue === undefined ? null : Number(inputValue),
                     })}
                   />
                 </FormField>
@@ -199,7 +199,7 @@ export function AddonGroupForm({ id, group, onSubmit }: Props) {
               aria-live="polite"
             >
               <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-              {summary}
+              {selectionRuleSummary}
             </div>
           </CardBody>
         </Card>

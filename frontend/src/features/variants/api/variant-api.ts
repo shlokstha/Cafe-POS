@@ -9,13 +9,13 @@ import type {
 export const variantKeys = {
   all: ["variants"] as const,
   lists: () => [...variantKeys.all, "list"] as const,
-  list: (params: VariantQueryParams) => [...variantKeys.lists(), params] as const,
+  list: (variantQueryParams: VariantQueryParams) => [...variantKeys.lists(), variantQueryParams] as const,
   productOptions: () => [...variantKeys.all, "product-options"] as const,
 };
 
 export const variantApi = {
-  list: (params: VariantQueryParams, signal?: AbortSignal) =>
-    getPage<Variant>("/variants", params, { signal }),
+  list: (variantQueryParams: VariantQueryParams, signal?: AbortSignal) =>
+    getPage<Variant>("/variants", variantQueryParams, { signal }),
   create: (body: VariantPayload) => postData<Variant>("/variants", body),
   update: (id: string, body: Partial<Omit<VariantPayload, "productId">>) =>
     patchData<Variant>(`/variants/${id}`, body),

@@ -43,7 +43,7 @@ export function OrderNotesDialog({
         rows={3}
         maxLength={500}
         value={notes}
-        onChange={(e) => setNotes(e.target.value)}
+        onChange={(event) => setNotes(event.target.value)}
         placeholder="e.g. Allergies, serve together"
         autoFocus
       />

@@ -7,14 +7,14 @@ export interface MoneyFormat {
 /** Formats a decimal string for display. Display only — never used for arithmetic sent to the API. */
 export function formatMoney(
   value: string | number | null | undefined,
-  fmt: MoneyFormat = { symbol: "" },
+  moneyFormat: MoneyFormat = { symbol: "" },
 ) {
-  const n = Number(value ?? 0);
+  const numericAmount = Number(value ?? 0);
   const formatted = new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(Number.isFinite(n) ? n : 0);
-  return fmt.symbol ? `${fmt.symbol} ${formatted}` : formatted;
+  }).format(Number.isFinite(numericAmount) ? numericAmount : 0);
+  return moneyFormat.symbol ? `${moneyFormat.symbol} ${formatted}` : formatted;
 }
 
 export function formatDateTime(value: string | Date | null | undefined, timeZone?: string) {
@@ -49,9 +49,9 @@ export function todayIn(timeZone?: string) {
 }
 
 export function shiftDay(day: string, days: number) {
-  const d = new Date(`${day}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+  const shiftedDate = new Date(`${day}T00:00:00Z`);
+  shiftedDate.setUTCDate(shiftedDate.getUTCDate() + days);
+  return shiftedDate.toISOString().slice(0, 10);
 }
 
 export const ORDER_TYPE_LABEL: Record<OrderType, string> = {

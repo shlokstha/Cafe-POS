@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { Request } from "express";
 import { logger } from "../config.js";
-import { prisma, type Db } from "../db.js";
+import { prisma, type DatabaseClient } from "../db.js";
 import { currentUser } from "./http.js";
 
 export interface AuditEntry {
@@ -15,9 +15,9 @@ export interface AuditEntry {
 }
 
 /** Records an audit entry. Pass a transaction client to make the log atomic with the change. */
-export async function recordAudit(entry: AuditEntry, db: Db = prisma) {
+export async function recordAudit(entry: AuditEntry, databaseClient: DatabaseClient = prisma) {
   try {
-    await db.auditLog.create({
+    await databaseClient.auditLog.create({
       data: {
         actorId: entry.actorId,
         action: entry.action,
@@ -27,31 +27,31 @@ export async function recordAudit(entry: AuditEntry, db: Db = prisma) {
         ipAddress: entry.ipAddress ?? null,
       },
     });
-  } catch (err) {
+  } catch (auditError) {
     // Inside a transaction we must propagate so the whole change rolls back.
-    if (db !== prisma) throw err;
-    logger.error({ err, action: entry.action }, "Failed to write audit log");
+    if (databaseClient !== prisma) throw auditError;
+    logger.error({ err: auditError, action: entry.action }, "Failed to write audit log");
   }
 }
 
 /** Audits an action by the signed-in user, e.g. `audit(req, "table.created", "RestaurantTable", table.id)`. */
 export function audit(
-  req: Request,
+  request: Request,
   action: string,
   entityType: string,
   entityId: string,
   metadata?: Prisma.InputJsonValue,
-  db: Db = prisma,
+  databaseClient: DatabaseClient = prisma,
 ) {
   return recordAudit(
     {
-      actorId: currentUser(req).id,
+      actorId: currentUser(request).id,
       action,
       entityType,
       entityId,
       metadata,
-      ipAddress: req.ip ?? null,
+      ipAddress: request.ip ?? null,
     },
-    db,
+    databaseClient,
   );
 }

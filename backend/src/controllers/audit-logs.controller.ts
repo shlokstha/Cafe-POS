@@ -1,38 +1,38 @@
 import type { Prisma } from "@prisma/client";
 import type { Request, Response } from "express";
 import { prisma } from "../db.js";
-import { sendPage, sendSuccess, validQuery } from "../lib/http.js";
+import { sendPaginatedResponse, sendSuccessResponse, validQuery } from "../lib/http.js";
 import { paginate } from "../lib/validation.js";
 import type { AuditLogQuery } from "../models/audit-logs.model.js";
 
-export async function list(req: Request, res: Response) {
-  const query = validQuery<AuditLogQuery>(req);
+export async function listAuditLogs(request: Request, response: Response) {
+  const auditLogQuery = validQuery<AuditLogQuery>(request);
   const where: Prisma.AuditLogWhereInput = {
-    ...(query.action ? { action: query.action } : {}),
-    ...(query.entityType ? { entityType: query.entityType } : {}),
-    ...(query.actorId ? { actorId: query.actorId } : {}),
-    ...(query.search
+    ...(auditLogQuery.action ? { action: auditLogQuery.action } : {}),
+    ...(auditLogQuery.entityType ? { entityType: auditLogQuery.entityType } : {}),
+    ...(auditLogQuery.actorId ? { actorId: auditLogQuery.actorId } : {}),
+    ...(auditLogQuery.search
       ? {
           OR: [
-            { action: { contains: query.search, mode: "insensitive" } },
-            { entityId: { contains: query.search, mode: "insensitive" } },
-            { actor: { name: { contains: query.search, mode: "insensitive" } } },
+            { action: { contains: auditLogQuery.search, mode: "insensitive" } },
+            { entityId: { contains: auditLogQuery.search, mode: "insensitive" } },
+            { actor: { name: { contains: auditLogQuery.search, mode: "insensitive" } } },
           ],
         }
       : {}),
-    ...(query.from || query.to
+    ...(auditLogQuery.from || auditLogQuery.to
       ? {
           createdAt: {
-            ...(query.from ? { gte: query.from } : {}),
-            ...(query.to ? { lte: query.to } : {}),
+            ...(auditLogQuery.from ? { gte: auditLogQuery.from } : {}),
+            ...(auditLogQuery.to ? { lte: auditLogQuery.to } : {}),
           },
         }
       : {}),
   };
-  const [rows, total] = await prisma.$transaction([
+  const [matchingAuditLogs, total] = await prisma.$transaction([
     prisma.auditLog.findMany({
       where,
-      orderBy: { [query.sortBy]: query.sortOrder },
+      orderBy: { [auditLogQuery.sortBy]: auditLogQuery.sortOrder },
       select: {
         id: true,
         action: true,
@@ -43,22 +43,22 @@ export async function list(req: Request, res: Response) {
         createdAt: true,
         actor: { select: { id: true, name: true, role: true } },
       },
-      ...paginate(query),
+      ...paginate(auditLogQuery),
     }),
     prisma.auditLog.count({ where }),
   ]);
-  sendPage(res, rows, total, query, "Audit logs retrieved successfully");
+  sendPaginatedResponse(response, matchingAuditLogs, total, auditLogQuery, "Audit logs retrieved successfully");
 }
 
-export async function actions(_req: Request, res: Response) {
-  const rows = await prisma.auditLog.findMany({
+export async function listAuditActions(_request: Request, response: Response) {
+  const matchingAuditLogs = await prisma.auditLog.findMany({
     distinct: ["action"],
     select: { action: true },
     orderBy: { action: "asc" },
   });
-  sendSuccess(
-    res,
-    rows.map((r) => r.action),
+  sendSuccessResponse(
+    response,
+    matchingAuditLogs.map((auditLog) => auditLog.action),
     "Audit actions retrieved",
   );
 }

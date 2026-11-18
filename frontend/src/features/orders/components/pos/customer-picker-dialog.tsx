@@ -8,7 +8,7 @@ import { useFormatters } from "@/features/settings";
 import type { OrderType } from "@/types/api";
 import type { DraftCustomer } from "../../hooks/use-pos-state";
 
-interface Props {
+interface CustomerPickerDialogProps {
   open: boolean;
   orderType: OrderType;
   value: DraftCustomer | null;
@@ -25,33 +25,33 @@ export function CustomerPickerDialog({
   deliveryFee,
   onClose,
   onSave,
-}: Props) {
+}: CustomerPickerDialogProps) {
   const { symbol, settings } = useFormatters();
-  const [q, setQ] = useState("");
-  const [draft, setDraft] = useState<DraftCustomer>({ id: null, name: "", phone: "", address: "" });
-  const [fee, setFee] = useState("");
-  const [creating, setCreating] = useState(false);
-  const search = useCustomerSearch(q);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [customerDraft, setCustomerDraft] = useState<DraftCustomer>({ id: null, name: "", phone: "", address: "" });
+  const [deliveryFeeInput, setDeliveryFeeInput] = useState("");
+  const [isCustomerDialogOpen, setIsCustomerDialogOpen] = useState(false);
+  const customerSearchQuery = useCustomerSearch(searchTerm);
   const isDelivery = orderType === "DELIVERY";
 
   useEffect(() => {
     if (open) {
-      setDraft(value ?? { id: null, name: "", phone: "", address: "" });
-      setFee(deliveryFee ?? settings?.defaultDeliveryFee ?? "0.00");
-      setQ("");
+      setCustomerDraft(value ?? { id: null, name: "", phone: "", address: "" });
+      setDeliveryFeeInput(deliveryFee ?? settings?.defaultDeliveryFee ?? "0.00");
+      setSearchTerm("");
     }
   }, [open, value, deliveryFee, settings?.defaultDeliveryFee]);
 
-  const pick = (c: Customer) =>
-    setDraft({ id: c.id, name: c.name, phone: c.phone ?? "", address: c.address ?? draft.address });
-  const deliveryInvalid =
-    isDelivery && (!draft.address.trim() || (!draft.phone.trim() && !draft.id));
-  const feeInvalid = isDelivery && !/^\d{1,10}(\.\d{1,2})?$/.test(fee);
+  const selectCustomer = (customer: Customer) =>
+    setCustomerDraft({ id: customer.id, name: customer.name, phone: customer.phone ?? "", address: customer.address ?? customerDraft.address });
+  const isDeliveryContactInvalid =
+    isDelivery && (!customerDraft.address.trim() || (!customerDraft.phone.trim() && !customerDraft.id));
+  const isDeliveryFeeInvalid = isDelivery && !/^\d{1,10}(\.\d{1,2})?$/.test(deliveryFeeInput);
 
   return (
     <>
       <Dialog
-        open={open && !creating}
+        open={open && !isCustomerDialogOpen}
         onClose={onClose}
         title={isDelivery ? "Delivery details" : "Customer"}
         size="lg"
@@ -74,17 +74,17 @@ export function CustomerPickerDialog({
             </Button>
             <Button
               disabled={
-                deliveryInvalid || feeInvalid || (!isDelivery && !draft.name.trim() && !draft.id)
+                isDeliveryContactInvalid || isDeliveryFeeInvalid || (!isDelivery && !customerDraft.name.trim() && !customerDraft.id)
               }
               onClick={() => {
                 onSave(
                   {
-                    ...draft,
-                    name: draft.name.trim(),
-                    phone: draft.phone.trim(),
-                    address: draft.address.trim(),
+                    ...customerDraft,
+                    name: customerDraft.name.trim(),
+                    phone: customerDraft.phone.trim(),
+                    address: customerDraft.address.trim(),
                   },
-                  isDelivery ? fee : null,
+                  isDelivery ? deliveryFeeInput : null,
                 );
                 onClose();
               }}
@@ -105,36 +105,36 @@ export function CustomerPickerDialog({
             <div className="flex gap-2">
               <Input
                 id="customer-search"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
                 placeholder="Name or phone"
                 autoFocus
               />
-              <Button variant="outline" onClick={() => setCreating(true)}>
+              <Button variant="outline" onClick={() => setIsCustomerDialogOpen(true)}>
                 <UserPlus className="size-4" />
                 New
               </Button>
             </div>
-            {q.trim().length >= 2 && (
+            {searchTerm.trim().length >= 2 && (
               <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-stone-200">
-                {search.isFetching && !search.data ? (
+                {customerSearchQuery.isFetching && !customerSearchQuery.data ? (
                   <div className="flex justify-center p-3">
                     <Spinner />
                   </div>
-                ) : search.data?.length ? (
+                ) : customerSearchQuery.data?.length ? (
                   <ul className="divide-y divide-stone-100">
-                    {search.data.map((c) => (
-                      <li key={c.id}>
+                    {customerSearchQuery.data.map((customer) => (
+                      <li key={customer.id}>
                         <button
                           type="button"
-                          onClick={() => pick(c)}
+                          onClick={() => selectCustomer(customer)}
                           className="flex w-full items-center justify-between px-3 py-2.5 text-left text-sm hover:bg-stone-50"
                         >
-                          <span className="font-medium">{c.name}</span>
-                          {c.phone && (
+                          <span className="font-medium">{customer.name}</span>
+                          {customer.phone && (
                             <span className="flex items-center gap-1 text-stone-500">
                               <Phone className="size-3.5" />
-                              {c.phone}
+                              {customer.phone}
                             </span>
                           )}
                         </button>
@@ -151,17 +151,17 @@ export function CustomerPickerDialog({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Name" hint={draft.id ? "Linked to saved customer" : undefined}>
+            <FormField label="Name" hint={customerDraft.id ? "Linked to saved customer" : undefined}>
               <Input
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                value={customerDraft.name}
+                onChange={(event) => setCustomerDraft({ ...customerDraft, name: event.target.value })}
               />
             </FormField>
-            <FormField label="Phone" required={isDelivery && !draft.id}>
+            <FormField label="Phone" required={isDelivery && !customerDraft.id}>
               <Input
                 type="tel"
-                value={draft.phone}
-                onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
+                value={customerDraft.phone}
+                onChange={(event) => setCustomerDraft({ ...customerDraft, phone: event.target.value })}
               />
             </FormField>
           </div>
@@ -170,36 +170,36 @@ export function CustomerPickerDialog({
               <FormField
                 label="Delivery address"
                 required
-                error={draft.address.trim() ? undefined : "Address is required for delivery"}
+                error={customerDraft.address.trim() ? undefined : "Address is required for delivery"}
               >
                 <Textarea
                   rows={2}
-                  value={draft.address}
-                  onChange={(e) => setDraft({ ...draft, address: e.target.value })}
+                  value={customerDraft.address}
+                  onChange={(event) => setCustomerDraft({ ...customerDraft, address: event.target.value })}
                 />
               </FormField>
               <FormField
                 label="Delivery fee"
-                error={feeInvalid ? "Enter a valid amount" : undefined}
+                error={isDeliveryFeeInvalid ? "Enter a valid amount" : undefined}
               >
-                <MoneyInput prefix={symbol} value={fee} onChange={(e) => setFee(e.target.value)} />
+                <MoneyInput prefix={symbol} value={deliveryFeeInput} onChange={(event) => setDeliveryFeeInput(event.target.value)} />
               </FormField>
             </>
           )}
         </div>
       </Dialog>
       <CustomerDialog
-        open={creating}
+        open={isCustomerDialogOpen}
         customer={null}
         defaultValues={{
-          name: draft.name || (/\d/.test(q) ? "" : q),
-          phone: draft.phone || (/\d/.test(q) ? q : ""),
-          address: draft.address,
+          name: customerDraft.name || (/\d/.test(searchTerm) ? "" : searchTerm),
+          phone: customerDraft.phone || (/\d/.test(searchTerm) ? searchTerm : ""),
+          address: customerDraft.address,
         }}
-        onClose={() => setCreating(false)}
-        onSaved={(c) => {
-          pick(c);
-          setCreating(false);
+        onClose={() => setIsCustomerDialogOpen(false)}
+        onSaved={(customer) => {
+          selectCustomer(customer);
+          setIsCustomerDialogOpen(false);
         }}
       />
     </>

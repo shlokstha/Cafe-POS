@@ -8,40 +8,40 @@ interface CustomerDialogProps {
   open: boolean;
   customer: Customer | null;
   onClose: () => void;
-  onSaved?: (c: Customer) => void;
+  onSaved?: (customer: Customer) => void;
   defaultValues?: Partial<{ name: string; phone: string; address: string }>;
 }
 
 export function CustomerDialog({
-  open,
+  open: isCustomerDialogOpen,
   customer,
   onClose,
   onSaved,
   defaultValues,
 }: CustomerDialogProps) {
-  const create = useCreateCustomer();
-  const update = useUpdateCustomer();
-  const pending = create.isPending || update.isPending;
+  const createCustomerMutation = useCreateCustomer();
+  const updateCustomerMutation = useUpdateCustomer();
+  const isSavingCustomer = createCustomerMutation.isPending || updateCustomerMutation.isPending;
 
   return (
     <Dialog
-      open={open}
+      open={isCustomerDialogOpen}
       onClose={onClose}
       title={customer ? "Edit customer" : "New customer"}
-      dismissible={!pending}
+      dismissible={!isSavingCustomer}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
+          <Button variant="outline" onClick={onClose} disabled={isSavingCustomer}>
             Cancel
           </Button>
-          <Button type="submit" form="customer-form" loading={pending}>
+          <Button type="submit" form="customer-form" loading={isSavingCustomer}>
             {customer ? "Save changes" : "Add customer"}
           </Button>
         </>
       }
     >
       <CustomerForm
-        key={customer?.id ?? `new-${open}`}
+        key={customer?.id ?? `new-${isCustomerDialogOpen}`}
         id="customer-form"
         customer={customer}
         defaultValues={defaultValues}
@@ -54,8 +54,8 @@ export function CustomerDialog({
             notes: values.notes || null,
           };
           const options = {
-            onSuccess: (c: Customer) => {
-              onSaved?.(c);
+            onSuccess: (customer: Customer) => {
+              onSaved?.(customer);
               onClose();
             },
             onError: (err: unknown) => {
@@ -63,8 +63,8 @@ export function CustomerDialog({
                 form.setError("root", { message: (err as Error).message });
             },
           };
-          if (customer) update.mutate({ id: customer.id, body }, options);
-          else create.mutate(body, options);
+          if (customer) updateCustomerMutation.mutate({ id: customer.id, body }, options);
+          else createCustomerMutation.mutate(body, options);
         }}
       />
     </Dialog>

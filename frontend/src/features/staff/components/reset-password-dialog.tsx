@@ -13,24 +13,24 @@ export function ResetPasswordDialog({
   member: StaffMember | null;
   onClose: () => void;
 }) {
-  const reset = useResetStaffPassword();
+  const resetStaffPasswordMutation = useResetStaffPassword();
   const form = useForm<ResetPasswordValues>({
     resolver: zodResolver(resetPasswordSchema),
     defaultValues: { temporaryPassword: "" },
   });
   const { errors } = form.formState;
 
-  const close = () => {
+  const closeResetPasswordDialog = () => {
     form.reset();
     onClose();
   };
 
-  const submit = form.handleSubmit((values) => {
+  const handleStaffPasswordSubmit = form.handleSubmit((values) => {
     if (!member) return;
-    reset.mutate(
+    resetStaffPasswordMutation.mutate(
       { id: member.id, temporaryPassword: values.temporaryPassword },
       {
-        onSuccess: close,
+        onSuccess: closeResetPasswordDialog,
         onError: (err) => {
           if (!applyServerErrors(err, form.setError))
             form.setError("root", { message: err.message });
@@ -42,7 +42,7 @@ export function ResetPasswordDialog({
   return (
     <Dialog
       open={Boolean(member)}
-      onClose={close}
+      onClose={closeResetPasswordDialog}
       title="Reset password"
       description={
         member
@@ -50,19 +50,19 @@ export function ResetPasswordDialog({
           : undefined
       }
       size="sm"
-      dismissible={!reset.isPending}
+      dismissible={!resetStaffPasswordMutation.isPending}
       footer={
         <>
-          <Button variant="outline" onClick={close} disabled={reset.isPending}>
+          <Button variant="outline" onClick={closeResetPasswordDialog} disabled={resetStaffPasswordMutation.isPending}>
             Cancel
           </Button>
-          <Button type="submit" form="reset-password-form" loading={reset.isPending}>
+          <Button type="submit" form="reset-password-form" loading={resetStaffPasswordMutation.isPending}>
             Set temporary password
           </Button>
         </>
       }
     >
-      <form id="reset-password-form" onSubmit={submit} className="space-y-4" noValidate>
+      <form id="reset-password-form" onSubmit={handleStaffPasswordSubmit} className="space-y-4" noValidate>
         {errors.root && (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
             {errors.root.message}

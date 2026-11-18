@@ -25,19 +25,19 @@ export default function OrderDetailPage() {
   const navigate = useNavigate();
   const { can } = useAuth();
   const { money, timeZone, settings } = useFormatters();
-  const query = useOrder(id);
-  const cancel = useOrderMutation((v: { id: string; reason: string }) =>
-    orderApi.cancel(v.id, v.reason),
+  const orderQuery = useOrder(id);
+  const cancelOrderMutation = useOrderMutation((mutationInput: { id: string; reason: string }) =>
+    orderApi.cancel(mutationInput.id, mutationInput.reason),
   );
-  const [receipt, setReceipt] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
-  const [refunding, setRefunding] = useState<RefundablePayment | null>(null);
+  const [isReceiptOpen, setIsReceiptOpen] = useState(false);
+  const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false);
+  const [paymentToRefund, setPaymentToRefund] = useState<RefundablePayment | null>(null);
 
-  if (query.isLoading) return <PageLoader />;
-  if (query.error || !query.data)
-    return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
-  const order = query.data;
-  const active = order.status === "OPEN" || order.status === "HELD";
+  if (orderQuery.isLoading) return <PageLoader />;
+  if (orderQuery.error || !orderQuery.data)
+    return <ErrorState error={orderQuery.error} onRetry={() => void orderQuery.refetch()} />;
+  const order = orderQuery.data;
+  const isOrderActive = order.status === "OPEN" || order.status === "HELD";
   const netPaid = Number(order.amountPaid) - Number(order.amountRefunded);
 
   return (
@@ -63,27 +63,27 @@ export default function OrderDetailPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {active && can("orders:create") && (
+          {isOrderActive && can("orders:create") && (
             <Button onClick={() => navigate(`/pos?order=${order.id}`)}>
               <ShoppingCart className="size-4" />
               Open in POS
             </Button>
           )}
-          <Button variant="outline" onClick={() => setReceipt(true)}>
+          <Button variant="outline" onClick={() => setIsReceiptOpen(true)}>
             <Printer className="size-4" />
             {order.receiptPrintCount > 0
               ? "Reprint receipt"
-              : active
+              : isOrderActive
                 ? "Print bill"
                 : "Print receipt"}
           </Button>
-          {active && can("orders:cancel") && (
+          {isOrderActive && can("orders:cancel") && (
             <Button
               variant="outline"
               className="text-red-600"
               disabled={netPaid > 0}
               title={netPaid > 0 ? "Refund payments first" : undefined}
-              onClick={() => setCancelling(true)}
+              onClick={() => setIsCancelDialogOpen(true)}
             >
               <XCircle className="size-4" />
               Cancel
@@ -94,36 +94,36 @@ export default function OrderDetailPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <ItemsCard order={order} money={money} />
-          <PaymentsCard
+          <OrderItemsCard order={order} money={money} />
+          <OrderPaymentsCard
             order={order}
             money={money}
             timeZone={timeZone}
             canRefund={can("payments:refund")}
-            onRefund={(p) => setRefunding({ ...p, orderNumber: order.orderNumber })}
+            onRefund={(payment) => setPaymentToRefund({ ...payment, orderNumber: order.orderNumber })}
           />
         </div>
         <div className="space-y-6">
-          <TotalsCard order={order} money={money} taxName={settings?.taxName ?? "Tax"} />
-          <DetailsCard order={order} />
-          <TimelineCard order={order} timeZone={timeZone} />
+          <OrderTotalsCard order={order} money={money} taxName={settings?.taxName ?? "Tax"} />
+          <OrderDetailsCard order={order} />
+          <OrderTimelineCard order={order} timeZone={timeZone} />
         </div>
       </div>
 
-      <ReceiptDialog orderId={receipt ? order.id : null} onClose={() => setReceipt(false)} />
-      <RefundDialog payment={refunding} onClose={() => setRefunding(null)} />
+      <ReceiptDialog orderId={isReceiptOpen ? order.id : null} onClose={() => setIsReceiptOpen(false)} />
+      <RefundDialog payment={paymentToRefund} onClose={() => setPaymentToRefund(null)} />
       <CancelOrderDialog
-        open={cancelling}
+        open={isCancelDialogOpen}
         orderNumber={order.orderNumber}
-        pending={cancel.isPending}
-        onClose={() => setCancelling(false)}
+        pending={cancelOrderMutation.isPending}
+        onClose={() => setIsCancelDialogOpen(false)}
         onConfirm={(reason) =>
-          cancel.mutate(
+          cancelOrderMutation.mutate(
             { id: order.id, reason },
             {
               onSuccess: () => {
                 toast.success("Order cancelled");
-                setCancelling(false);
+                setIsCancelDialogOpen(false);
               },
             },
           )
@@ -133,9 +133,9 @@ export default function OrderDetailPage() {
   );
 }
 
-type Money = (v: string | number | null | undefined) => string;
+type MoneyFormatter = (amount: string | number | null | undefined) => string;
 
-function ItemsCard({ order, money }: { order: OrderDetail; money: Money }) {
+function OrderItemsCard({ order, money }: { order: OrderDetail; money: MoneyFormatter }) {
   return (
     <Card>
       <CardHeader
@@ -169,26 +169,26 @@ function ItemsCard({ order, money }: { order: OrderDetail; money: Money }) {
                 </td>
               </tr>
             )}
-            {order.items.map((i) => (
-              <tr key={i.id} className="align-top">
+            {order.items.map((orderItem) => (
+              <tr key={orderItem.id} className="align-top">
                 <td className="px-5 py-3">
                   <p className="font-medium">
-                    {i.productName}
-                    {i.variantName && <span className="text-stone-500"> · {i.variantName}</span>}
+                    {orderItem.productName}
+                    {orderItem.variantName && <span className="text-stone-500"> · {orderItem.variantName}</span>}
                   </p>
-                  {i.addons.map((a) => (
-                    <p key={a.id} className="text-xs text-stone-500">
-                      + {a.addonName} <span className="text-stone-400">({a.groupName})</span>{" "}
-                      {Number(a.price) > 0 && money(a.price)}
+                  {orderItem.addons.map((addon) => (
+                    <p key={addon.id} className="text-xs text-stone-500">
+                      + {addon.addonName} <span className="text-stone-400">({addon.groupName})</span>{" "}
+                      {Number(addon.price) > 0 && money(addon.price)}
                     </p>
                   ))}
-                  {i.notes && <p className="text-xs text-amber-700 italic">“{i.notes}”</p>}
-                  {!i.isTaxable && <Badge className="mt-1">Tax exempt</Badge>}
+                  {orderItem.notes && <p className="text-xs text-amber-700 italic">“{orderItem.notes}”</p>}
+                  {!orderItem.isTaxable && <Badge className="mt-1">Tax exempt</Badge>}
                 </td>
-                <td className="px-3 py-3 text-right tabular-nums">{i.quantity}</td>
-                <td className="px-3 py-3 text-right tabular-nums">{money(i.unitPrice)}</td>
+                <td className="px-3 py-3 text-right tabular-nums">{orderItem.quantity}</td>
+                <td className="px-3 py-3 text-right tabular-nums">{money(orderItem.unitPrice)}</td>
                 <td className="px-5 py-3 text-right font-medium tabular-nums">
-                  {money(i.lineTotal)}
+                  {money(orderItem.lineTotal)}
                 </td>
               </tr>
             ))}
@@ -199,13 +199,13 @@ function ItemsCard({ order, money }: { order: OrderDetail; money: Money }) {
   );
 }
 
-function TotalsCard({
+function OrderTotalsCard({
   order,
   money,
   taxName,
 }: {
   order: OrderDetail;
-  money: Money;
+  money: MoneyFormatter;
   taxName: string;
 }) {
   const rows: [string, string, string?][] = [
@@ -274,7 +274,7 @@ function TotalsCard({
   );
 }
 
-function PaymentsCard({
+function OrderPaymentsCard({
   order,
   money,
   timeZone,
@@ -282,10 +282,10 @@ function PaymentsCard({
   onRefund,
 }: {
   order: OrderDetail;
-  money: Money;
+  money: MoneyFormatter;
   timeZone?: string;
   canRefund: boolean;
-  onRefund: (p: OrderDetail["payments"][number]) => void;
+  onRefund: (payment: OrderDetail["payments"][number]) => void;
 }) {
   return (
     <Card>
@@ -297,37 +297,37 @@ function PaymentsCard({
         <CardBody className="text-sm text-stone-500">No payments recorded.</CardBody>
       ) : (
         <ul className="divide-y divide-stone-100">
-          {order.payments.map((p) => {
-            const refundable = Number(p.amount) - Number(p.amountRefunded);
+          {order.payments.map((payment) => {
+            const refundableAmount = Number(payment.amount) - Number(payment.amountRefunded);
             return (
-              <li key={p.id} className="px-5 py-3 text-sm">
+              <li key={payment.id} className="px-5 py-3 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <PaymentMethodBadge method={p.method} />
-                    <span className="font-medium tabular-nums">{money(p.amount)}</span>
-                    {p.reference && <span className="text-stone-500">#{p.reference}</span>}
+                    <PaymentMethodBadge method={payment.method} />
+                    <span className="font-medium tabular-nums">{money(payment.amount)}</span>
+                    {payment.reference && <span className="text-stone-500">#{payment.reference}</span>}
                   </div>
                   <div className="flex items-center gap-3 text-stone-500">
                     <span>
-                      {formatDateTime(p.createdAt, timeZone)} · {p.receivedBy.name}
+                      {formatDateTime(payment.createdAt, timeZone)} · {payment.receivedBy.name}
                     </span>
-                    {canRefund && refundable > 0 && (
-                      <Button size="sm" variant="outline" onClick={() => onRefund(p)}>
+                    {canRefund && refundableAmount > 0 && (
+                      <Button size="sm" variant="outline" onClick={() => onRefund(payment)}>
                         <RotateCcw className="size-3.5" />
                         Refund
                       </Button>
                     )}
                   </div>
                 </div>
-                {p.tenderedAmount && (
+                {payment.tenderedAmount && (
                   <p className="mt-1 text-xs text-stone-500">
-                    Tendered {money(p.tenderedAmount)} · change {money(p.changeAmount)}
+                    Tendered {money(payment.tenderedAmount)} · change {money(payment.changeAmount)}
                   </p>
                 )}
-                {p.refunds.map((r) => (
-                  <p key={r.id} className="mt-1 text-xs text-red-600">
-                    Refunded {money(r.amount)} ({r.method.toLowerCase()}) — {r.reason} ·{" "}
-                    {r.issuedBy.name}, {formatDateTime(r.createdAt, timeZone)}
+                {payment.refunds.map((refund) => (
+                  <p key={refund.id} className="mt-1 text-xs text-red-600">
+                    Refunded {money(refund.amount)} ({refund.method.toLowerCase()}) — {refund.reason} ·{" "}
+                    {refund.issuedBy.name}, {formatDateTime(refund.createdAt, timeZone)}
                   </p>
                 ))}
               </li>
@@ -339,7 +339,7 @@ function PaymentsCard({
   );
 }
 
-function DetailsCard({ order }: { order: OrderDetail }) {
+function OrderDetailsCard({ order }: { order: OrderDetail }) {
   const rows: [string, ReactNode][] = [
     ["Type", ORDER_TYPE_LABEL[order.type]],
     ...(order.table
@@ -412,23 +412,23 @@ function DetailsCard({ order }: { order: OrderDetail }) {
   );
 }
 
-function TimelineCard({ order, timeZone }: { order: OrderDetail; timeZone?: string }) {
+function OrderTimelineCard({ order, timeZone }: { order: OrderDetail; timeZone?: string }) {
   return (
     <Card>
       <CardHeader title="Status history" />
       <CardBody>
         <ol className="relative space-y-4 border-l border-stone-200 pl-4">
-          {order.statusHistory.map((h) => (
-            <li key={h.id} className="text-sm">
+          {order.statusHistory.map((statusChange) => (
+            <li key={statusChange.id} className="text-sm">
               <span
                 className="bg-brand-600 absolute -left-1.5 mt-1.5 size-3 rounded-full border-2 border-white"
                 aria-hidden
               />
-              <p className="font-medium">{ORDER_STATUS_LABEL[h.toStatus]}</p>
+              <p className="font-medium">{ORDER_STATUS_LABEL[statusChange.toStatus]}</p>
               <p className="text-xs text-stone-500">
-                {formatDateTime(h.createdAt, timeZone)} · {h.changedBy.name}
+                {formatDateTime(statusChange.createdAt, timeZone)} · {statusChange.changedBy.name}
               </p>
-              {h.note && <p className="text-xs text-stone-600">{h.note}</p>}
+              {statusChange.note && <p className="text-xs text-stone-600">{statusChange.note}</p>}
             </li>
           ))}
         </ol>

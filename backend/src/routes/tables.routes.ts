@@ -14,13 +14,13 @@ export const tableRoutes = Router();
 const canRead = authorize("tables:read");
 const canWrite = authorize("tables:write");
 
-tableRoutes.get("/", canRead, validate({ query: tableListQuerySchema }), tables.list);
-tableRoutes.get("/floor", canRead, tables.floor);
-tableRoutes.get("/sections", canRead, tables.sections);
-tableRoutes.post("/", canWrite, validate({ body: createTableSchema }), tables.create);
+tableRoutes.get("/", canRead, validate({ query: tableListQuerySchema }), tables.listTables);
+tableRoutes.get("/floor", canRead, tables.getTableFloorView);
+tableRoutes.get("/sections", canRead, tables.listTableSections);
+tableRoutes.post("/", canWrite, validate({ body: createTableSchema }), tables.createTable);
 tableRoutes.patch(
   "/:id",
   canWrite,
   validate({ params: uuidParam, body: updateTableSchema }),
-  tables.update,
+  tables.updateTable,
 );

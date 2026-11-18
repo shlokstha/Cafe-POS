@@ -10,10 +10,10 @@ import { AuditLogDetailDialog } from "../components/audit-log-detail-dialog";
 import { useAuditActions, useAuditLogs } from "../hooks/use-audit-logs";
 import { AUDIT_ENTITY_TYPES, type AuditLog } from "../types/audit-log.types";
 
-type Filters = { action?: string; entityType?: string; fromDay?: string; toDay?: string };
+type AuditLogFilters = { action?: string; entityType?: string; fromDay?: string; toDay?: string };
 
 /** Converts local date inputs to an ISO range (inclusive end of day, browser time). */
-function toIsoRange(fromDay?: string, toDay?: string) {
+function toAuditLogIsoRange(fromDay?: string, toDay?: string) {
   return {
     from: fromDay ? new Date(`${fromDay}T00:00:00`).toISOString() : undefined,
     to: toDay ? new Date(`${toDay}T23:59:59.999`).toISOString() : undefined,
@@ -22,18 +22,18 @@ function toIsoRange(fromDay?: string, toDay?: string) {
 
 export default function AuditLogsPage() {
   const { timeZone } = useFormatters();
-  const list = useListState<Filters>({
+  const auditLogListState = useListState<AuditLogFilters>({
     sortBy: "createdAt",
     sortOrder: "desc",
     limit: 20,
     filters: {},
   });
-  const { fromDay, toDay, ...rest } = list.params;
-  const query = useAuditLogs({ ...rest, ...toIsoRange(fromDay, toDay) });
-  const actions = useAuditActions();
-  const [viewing, setViewing] = useState<AuditLog | null>(null);
+  const { fromDay, toDay, ...auditLogQueryParams } = auditLogListState.params;
+  const auditLogsQuery = useAuditLogs({ ...auditLogQueryParams, ...toAuditLogIsoRange(fromDay, toDay) });
+  const auditActionsQuery = useAuditActions();
+  const [viewedAuditLog, setViewedAuditLog] = useState<AuditLog | null>(null);
 
-  const columns = useMemo(() => auditLogColumns({ timeZone, onView: setViewing }), [timeZone]);
+  const columns = useMemo(() => auditLogColumns({ timeZone, onView: setViewedAuditLog }), [timeZone]);
 
   return (
     <>
@@ -44,49 +44,49 @@ export default function AuditLogsPage() {
       <DataTable
         caption="Audit logs"
         columns={columns}
-        data={query.data?.items}
-        meta={query.data?.meta}
-        isLoading={query.isLoading}
-        isFetching={query.isFetching}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        sorting={list.sorting}
-        onSortingChange={list.setSorting}
-        page={list.page}
-        onPageChange={list.setPage}
-        limit={list.limit}
-        onLimitChange={list.setLimit}
-        getRowId={(l) => l.id}
+        data={auditLogsQuery.data?.items}
+        meta={auditLogsQuery.data?.meta}
+        isLoading={auditLogsQuery.isLoading}
+        isFetching={auditLogsQuery.isFetching}
+        error={auditLogsQuery.error}
+        onRetry={() => void auditLogsQuery.refetch()}
+        sorting={auditLogListState.sorting}
+        onSortingChange={auditLogListState.setSorting}
+        page={auditLogListState.page}
+        onPageChange={auditLogListState.setPage}
+        limit={auditLogListState.limit}
+        onLimitChange={auditLogListState.setLimit}
+        getRowId={(auditLog) => auditLog.id}
         toolbar={({ columnToggle }) => (
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput
-              value={list.search}
-              onChange={list.setSearch}
+              value={auditLogListState.search}
+              onChange={auditLogListState.setSearch}
               placeholder="Search action, record or actor"
             />
             <Select
               aria-label="Action"
               className="w-52"
-              value={list.filters.action ?? ""}
-              onChange={(e) => list.setFilter("action", e.target.value || undefined)}
+              value={auditLogListState.filters.action ?? ""}
+              onChange={(event) => auditLogListState.setFilter("action", event.target.value || undefined)}
             >
               <option value="">All actions</option>
-              {actions.data?.map((a) => (
-                <option key={a} value={a}>
-                  {a}
+              {auditActionsQuery.data?.map((auditAction) => (
+                <option key={auditAction} value={auditAction}>
+                  {auditAction}
                 </option>
               ))}
             </Select>
             <Select
               aria-label="Record type"
               className="w-44"
-              value={list.filters.entityType ?? ""}
-              onChange={(e) => list.setFilter("entityType", e.target.value || undefined)}
+              value={auditLogListState.filters.entityType ?? ""}
+              onChange={(event) => auditLogListState.setFilter("entityType", event.target.value || undefined)}
             >
               <option value="">All records</option>
-              {AUDIT_ENTITY_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
+              {AUDIT_ENTITY_TYPES.map((entityType) => (
+                <option key={entityType} value={entityType}>
+                  {entityType}
                 </option>
               ))}
             </Select>
@@ -94,24 +94,24 @@ export default function AuditLogsPage() {
               type="date"
               aria-label="From date"
               className="w-38"
-              value={list.filters.fromDay ?? ""}
-              max={list.filters.toDay}
-              onChange={(e) => list.setFilter("fromDay", e.target.value || undefined)}
+              value={auditLogListState.filters.fromDay ?? ""}
+              max={auditLogListState.filters.toDay}
+              onChange={(event) => auditLogListState.setFilter("fromDay", event.target.value || undefined)}
             />
             <Input
               type="date"
               aria-label="To date"
               className="w-38"
-              value={list.filters.toDay ?? ""}
-              min={list.filters.fromDay}
-              onChange={(e) => list.setFilter("toDay", e.target.value || undefined)}
+              value={auditLogListState.filters.toDay ?? ""}
+              min={auditLogListState.filters.fromDay}
+              onChange={(event) => auditLogListState.setFilter("toDay", event.target.value || undefined)}
             />
             <div className="ml-auto">{columnToggle}</div>
           </div>
         )}
         emptyState={<EmptyState title="No audit entries match" />}
       />
-      <AuditLogDetailDialog log={viewing} timeZone={timeZone} onClose={() => setViewing(null)} />
+      <AuditLogDetailDialog log={viewedAuditLog} timeZone={timeZone} onClose={() => setViewedAuditLog(null)} />
     </>
   );
 }

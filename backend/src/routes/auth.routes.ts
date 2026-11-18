@@ -9,7 +9,7 @@ export const authRoutes = Router();
 
 authRoutes.post("/login", loginLimiter, validate({ body: loginSchema }), auth.login);
 authRoutes.post("/logout", authenticate, auth.logout);
-authRoutes.get("/me", authenticate, auth.me);
+authRoutes.get("/me", authenticate, auth.getCurrentUser);
 authRoutes.post(
   "/change-password",
   sensitiveLimiter,

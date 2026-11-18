@@ -4,64 +4,64 @@ import { Card, CardBody, CardHeader, SegmentedControl, Skeleton } from "@/compon
 import { useFormatters } from "@/features/settings";
 import { useSalesReport } from "../hooks/use-reports";
 import type { ReportRange, SalesGroupBy, SalesPoint } from "../types/report.types";
-import { TrendChart } from "./charts";
-import { SimpleTable, type SimpleColumn } from "./simple-table";
+import { TrendChart } from "./report-charts";
+import { ReportTable, type ReportTableColumn } from "./report-table";
 
-const sum = (rows: SalesPoint[], k: keyof SalesPoint) => rows.reduce((s, r) => s + Number(r[k]), 0);
+const sumSalesMetric = (rows: SalesPoint[], metricName: keyof SalesPoint) => rows.reduce((metricTotal, salesPoint) => metricTotal + Number(salesPoint[metricName]), 0);
 
-function periodLabel(period: string, groupBy: SalesGroupBy) {
-  const d = new Date(`${period}T00:00:00Z`);
+function formatSalesPeriodLabel(period: string, groupBy: SalesGroupBy) {
+  const periodDate = new Date(`${period}T00:00:00Z`);
   if (groupBy === "month")
     return new Intl.DateTimeFormat("en-GB", {
       month: "short",
       year: "numeric",
       timeZone: "UTC",
-    }).format(d);
+    }).format(periodDate);
   const label = new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "short",
     timeZone: "UTC",
-  }).format(d);
+  }).format(periodDate);
   return groupBy === "week" ? `Week of ${label}` : label;
 }
 
 export function SalesTab({ range }: { range: ReportRange }) {
   const { money } = useFormatters();
   const [groupBy, setGroupBy] = useState<SalesGroupBy>("day");
-  const query = useSalesReport({ ...range, groupBy });
-  const rows = query.data?.series ?? [];
+  const salesReportQuery = useSalesReport({ ...range, groupBy });
+  const rows = salesReportQuery.data?.series ?? [];
 
-  const columns: SimpleColumn<SalesPoint>[] = [
-    { header: "Period", cell: (r) => periodLabel(r.period, groupBy), footer: "Total" },
-    { header: "Orders", align: "right", cell: (r) => r.orders, footer: sum(rows, "orders") },
+  const columns: ReportTableColumn<SalesPoint>[] = [
+    { header: "Period", cell: (salesPoint) => formatSalesPeriodLabel(salesPoint.period, groupBy), footer: "Total" },
+    { header: "Orders", align: "right", cell: (salesPoint) => salesPoint.orders, footer: sumSalesMetric(rows, "orders") },
     {
       header: "Gross sales",
       align: "right",
-      cell: (r) => money(r.grossSales),
-      footer: money(sum(rows, "grossSales")),
+      cell: (salesPoint) => money(salesPoint.grossSales),
+      footer: money(sumSalesMetric(rows, "grossSales")),
     },
     {
       header: "Discounts",
       align: "right",
-      cell: (r) => money(r.discounts),
-      footer: money(sum(rows, "discounts")),
+      cell: (salesPoint) => money(salesPoint.discounts),
+      footer: money(sumSalesMetric(rows, "discounts")),
     },
     {
       header: "Net sales",
       align: "right",
-      cell: (r) => money(r.netSales),
-      footer: money(sum(rows, "netSales")),
+      cell: (salesPoint) => money(salesPoint.netSales),
+      footer: money(sumSalesMetric(rows, "netSales")),
     },
-    { header: "Tax", align: "right", cell: (r) => money(r.tax), footer: money(sum(rows, "tax")) },
+    { header: "Tax", align: "right", cell: (salesPoint) => money(salesPoint.tax), footer: money(sumSalesMetric(rows, "tax")) },
     {
       header: "Total billed",
       align: "right",
-      cell: (r) => money(r.totalBilled),
-      footer: money(sum(rows, "totalBilled")),
+      cell: (salesPoint) => money(salesPoint.totalBilled),
+      footer: money(sumSalesMetric(rows, "totalBilled")),
     },
   ];
 
-  if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (salesReportQuery.error) return <ErrorState error={salesReportQuery.error} onRetry={() => void salesReportQuery.refetch()} />;
 
   return (
     <div className="space-y-6">
@@ -84,10 +84,10 @@ export function SalesTab({ range }: { range: ReportRange }) {
         />
         <CardBody>
           <TrendChart
-            isLoading={query.isLoading}
-            data={rows.map((r) => ({
-              label: periodLabel(r.period, groupBy),
-              value: Number(r.netSales),
+            isLoading={salesReportQuery.isLoading}
+            data={rows.map((salesPoint) => ({
+              label: formatSalesPeriodLabel(salesPoint.period, groupBy),
+              value: Number(salesPoint.netSales),
             }))}
             ariaLabel={`Net sales by ${groupBy}; values listed in the table below`}
             valueLabel="Net sales"
@@ -97,7 +97,7 @@ export function SalesTab({ range }: { range: ReportRange }) {
       </Card>
       <Card>
         <CardHeader title="Sales breakdown" />
-        {query.isLoading ? (
+        {salesReportQuery.isLoading ? (
           <CardBody>
             <Skeleton className="h-40 w-full" />
           </CardBody>
@@ -106,11 +106,11 @@ export function SalesTab({ range }: { range: ReportRange }) {
             No completed orders in this period.
           </CardBody>
         ) : (
-          <SimpleTable
+          <ReportTable
             caption="Sales by period"
             columns={columns}
             rows={rows}
-            rowKey={(r) => r.period}
+            rowKey={(salesPoint) => salesPoint.period}
             showFooter
           />
         )}

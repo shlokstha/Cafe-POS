@@ -7,7 +7,7 @@ import { useAddonOptions } from "../hooks/use-addons";
 import type { AddonGroupFormValues } from "../schemas/addon-schema";
 import type { AddonGroupItem } from "../types/addon.types";
 
-interface Props {
+interface AddonItemsEditorProps {
   control: Control<AddonGroupFormValues>;
   setValue: UseFormSetValue<AddonGroupFormValues>;
   /** Single-select groups allow only one default, so the toggle behaves like a radio. */
@@ -23,29 +23,29 @@ export function AddonItemsEditor({
   singleDefault,
   knownItems = [],
   error,
-}: Props) {
+}: AddonItemsEditorProps) {
   const { money } = useFormatters();
-  const options = useAddonOptions();
-  const { fields, append, remove, move } = useFieldArray({ control, name: "items" });
-  const [pick, setPick] = useState("");
+  const addonOptionsQuery = useAddonOptions();
+  const { fields, append, remove: removeAddonField, move } = useFieldArray({ control, name: "items" });
+  const [selectedAddonId, setSelectedAddonId] = useState("");
 
-  const lookup = useMemo(() => {
-    const map = new Map<string, { name: string; price: string; isActive: boolean }>();
-    knownItems.forEach((i) =>
-      map.set(i.addonId, { name: i.name, price: i.price, isActive: i.isActive }),
+  const addonDetailsById = useMemo(() => {
+    const addonDetailsMap = new Map<string, { name: string; price: string; isActive: boolean }>();
+    knownItems.forEach((addonItem) =>
+      addonDetailsMap.set(addonItem.addonId, { name: addonItem.name, price: addonItem.price, isActive: addonItem.isActive }),
     );
-    options.data?.forEach((a) =>
-      map.set(a.id, { name: a.name, price: a.price, isActive: a.isActive }),
+    addonOptionsQuery.data?.forEach((addon) =>
+      addonDetailsMap.set(addon.id, { name: addon.name, price: addon.price, isActive: addon.isActive }),
     );
-    return map;
-  }, [options.data, knownItems]);
+    return addonDetailsMap;
+  }, [addonOptionsQuery.data, knownItems]);
 
-  const chosen = new Set(fields.map((f) => f.addonId));
-  const available = options.data?.filter((a) => !chosen.has(a.id)) ?? [];
+  const selectedAddonIds = new Set(fields.map((addonField) => addonField.addonId));
+  const availableAddons = addonOptionsQuery.data?.filter((addon) => !selectedAddonIds.has(addon.id)) ?? [];
 
-  const toggleDefault = (index: number, checked: boolean) => {
+  const toggleDefaultAddon = (index: number, checked: boolean) => {
     if (checked && singleDefault)
-      fields.forEach((_, i) => i !== index && setValue(`items.${i}.isDefault`, false));
+      fields.forEach((_, itemIndex) => itemIndex !== index && setValue(`items.${itemIndex}.isDefault`, false));
     setValue(`items.${index}.isDefault`, checked, { shouldValidate: true });
   };
 
@@ -54,24 +54,24 @@ export function AddonItemsEditor({
       <div className="flex gap-2">
         <Select
           aria-label="Choose an add-on to include"
-          value={pick}
-          onChange={(e) => setPick(e.target.value)}
+          value={selectedAddonId}
+          onChange={(event) => setSelectedAddonId(event.target.value)}
           className="flex-1"
         >
-          <option value="">{options.isLoading ? "Loading add-ons…" : "Choose an add-on…"}</option>
-          {available.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name} · {money(a.price)}
-              {!a.isActive ? " (inactive)" : ""}
+          <option value="">{addonOptionsQuery.isLoading ? "Loading add-ons…" : "Choose an add-on…"}</option>
+          {availableAddons.map((addon) => (
+            <option key={addon.id} value={addon.id}>
+              {addon.name} · {money(addon.price)}
+              {!addon.isActive ? " (inactive)" : ""}
             </option>
           ))}
         </Select>
         <Button
           variant="outline"
-          disabled={!pick}
+          disabled={!selectedAddonId}
           onClick={() => {
-            append({ addonId: pick, isDefault: false });
-            setPick("");
+            append({ addonId: selectedAddonId, isDefault: false });
+            setSelectedAddonId("");
           }}
         >
           <Plus className="size-4" />
@@ -86,18 +86,18 @@ export function AddonItemsEditor({
       ) : (
         <ul className="divide-y divide-stone-100 rounded-lg border border-stone-200">
           {fields.map((field, index) => {
-            const info = lookup.get(field.addonId);
+            const addonDetails = addonDetailsById.get(field.addonId);
             return (
               <li key={field.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-stone-900">
-                    {info?.name ?? "Unknown add-on"}
-                    {info && !info.isActive && (
+                    {addonDetails?.name ?? "Unknown add-on"}
+                    {addonDetails && !addonDetails.isActive && (
                       <span className="ml-2 text-xs text-amber-700">(inactive)</span>
                     )}
                   </p>
                   <p className="text-xs text-stone-500 tabular-nums">
-                    {info ? money(info.price) : "—"}
+                    {addonDetails ? money(addonDetails.price) : "—"}
                   </p>
                 </div>
                 <label className="flex items-center gap-2 text-sm text-stone-700">
@@ -105,7 +105,7 @@ export function AddonItemsEditor({
                     type="checkbox"
                     className="accent-brand-600 size-4"
                     checked={field.isDefault}
-                    onChange={(e) => toggleDefault(index, e.target.checked)}
+                    onChange={(event) => toggleDefaultAddon(index, event.target.checked)}
                   />
                   Default
                 </label>
@@ -133,7 +133,7 @@ export function AddonItemsEditor({
                     size="icon-sm"
                     aria-label="Remove"
                     className="text-red-600"
-                    onClick={() => remove(index)}
+                    onClick={() => removeAddonField(index)}
                   >
                     <Trash2 className="size-4" />
                   </Button>

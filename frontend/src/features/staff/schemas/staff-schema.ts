@@ -6,7 +6,7 @@ export const passwordField = z
   .string()
   .min(10, "At least 10 characters")
   .max(128)
-  .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), "Use letters and numbers");
+  .refine((inputValue) => /[A-Za-z]/.test(inputValue) && /\d/.test(inputValue), "Use letters and numbers");
 
 export const createStaffSchema = z.object({
   name: z.string().trim().min(2, "Name is required").max(120),

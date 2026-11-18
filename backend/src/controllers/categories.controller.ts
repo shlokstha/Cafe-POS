@@ -4,9 +4,9 @@ import { prisma } from "../db.js";
 import { audit } from "../lib/audit.js";
 import {
   ApiError,
-  sendCreated,
-  sendPage,
-  sendSuccess,
+  sendCreatedResponse,
+  sendPaginatedResponse,
+  sendSuccessResponse,
   validBody,
   validParams,
   validQuery,
@@ -14,7 +14,7 @@ import {
 } from "../lib/http.js";
 import { paginate } from "../lib/validation.js";
 import {
-  categoryInclude as include,
+  categoryInclude as categoryRelations,
   categoryNameKey,
   toCategoryDto,
   type CategoryListQuery,
@@ -23,133 +23,133 @@ import {
   type UpdateCategoryInput,
 } from "../models/categories.model.js";
 
-async function assertUniqueName(name: string, excludeId?: string) {
-  const clash = await prisma.category.findFirst({
+async function assertUniqueCategoryName(name: string, excludeId?: string) {
+  const conflictingCategory = await prisma.category.findFirst({
     where: {
       nameKey: categoryNameKey(name),
       archivedAt: null,
       ...(excludeId ? { id: { not: excludeId } } : {}),
     },
   });
-  if (clash) {
+  if (conflictingCategory) {
     throw ApiError.conflict("A category with this name already exists", [
       { field: "name", message: "A category with this name already exists" },
     ]);
   }
 }
 
-async function findOrThrow(id: string) {
-  const category = await prisma.category.findUnique({ where: { id }, include });
+async function findCategoryOrThrow(id: string) {
+  const category = await prisma.category.findUnique({ where: { id }, include: categoryRelations });
   if (!category) throw ApiError.notFound("Category");
   return category;
 }
 
-export async function list(req: Request, res: Response) {
-  const query = validQuery<CategoryListQuery>(req);
+export async function listCategories(request: Request, response: Response) {
+  const categoryQuery = validQuery<CategoryListQuery>(request);
   const where: Prisma.CategoryWhereInput = {
-    archivedAt: query.archived ? { not: null } : null,
-    ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
-    ...(query.search ? { name: { contains: query.search, mode: "insensitive" } } : {}),
+    archivedAt: categoryQuery.archived ? { not: null } : null,
+    ...(categoryQuery.isActive !== undefined ? { isActive: categoryQuery.isActive } : {}),
+    ...(categoryQuery.search ? { name: { contains: categoryQuery.search, mode: "insensitive" } } : {}),
   };
-  const [rows, total] = await prisma.$transaction([
+  const [matchingCategories, total] = await prisma.$transaction([
     prisma.category.findMany({
       where,
-      include,
-      orderBy: [{ [query.sortBy]: query.sortOrder }, { name: "asc" }],
-      ...paginate(query),
+      include: categoryRelations,
+      orderBy: [{ [categoryQuery.sortBy]: categoryQuery.sortOrder }, { name: "asc" }],
+      ...paginate(categoryQuery),
     }),
     prisma.category.count({ where }),
   ]);
-  sendPage(res, rows.map(toCategoryDto), total, query, "Categories retrieved successfully");
+  sendPaginatedResponse(response, matchingCategories.map(toCategoryDto), total, categoryQuery, "Categories retrieved successfully");
 }
 
-export async function options(_req: Request, res: Response) {
-  const rows = await prisma.category.findMany({
+export async function listCategoryOptions(_request: Request, response: Response) {
+  const matchingCategories = await prisma.category.findMany({
     where: { archivedAt: null },
     orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
     select: { id: true, name: true, isActive: true, imageUrl: true },
   });
-  sendSuccess(res, rows, "Category options retrieved");
+  sendSuccessResponse(response, matchingCategories, "Category options retrieved");
 }
 
-export async function get(req: Request, res: Response) {
-  const category = await findOrThrow(validParams<IdParams>(req).id);
-  sendSuccess(res, toCategoryDto(category), "Category retrieved");
+export async function getCategory(request: Request, response: Response) {
+  const category = await findCategoryOrThrow(validParams<IdParams>(request).id);
+  sendSuccessResponse(response, toCategoryDto(category), "Category retrieved");
 }
 
-export async function create(req: Request, res: Response) {
-  const input = validBody<CreateCategoryInput>(req);
-  await assertUniqueName(input.name);
+export async function createCategory(request: Request, response: Response) {
+  const input = validBody<CreateCategoryInput>(request);
+  await assertUniqueCategoryName(input.name);
   const category = await prisma.category.create({
     data: { ...input, nameKey: categoryNameKey(input.name) },
-    include,
+    include: categoryRelations,
   });
-  await audit(req, "category.created", "Category", category.id, { name: category.name });
-  sendCreated(res, toCategoryDto(category), "Category created");
+  await audit(request, "category.created", "Category", category.id, { name: category.name });
+  sendCreatedResponse(response, toCategoryDto(category), "Category created");
 }
 
-export async function update(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const input = validBody<UpdateCategoryInput>(req);
-  const existing = await findOrThrow(id);
+export async function updateCategory(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const input = validBody<UpdateCategoryInput>(request);
+  const existing = await findCategoryOrThrow(id);
   if (existing.archivedAt) throw ApiError.conflict("Restore the category before editing it");
-  if (input.name !== undefined) await assertUniqueName(input.name, id);
+  if (input.name !== undefined) await assertUniqueCategoryName(input.name, id);
   const category = await prisma.category.update({
     where: { id },
     data: {
       ...input,
       ...(input.name !== undefined ? { nameKey: categoryNameKey(input.name) } : {}),
     },
-    include,
+    include: categoryRelations,
   });
-  await audit(req, "category.updated", "Category", id, { fields: Object.keys(input) });
-  sendSuccess(res, toCategoryDto(category), "Category updated");
+  await audit(request, "category.updated", "Category", id, { fields: Object.keys(input) });
+  sendSuccessResponse(response, toCategoryDto(category), "Category updated");
 }
 
 /** Archives a category. Refused while non-archived products still reference it. */
-export async function archive(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const existing = await findOrThrow(id);
-  if (existing.archivedAt) return sendSuccess(res, toCategoryDto(existing), "Category archived");
-  const products = await prisma.product.count({ where: { categoryId: id, archivedAt: null } });
-  if (products > 0) {
+export async function archiveCategory(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const existing = await findCategoryOrThrow(id);
+  if (existing.archivedAt) return sendSuccessResponse(response, toCategoryDto(existing), "Category archived");
+  const activeProductCount = await prisma.product.count({ where: { categoryId: id, archivedAt: null } });
+  if (activeProductCount > 0) {
     throw ApiError.conflict(
-      `This category still has ${products} product(s). Move or archive them before archiving the category.`,
+      `This category still has ${activeProductCount} product(s). Move or archive them before archiving the category.`,
     );
   }
   const category = await prisma.category.update({
     where: { id },
     data: { archivedAt: new Date(), isActive: false },
-    include,
+    include: categoryRelations,
   });
-  await audit(req, "category.archived", "Category", id, { name: existing.name });
-  sendSuccess(res, toCategoryDto(category), "Category archived");
+  await audit(request, "category.archived", "Category", id, { name: existing.name });
+  sendSuccessResponse(response, toCategoryDto(category), "Category archived");
 }
 
-export async function restore(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const existing = await findOrThrow(id);
-  if (!existing.archivedAt) return sendSuccess(res, toCategoryDto(existing), "Category restored");
-  await assertUniqueName(existing.name, id);
+export async function restoreCategory(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const existing = await findCategoryOrThrow(id);
+  if (!existing.archivedAt) return sendSuccessResponse(response, toCategoryDto(existing), "Category restored");
+  await assertUniqueCategoryName(existing.name, id);
   const category = await prisma.category.update({
     where: { id },
     data: { archivedAt: null },
-    include,
+    include: categoryRelations,
   });
-  await audit(req, "category.restored", "Category", id);
-  sendSuccess(res, toCategoryDto(category), "Category restored");
+  await audit(request, "category.restored", "Category", id);
+  sendSuccessResponse(response, toCategoryDto(category), "Category restored");
 }
 
-export async function moveProducts(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const input = validBody<MoveProductsInput>(req);
+export async function moveProducts(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const input = validBody<MoveProductsInput>(request);
   if (input.targetCategoryId === id) throw ApiError.badRequest("Target category must be different");
-  await findOrThrow(id);
-  const target = await prisma.category.findUnique({ where: { id: input.targetCategoryId } });
-  if (!target || target.archivedAt) throw ApiError.notFound("Target category");
+  await findCategoryOrThrow(id);
+  const targetCategory = await prisma.category.findUnique({ where: { id: input.targetCategoryId } });
+  if (!targetCategory || targetCategory.archivedAt) throw ApiError.notFound("Target category");
 
-  const moved = await prisma.$transaction(async (tx) => {
-    const result = await tx.product.updateMany({
+  const movedProductCount = await prisma.$transaction(async (transaction) => {
+    const result = await transaction.product.updateMany({
       where: {
         categoryId: id,
         archivedAt: null,
@@ -158,8 +158,8 @@ export async function moveProducts(req: Request, res: Response) {
       data: { categoryId: input.targetCategoryId },
     });
     const metadata = { targetCategoryId: input.targetCategoryId, count: result.count };
-    await audit(req, "category.products_moved", "Category", id, metadata, tx);
+    await audit(request, "category.products_moved", "Category", id, metadata, transaction);
     return result.count;
   });
-  sendSuccess(res, { moved }, `${moved} product(s) moved`);
+  sendSuccessResponse(response, { moved: movedProductCount }, `${movedProductCount} product(s) moved`);
 }

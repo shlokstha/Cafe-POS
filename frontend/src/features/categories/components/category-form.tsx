@@ -31,7 +31,7 @@ export function CategoryForm({ id, category, onSubmit }: CategoryFormProps) {
   return (
     <form
       id={id}
-      onSubmit={form.handleSubmit((v) => onSubmit(v, form))}
+      onSubmit={form.handleSubmit((formValues) => onSubmit(formValues, form))}
       className="space-y-4"
       noValidate
     >

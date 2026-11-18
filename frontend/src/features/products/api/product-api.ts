@@ -11,14 +11,14 @@ import type {
 export const productKeys = {
   all: ["products"] as const,
   lists: () => [...productKeys.all, "list"] as const,
-  list: (params: ProductQueryParams) => [...productKeys.lists(), params] as const,
+  list: (productQueryParams: ProductQueryParams) => [...productKeys.lists(), productQueryParams] as const,
   details: () => [...productKeys.all, "detail"] as const,
   detail: (id: string) => [...productKeys.details(), id] as const,
 };
 
 export const productApi = {
-  list: (params: ProductQueryParams, signal?: AbortSignal) =>
-    getPage<ProductListItem>("/products", params, { signal }),
+  list: (productQueryParams: ProductQueryParams, signal?: AbortSignal) =>
+    getPage<ProductListItem>("/products", productQueryParams, { signal }),
   get: (id: string) => getData<ProductDetail>(`/products/${id}`),
   create: (body: CreateProductPayload) => postData<ProductDetail>("/products", body),
   update: (id: string, body: Partial<ProductPayload>) =>

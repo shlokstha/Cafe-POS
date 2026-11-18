@@ -14,11 +14,11 @@ export function SidebarNav({
   const { can } = useAuth();
   return (
     <nav aria-label="Main" className="flex flex-col gap-5">
-      {navigation.map((section, i) => {
+      {navigation.map((section, sectionIndex) => {
         const items = section.items.filter((item) => !item.permission || can(item.permission));
         if (!items.length) return null;
         return (
-          <div key={section.title ?? i}>
+          <div key={section.title ?? sectionIndex}>
             {section.title && !collapsed && (
               <p className="mb-1.5 px-3 text-xs font-semibold tracking-wide text-stone-400 uppercase">
                 {section.title}

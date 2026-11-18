@@ -6,11 +6,11 @@ import { RowActions } from "@/components/tables";
 import { formatDateTime } from "@/lib/format";
 import type { Payment } from "../types/payment.types";
 
-interface Options {
-  money: (v: string | number | null | undefined) => string;
+interface PaymentColumnsOptions {
+  money: (inputValue: string | number | null | undefined) => string;
   timeZone?: string;
   canRefund: boolean;
-  onRefund: (p: Payment) => void;
+  onRefund: (payment: Payment) => void;
 }
 
 export function paymentColumns({
@@ -18,7 +18,7 @@ export function paymentColumns({
   timeZone,
   canRefund,
   onRefund,
-}: Options): ColumnDef<Payment, unknown>[] {
+}: PaymentColumnsOptions): ColumnDef<Payment, unknown>[] {
   return [
     {
       id: "createdAt",

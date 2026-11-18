@@ -9,17 +9,17 @@ import type {
 
 /** Expenses feed the dashboard and reports. */
 function useInvalidateExpenses() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return () => {
-    void qc.invalidateQueries({ queryKey: expenseKeys.all });
-    void qc.invalidateQueries({ queryKey: ["reports"] });
+    void queryClient.invalidateQueries({ queryKey: expenseKeys.all });
+    void queryClient.invalidateQueries({ queryKey: ["reports"] });
   };
 }
 
-export function useExpenses(params: ExpenseQueryParams) {
+export function useExpenses(expenseQueryParams: ExpenseQueryParams) {
   return useQuery({
-    queryKey: expenseKeys.list(params),
-    queryFn: ({ signal }) => expenseApi.list(params, signal),
+    queryKey: expenseKeys.list(expenseQueryParams),
+    queryFn: ({ signal }) => expenseApi.list(expenseQueryParams, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -33,58 +33,58 @@ export function useExpenseCategories() {
 }
 
 export function useCreateExpense() {
-  const invalidate = useInvalidateExpenses();
+  const invalidateExpensesQueries = useInvalidateExpenses();
   return useMutation({
     mutationFn: (body: ExpensePayload) => expenseApi.create(body),
     meta: { skipErrorToast: true },
     onSuccess: () => {
       toast.success("Expense recorded");
-      invalidate();
+      invalidateExpensesQueries();
     },
   });
 }
 
 export function useUpdateExpense() {
-  const invalidate = useInvalidateExpenses();
+  const invalidateExpensesQueries = useInvalidateExpenses();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: Partial<ExpensePayload> }) =>
       expenseApi.update(id, body),
     meta: { skipErrorToast: true },
     onSuccess: () => {
       toast.success("Expense updated");
-      invalidate();
+      invalidateExpensesQueries();
     },
   });
 }
 
 export function useDeleteExpense() {
-  const invalidate = useInvalidateExpenses();
+  const invalidateExpensesQueries = useInvalidateExpenses();
   return useMutation({
     mutationFn: expenseApi.remove,
     onSuccess: () => {
       toast.success("Expense deleted");
-      invalidate();
+      invalidateExpensesQueries();
     },
   });
 }
 
 export function useCreateExpenseCategory() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: ExpenseCategoryPayload) => expenseApi.createCategory(body),
     meta: { skipErrorToast: true },
-    onSuccess: (c) => {
-      toast.success(`Category "${c.name}" added`);
-      void qc.invalidateQueries({ queryKey: expenseKeys.categories() });
+    onSuccess: (expenseCategory) => {
+      toast.success(`Category "${expenseCategory.name}" added`);
+      void queryClient.invalidateQueries({ queryKey: expenseKeys.categories() });
     },
   });
 }
 
 export function useUpdateExpenseCategory() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: Partial<ExpenseCategoryPayload> }) =>
       expenseApi.updateCategory(id, body),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: expenseKeys.all }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: expenseKeys.all }),
   });
 }

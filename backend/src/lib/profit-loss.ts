@@ -1,14 +1,14 @@
 import { money, toMoneyString, type MoneyInput } from "./money.js";
 
-type Amount = MoneyInput | null | undefined;
+type OptionalMoneyAmount = MoneyInput | null | undefined;
 export interface ProfitLossInput {
-  grossSales: Amount;
-  discounts: Amount;
-  serviceCharges: Amount;
-  deliveryFees: Amount;
-  refunds: Amount;
-  inventoryPurchases: Amount;
-  operatingExpenses: Amount;
+  grossSales: OptionalMoneyAmount;
+  discounts: OptionalMoneyAmount;
+  serviceCharges: OptionalMoneyAmount;
+  deliveryFees: OptionalMoneyAmount;
+  refunds: OptionalMoneyAmount;
+  inventoryPurchases: OptionalMoneyAmount;
+  operatingExpenses: OptionalMoneyAmount;
   purchaseCount: number;
   expenseCount: number;
 }

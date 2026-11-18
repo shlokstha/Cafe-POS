@@ -1,6 +1,6 @@
 import { Prisma, type Order, type OrderItem, type OrderType } from "@prisma/client";
 import { z } from "zod";
-import type { Tx } from "../db.js";
+import type { TransactionClient } from "../db.js";
 import { ApiError } from "../lib/http.js";
 import { money, toMoneyString, toNullableMoneyString } from "../lib/money.js";
 import { calculateOrderTotals, derivePaymentStatus } from "../lib/order-math.js";
@@ -44,7 +44,7 @@ export const discountSchema = z
     value: moneySchema,
     reason: optionalText(200),
   })
-  .refine((d) => d.type !== "PERCENTAGE" || Number(d.value) <= 100, {
+  .refine((discount) => discount.type !== "PERCENTAGE" || Number(discount.value) <= 100, {
     path: ["value"],
     message: "Percentage cannot exceed 100",
   });
@@ -70,30 +70,30 @@ export const createOrderSchema = z
     /** Park the order immediately (e.g. customer will pay later). */
     hold: z.boolean().default(false),
   })
-  .superRefine((o, ctx) => {
-    if (o.type === "DINE_IN" && !o.tableId) {
-      ctx.addIssue({
+  .superRefine((orderInput, validationContext) => {
+    if (orderInput.type === "DINE_IN" && !orderInput.tableId) {
+      validationContext.addIssue({
         code: "custom",
         path: ["tableId"],
         message: "Select a table for dine-in orders",
       });
     }
-    if (o.type !== "DINE_IN" && o.tableId) {
-      ctx.addIssue({
+    if (orderInput.type !== "DINE_IN" && orderInput.tableId) {
+      validationContext.addIssue({
         code: "custom",
         path: ["tableId"],
         message: "Only dine-in orders can have a table",
       });
     }
-    if (o.type === "DELIVERY") {
-      if (!o.deliveryAddress)
-        ctx.addIssue({
+    if (orderInput.type === "DELIVERY") {
+      if (!orderInput.deliveryAddress)
+        validationContext.addIssue({
           code: "custom",
           path: ["deliveryAddress"],
           message: "Delivery address is required",
         });
-      if (!o.customerPhone && !o.customerId) {
-        ctx.addIssue({
+      if (!orderInput.customerPhone && !orderInput.customerId) {
+        validationContext.addIssue({
           code: "custom",
           path: ["customerPhone"],
           message: "A contact phone or customer is required for delivery",
@@ -115,7 +115,7 @@ export type QuoteOrderInput = z.infer<typeof quoteOrderSchema>;
 export const updateOrderSchema = z
   .object(orderHeaderFields)
   .omit({ tableId: true })
-  .refine((v) => Object.keys(v).length > 0, "Provide at least one field to update");
+  .refine((orderChanges) => Object.keys(orderChanges).length > 0, "Provide at least one field to update");
 export type UpdateOrderInput = z.infer<typeof updateOrderSchema>;
 
 export const addItemsSchema = z.object({ items: z.array(orderItemSchema).min(1).max(100) });
@@ -155,7 +155,7 @@ export const orderListQuerySchema = listQuerySchema(
   "desc",
 ).extend({
   status: z
-    .union([orderStatus, z.string().transform((s) => s.split(","))])
+    .union([orderStatus, z.string().transform((statusList) => statusList.split(","))])
     .pipe(z.union([orderStatus, z.array(orderStatus)]))
     .optional(),
   type: orderType.optional(),
@@ -208,43 +208,43 @@ type OrderListRow = Prisma.OrderGetPayload<{ include: typeof orderListInclude }>
  * Locks the order row for the rest of the transaction. Every mutation of an order's
  * items, totals, or payments goes through this, which serializes concurrent edits.
  */
-export async function lockOrder(tx: Tx, id: string) {
-  const rows = await tx.$queryRaw<
+export async function lockOrder(transaction: TransactionClient, id: string) {
+  const lockedOrderRows = await transaction.$queryRaw<
     { id: string }[]
   >`SELECT id FROM "Order" WHERE id = ${id}::uuid FOR UPDATE`;
-  if (!rows.length) throw ApiError.notFound("Order");
-  return tx.order.findUniqueOrThrow({ where: { id }, include: { items: true } });
+  if (!lockedOrderRows.length) throw ApiError.notFound("Order");
+  return transaction.order.findUniqueOrThrow({ where: { id }, include: { items: true } });
 }
 
 /** Atomically allocates the next order sequence number for a business day. */
-export async function nextOrderSequence(tx: Tx, day: string) {
-  const rows = await tx.$queryRaw<{ value: number }[]>`
+export async function nextOrderSequence(transaction: TransactionClient, day: string) {
+  const sequenceRows = await transaction.$queryRaw<{ value: number }[]>`
     INSERT INTO "OrderCounter" (day, value) VALUES (${day}, 1)
     ON CONFLICT (day) DO UPDATE SET value = "OrderCounter".value + 1
     RETURNING value`;
-  return rows[0]!.value;
+  return sequenceRows[0]!.value;
 }
 
 type LockedOrder = Order & { items: OrderItem[] };
 
 /** Locks two orders in a stable order (by id) to avoid deadlocks between concurrent merges. */
 export async function lockOrderPair(
-  tx: Tx,
-  a: string,
-  b: string,
+  transaction: TransactionClient,
+  firstOrderId: string,
+  secondOrderId: string,
 ): Promise<[LockedOrder, LockedOrder]> {
-  const [first, second] = [a, b].sort();
-  const locked = new Map<string, LockedOrder>();
-  locked.set(first!, await lockOrder(tx, first!));
-  locked.set(second!, await lockOrder(tx, second!));
-  return [locked.get(a)!, locked.get(b)!];
+  const [firstLockId, secondLockId] = [firstOrderId, secondOrderId].sort();
+  const lockedOrders = new Map<string, LockedOrder>();
+  lockedOrders.set(firstLockId!, await lockOrder(transaction, firstLockId!));
+  lockedOrders.set(secondLockId!, await lockOrder(transaction, secondLockId!));
+  return [lockedOrders.get(firstOrderId)!, lockedOrders.get(secondOrderId)!];
 }
 
 /** Recomputes and persists totals from the stored lines and the order's own rate snapshot. */
-export async function recalculateOrder(tx: Tx, orderId: string) {
+export async function recalculateOrder(transaction: TransactionClient, orderId: string) {
   const [order, settings] = await Promise.all([
-    tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } }),
-    getSettings(tx),
+    transaction.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } }),
+    getSettings(transaction),
   ]);
   const totals = calculateOrderTotals({
     lines: order.items,
@@ -257,7 +257,7 @@ export async function recalculateOrder(tx: Tx, orderId: string) {
     taxOnServiceCharge: settings.taxOnServiceCharge,
     deliveryFee: order.deliveryFee,
   });
-  return tx.order.update({
+  return transaction.order.update({
     where: { id: orderId },
     data: {
       subtotal: totals.subtotal.toFixed(2),
@@ -282,137 +282,137 @@ export function rateSnapshot(settings: Awaited<ReturnType<typeof getSettings>>, 
 }
 
 /** Full order DTO; used after every change so clients always get the fresh server state. */
-export async function loadOrderDetail(tx: Tx, id: string) {
-  const order = await tx.order.findUnique({ where: { id }, include: orderDetailInclude });
+export async function loadOrderDetail(transaction: TransactionClient, id: string) {
+  const order = await transaction.order.findUnique({ where: { id }, include: orderDetailInclude });
   if (!order) throw ApiError.notFound("Order");
   return toOrderDetailDto(order);
 }
 
 // ─── DTOs ────────────────────────────────────────────────────────────────────
 
-function balanceDue(o: {
+function balanceDue(order: {
   total: unknown;
   amountPaid: unknown;
   amountRefunded: unknown;
   status: string;
 }) {
-  if (o.status === "CANCELLED" || o.status === "MERGED") return "0.00";
-  const due = money(o.total as string)
-    .minus(money(o.amountPaid as string))
-    .plus(money(o.amountRefunded as string));
-  return toMoneyString(due.isNegative() ? 0 : due);
+  if (order.status === "CANCELLED" || order.status === "MERGED") return "0.00";
+  const balanceDueAmount = money(order.total as string)
+    .minus(money(order.amountPaid as string))
+    .plus(money(order.amountRefunded as string));
+  return toMoneyString(balanceDueAmount.isNegative() ? 0 : balanceDueAmount);
 }
 
-export function toOrderListDto(o: OrderListRow) {
+export function toOrderListDto(order: OrderListRow) {
   return {
-    id: o.id,
-    orderNumber: o.orderNumber,
-    type: o.type,
-    status: o.status,
-    paymentStatus: o.paymentStatus,
-    table: o.table,
-    customer: o.customer,
-    customerName: o.customerName ?? o.customer?.name ?? null,
-    itemCount: o._count.items,
-    subtotal: toMoneyString(o.subtotal),
-    discountAmount: toMoneyString(o.discountAmount),
-    total: toMoneyString(o.total),
-    amountPaid: toMoneyString(o.amountPaid),
-    amountRefunded: toMoneyString(o.amountRefunded),
-    balanceDue: balanceDue(o),
-    createdBy: o.createdBy,
-    createdAt: o.createdAt,
-    completedAt: o.completedAt,
+    id: order.id,
+    orderNumber: order.orderNumber,
+    type: order.type,
+    status: order.status,
+    paymentStatus: order.paymentStatus,
+    table: order.table,
+    customer: order.customer,
+    customerName: order.customerName ?? order.customer?.name ?? null,
+    itemCount: order._count.items,
+    subtotal: toMoneyString(order.subtotal),
+    discountAmount: toMoneyString(order.discountAmount),
+    total: toMoneyString(order.total),
+    amountPaid: toMoneyString(order.amountPaid),
+    amountRefunded: toMoneyString(order.amountRefunded),
+    balanceDue: balanceDue(order),
+    createdBy: order.createdBy,
+    createdAt: order.createdAt,
+    completedAt: order.completedAt,
   };
 }
 
-export function toOrderDetailDto(o: OrderDetailRow) {
+export function toOrderDetailDto(order: OrderDetailRow) {
   return {
-    id: o.id,
-    orderNumber: o.orderNumber,
-    type: o.type,
-    status: o.status,
-    paymentStatus: o.paymentStatus,
-    table: o.table,
-    customer: o.customer,
-    customerName: o.customerName,
-    customerPhone: o.customerPhone,
-    deliveryAddress: o.deliveryAddress,
-    guestCount: o.guestCount,
-    notes: o.notes,
-    items: o.items.map((i) => ({
-      id: i.id,
-      productId: i.productId,
-      variantId: i.variantId,
-      productName: i.productName,
-      categoryName: i.categoryName,
-      variantName: i.variantName,
-      basePrice: toMoneyString(i.basePrice),
-      addonsPrice: toMoneyString(i.addonsPrice),
-      unitPrice: toMoneyString(i.unitPrice),
-      quantity: i.quantity,
-      lineTotal: toMoneyString(i.lineTotal),
-      isTaxable: i.isTaxable,
-      notes: i.notes,
-      addons: i.addons.map((a) => ({
-        id: a.id,
-        addonId: a.addonId,
-        addonGroupId: a.addonGroupId,
-        addonName: a.addonName,
-        groupName: a.groupName,
-        price: toMoneyString(a.price),
+    id: order.id,
+    orderNumber: order.orderNumber,
+    type: order.type,
+    status: order.status,
+    paymentStatus: order.paymentStatus,
+    table: order.table,
+    customer: order.customer,
+    customerName: order.customerName,
+    customerPhone: order.customerPhone,
+    deliveryAddress: order.deliveryAddress,
+    guestCount: order.guestCount,
+    notes: order.notes,
+    items: order.items.map((orderItem) => ({
+      id: orderItem.id,
+      productId: orderItem.productId,
+      variantId: orderItem.variantId,
+      productName: orderItem.productName,
+      categoryName: orderItem.categoryName,
+      variantName: orderItem.variantName,
+      basePrice: toMoneyString(orderItem.basePrice),
+      addonsPrice: toMoneyString(orderItem.addonsPrice),
+      unitPrice: toMoneyString(orderItem.unitPrice),
+      quantity: orderItem.quantity,
+      lineTotal: toMoneyString(orderItem.lineTotal),
+      isTaxable: orderItem.isTaxable,
+      notes: orderItem.notes,
+      addons: orderItem.addons.map((orderItemAddon) => ({
+        id: orderItemAddon.id,
+        addonId: orderItemAddon.addonId,
+        addonGroupId: orderItemAddon.addonGroupId,
+        addonName: orderItemAddon.addonName,
+        groupName: orderItemAddon.groupName,
+        price: toMoneyString(orderItemAddon.price),
       })),
     })),
-    subtotal: toMoneyString(o.subtotal),
-    discountType: o.discountType,
-    discountValue: toNullableMoneyString(o.discountValue),
-    discountAmount: toMoneyString(o.discountAmount),
-    discountReason: o.discountReason,
-    serviceChargeRate: toMoneyString(o.serviceChargeRate),
-    serviceChargeAmount: toMoneyString(o.serviceChargeAmount),
-    taxRate: toMoneyString(o.taxRate),
-    taxAmount: toMoneyString(o.taxAmount),
-    deliveryFee: toMoneyString(o.deliveryFee),
-    total: toMoneyString(o.total),
-    amountPaid: toMoneyString(o.amountPaid),
-    amountRefunded: toMoneyString(o.amountRefunded),
-    balanceDue: balanceDue(o),
-    payments: o.payments.map((p) => ({
-      id: p.id,
-      method: p.method,
-      amount: toMoneyString(p.amount),
-      tenderedAmount: toNullableMoneyString(p.tenderedAmount),
-      changeAmount: toMoneyString(p.changeAmount),
-      reference: p.reference,
-      amountRefunded: toMoneyString(p.amountRefunded),
-      receivedBy: p.receivedBy,
-      createdAt: p.createdAt,
-      refunds: p.refunds.map((r) => ({
-        id: r.id,
-        amount: toMoneyString(r.amount),
-        method: r.method,
-        reason: r.reason,
-        issuedBy: r.issuedBy,
-        createdAt: r.createdAt,
+    subtotal: toMoneyString(order.subtotal),
+    discountType: order.discountType,
+    discountValue: toNullableMoneyString(order.discountValue),
+    discountAmount: toMoneyString(order.discountAmount),
+    discountReason: order.discountReason,
+    serviceChargeRate: toMoneyString(order.serviceChargeRate),
+    serviceChargeAmount: toMoneyString(order.serviceChargeAmount),
+    taxRate: toMoneyString(order.taxRate),
+    taxAmount: toMoneyString(order.taxAmount),
+    deliveryFee: toMoneyString(order.deliveryFee),
+    total: toMoneyString(order.total),
+    amountPaid: toMoneyString(order.amountPaid),
+    amountRefunded: toMoneyString(order.amountRefunded),
+    balanceDue: balanceDue(order),
+    payments: order.payments.map((payment) => ({
+      id: payment.id,
+      method: payment.method,
+      amount: toMoneyString(payment.amount),
+      tenderedAmount: toNullableMoneyString(payment.tenderedAmount),
+      changeAmount: toMoneyString(payment.changeAmount),
+      reference: payment.reference,
+      amountRefunded: toMoneyString(payment.amountRefunded),
+      receivedBy: payment.receivedBy,
+      createdAt: payment.createdAt,
+      refunds: payment.refunds.map((refund) => ({
+        id: refund.id,
+        amount: toMoneyString(refund.amount),
+        method: refund.method,
+        reason: refund.reason,
+        issuedBy: refund.issuedBy,
+        createdAt: refund.createdAt,
       })),
     })),
-    statusHistory: o.statusHistory.map((h) => ({
-      id: h.id,
-      fromStatus: h.fromStatus,
-      toStatus: h.toStatus,
-      note: h.note,
-      changedBy: h.changedBy,
-      createdAt: h.createdAt,
+    statusHistory: order.statusHistory.map((statusChange) => ({
+      id: statusChange.id,
+      fromStatus: statusChange.fromStatus,
+      toStatus: statusChange.toStatus,
+      note: statusChange.note,
+      changedBy: statusChange.changedBy,
+      createdAt: statusChange.createdAt,
     })),
-    createdBy: o.createdBy,
-    cancelledBy: o.cancelledBy,
-    cancelReason: o.cancelReason,
-    mergedIntoId: o.mergedIntoId,
-    receiptPrintCount: o.receiptPrintCount,
-    heldAt: o.heldAt,
-    completedAt: o.completedAt,
-    cancelledAt: o.cancelledAt,
-    createdAt: o.createdAt,
-    updatedAt: o.updatedAt,
+    createdBy: order.createdBy,
+    cancelledBy: order.cancelledBy,
+    cancelReason: order.cancelReason,
+    mergedIntoId: order.mergedIntoId,
+    receiptPrintCount: order.receiptPrintCount,
+    heldAt: order.heldAt,
+    completedAt: order.completedAt,
+    cancelledAt: order.cancelledAt,
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
   };
 }

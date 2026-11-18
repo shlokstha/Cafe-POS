@@ -4,11 +4,11 @@ import { ActiveBadge } from "@/components/common/status-badges";
 import { RowActions } from "@/components/tables";
 import type { Addon } from "../types/addon.types";
 
-interface Handlers {
-  money: (v: string) => string;
-  onEdit: (a: Addon) => void;
-  onArchive: (a: Addon) => void;
-  onRestore: (a: Addon) => void;
+interface AddonColumnsOptions {
+  money: (inputValue: string) => string;
+  onEdit: (addon: Addon) => void;
+  onArchive: (addon: Addon) => void;
+  onRestore: (addon: Addon) => void;
 }
 
 export function addonColumns({
@@ -16,7 +16,7 @@ export function addonColumns({
   onEdit,
   onArchive,
   onRestore,
-}: Handlers): ColumnDef<Addon, unknown>[] {
+}: AddonColumnsOptions): ColumnDef<Addon, unknown>[] {
   return [
     {
       id: "name",
@@ -44,28 +44,28 @@ export function addonColumns({
       header: "",
       enableHiding: false,
       cell: ({ row }) => {
-        const a = row.original;
-        const archived = Boolean(a.archivedAt);
+        const addon = row.original;
+        const archived = Boolean(addon.archivedAt);
         return (
           <RowActions
             items={[
               {
                 label: "Edit",
                 icon: <Pencil className="size-4" />,
-                onSelect: () => onEdit(a),
+                onSelect: () => onEdit(addon),
                 hidden: archived,
               },
               {
                 label: "Archive",
                 icon: <Archive className="size-4" />,
-                onSelect: () => onArchive(a),
+                onSelect: () => onArchive(addon),
                 danger: true,
                 hidden: archived,
               },
               {
                 label: "Restore",
                 icon: <ArchiveRestore className="size-4" />,
-                onSelect: () => onRestore(a),
+                onSelect: () => onRestore(addon),
                 hidden: !archived,
               },
             ]}

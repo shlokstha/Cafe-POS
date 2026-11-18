@@ -18,7 +18,7 @@ interface VariantFormProps {
 export function VariantForm({ id, variant, productId, onSubmit }: VariantFormProps) {
   const { symbol } = useFormatters();
   const lockedProduct = Boolean(variant || productId);
-  const products = useVariantProductOptions();
+  const variantProductOptionsQuery = useVariantProductOptions();
   const form = useForm<VariantFormValues>({
     resolver: zodResolver(variantSchema),
     defaultValues: {
@@ -35,7 +35,7 @@ export function VariantForm({ id, variant, productId, onSubmit }: VariantFormPro
   return (
     <form
       id={id}
-      onSubmit={form.handleSubmit((v) => onSubmit(v, form))}
+      onSubmit={form.handleSubmit((variantFormValues) => onSubmit(variantFormValues, form))}
       className="space-y-4"
       noValidate
     >
@@ -48,10 +48,10 @@ export function VariantForm({ id, variant, productId, onSubmit }: VariantFormPro
         <FormField label="Product" error={errors.productId?.message} required>
           <Select {...form.register("productId")}>
             <option value="">Choose a product…</option>
-            {products.data?.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-                {p.pricingMode === "BASE_PRICE" ? " (uses base price)" : ""}
+            {variantProductOptionsQuery.data?.map((productOption) => (
+              <option key={productOption.id} value={productOption.id}>
+                {productOption.name}
+                {productOption.pricingMode === "BASE_PRICE" ? " (uses base price)" : ""}
               </option>
             ))}
           </Select>

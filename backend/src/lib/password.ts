@@ -1,10 +1,10 @@
 import bcrypt from "bcryptjs";
 
-const COST = 12;
+const PASSWORD_HASH_COST = 12;
 
-export const hashPassword = (plain: string) => bcrypt.hash(plain, COST);
-export const verifyPassword = (plain: string, hash: string) => bcrypt.compare(plain, hash);
+export const hashPassword = (plainPassword: string) => bcrypt.hash(plainPassword, PASSWORD_HASH_COST);
+export const verifyPassword = (plainPassword: string, passwordHash: string) => bcrypt.compare(plainPassword, passwordHash);
 
 // Used to keep login timing similar whether or not the email exists.
-const DUMMY_HASH = bcrypt.hashSync("timing-equalizer-not-a-password", COST);
-export const burnPasswordCheck = (plain: string) => bcrypt.compare(plain, DUMMY_HASH);
+const DUMMY_HASH = bcrypt.hashSync("timing-equalizer-not-a-password", PASSWORD_HASH_COST);
+export const burnPasswordCheck = (plainPassword: string) => bcrypt.compare(plainPassword, DUMMY_HASH);

@@ -47,7 +47,7 @@ interface ProductFormProps {
 export function ProductForm({ id, product, onSubmit }: ProductFormProps) {
   const isNew = !product;
   const { symbol } = useFormatters();
-  const categories = useCategoryOptions();
+  const categoryOptionsQuery = useCategoryOptions();
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema(isNew)),
     defaultValues: {
@@ -63,7 +63,7 @@ export function ProductForm({ id, product, onSubmit }: ProductFormProps) {
       isActive: product?.isActive ?? true,
       displayOrder: product?.displayOrder ?? 0,
       imageUrl: product?.imageUrl ?? null,
-      addonGroupIds: product?.addonGroups.map((g) => g.addonGroupId) ?? [],
+      addonGroupIds: product?.addonGroups.map((attachedAddonGroup) => attachedAddonGroup.addonGroupId) ?? [],
       variants: [],
       defaultVariantIndex: 0,
     },
@@ -75,7 +75,7 @@ export function ProductForm({ id, product, onSubmit }: ProductFormProps) {
   return (
     <form
       id={id}
-      onSubmit={form.handleSubmit((v) => onSubmit(v, form))}
+      onSubmit={form.handleSubmit((formValues) => onSubmit(formValues, form))}
       className="grid gap-6 lg:grid-cols-3"
       noValidate
     >
@@ -103,12 +103,12 @@ export function ProductForm({ id, product, onSubmit }: ProductFormProps) {
               >
                 <Select {...form.register("categoryId")}>
                   <option value="">
-                    {categories.isLoading ? "Loading…" : "Choose a category…"}
+                    {categoryOptionsQuery.isLoading ? "Loading…" : "Choose a category…"}
                   </option>
-                  {categories.data?.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                      {!c.isActive ? " (inactive)" : ""}
+                  {categoryOptionsQuery.data?.map((categoryOption) => (
+                    <option key={categoryOption.id} value={categoryOption.id}>
+                      {categoryOption.name}
+                      {!categoryOption.isActive ? " (inactive)" : ""}
                     </option>
                   ))}
                 </Select>
@@ -126,25 +126,25 @@ export function ProductForm({ id, product, onSubmit }: ProductFormProps) {
             <fieldset>
               <legend className="mb-2 text-sm font-medium text-stone-700">Pricing mode</legend>
               <div className="grid gap-3 sm:grid-cols-2">
-                {PRICING_OPTIONS.map((o) => (
+                {PRICING_OPTIONS.map((pricingModeOption) => (
                   <label
-                    key={o.value}
+                    key={pricingModeOption.value}
                     className={cn(
                       "flex cursor-pointer gap-3 rounded-lg border p-3",
-                      pricingMode === o.value
+                      pricingMode === pricingModeOption.value
                         ? "border-brand-600 bg-brand-50/50 ring-brand-600 ring-1"
                         : "border-stone-200 hover:bg-stone-50",
                     )}
                   >
                     <input
                       type="radio"
-                      value={o.value}
+                      value={pricingModeOption.value}
                       className="accent-brand-600 mt-1 size-4"
                       {...form.register("pricingMode")}
                     />
                     <span>
-                      <span className="block text-sm font-medium text-stone-900">{o.title}</span>
-                      <span className="block text-sm text-stone-500">{o.description}</span>
+                      <span className="block text-sm font-medium text-stone-900">{pricingModeOption.title}</span>
+                      <span className="block text-sm text-stone-500">{pricingModeOption.description}</span>
                     </span>
                   </label>
                 ))}
@@ -266,16 +266,16 @@ export function ProductForm({ id, product, onSubmit }: ProductFormProps) {
                 name="availableOrderTypes"
                 render={({ field }) => (
                   <div className="space-y-2">
-                    {ORDER_TYPES.map((t) => (
+                    {ORDER_TYPES.map((orderType) => (
                       <Checkbox
-                        key={t}
-                        label={ORDER_TYPE_LABEL[t]}
-                        checked={field.value.includes(t)}
-                        onChange={(e) =>
+                        key={orderType}
+                        label={ORDER_TYPE_LABEL[orderType]}
+                        checked={field.value.includes(orderType)}
+                        onChange={(event) =>
                           field.onChange(
-                            e.target.checked
-                              ? ORDER_TYPES.filter((x) => x === t || field.value.includes(x))
-                              : field.value.filter((x) => x !== t),
+                            event.target.checked
+                              ? ORDER_TYPES.filter((selectedOrderType) => selectedOrderType === orderType || field.value.includes(selectedOrderType))
+                              : field.value.filter((selectedOrderType) => selectedOrderType !== orderType),
                           )
                         }
                       />

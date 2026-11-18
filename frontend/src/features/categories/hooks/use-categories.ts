@@ -7,10 +7,10 @@ import type {
   MoveProductsPayload,
 } from "../types/category.types";
 
-export function useCategories(params: CategoryQueryParams) {
+export function useCategories(categoryQueryParams: CategoryQueryParams) {
   return useQuery({
-    queryKey: categoryKeys.list(params),
-    queryFn: ({ signal }) => categoryApi.list(params, signal),
+    queryKey: categoryKeys.list(categoryQueryParams),
+    queryFn: ({ signal }) => categoryApi.list(categoryQueryParams, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -25,68 +25,68 @@ export function useCategoryOptions() {
 
 /** Category changes affect product lists and the POS catalog, so those caches are refreshed too. */
 function useInvalidateMenu() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return () => {
-    void qc.invalidateQueries({ queryKey: categoryKeys.all });
-    void qc.invalidateQueries({ queryKey: ["products"] });
+    void queryClient.invalidateQueries({ queryKey: categoryKeys.all });
+    void queryClient.invalidateQueries({ queryKey: ["products"] });
   };
 }
 
 export function useCreateCategory() {
-  const invalidate = useInvalidateMenu();
+  const invalidateMenuQueries = useInvalidateMenu();
   return useMutation({
     mutationFn: (body: CategoryPayload) => categoryApi.create(body),
     meta: { skipErrorToast: true },
-    onSuccess: (c) => {
-      toast.success(`Category "${c.name}" created`);
-      invalidate();
+    onSuccess: (category) => {
+      toast.success(`Category "${category.name}" created`);
+      invalidateMenuQueries();
     },
   });
 }
 
 export function useUpdateCategory() {
-  const invalidate = useInvalidateMenu();
+  const invalidateMenuQueries = useInvalidateMenu();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: Partial<CategoryPayload> }) =>
       categoryApi.update(id, body),
     meta: { skipErrorToast: true },
-    onSuccess: (c) => {
-      toast.success(`Category "${c.name}" updated`);
-      invalidate();
+    onSuccess: (category) => {
+      toast.success(`Category "${category.name}" updated`);
+      invalidateMenuQueries();
     },
   });
 }
 
 export function useArchiveCategory() {
-  const invalidate = useInvalidateMenu();
+  const invalidateMenuQueries = useInvalidateMenu();
   return useMutation({
     mutationFn: categoryApi.archive,
-    onSuccess: (c) => {
-      toast.success(`Category "${c.name}" archived`);
-      invalidate();
+    onSuccess: (category) => {
+      toast.success(`Category "${category.name}" archived`);
+      invalidateMenuQueries();
     },
   });
 }
 
 export function useRestoreCategory() {
-  const invalidate = useInvalidateMenu();
+  const invalidateMenuQueries = useInvalidateMenu();
   return useMutation({
     mutationFn: categoryApi.restore,
-    onSuccess: (c) => {
-      toast.success(`Category "${c.name}" restored`);
-      invalidate();
+    onSuccess: (category) => {
+      toast.success(`Category "${category.name}" restored`);
+      invalidateMenuQueries();
     },
   });
 }
 
 export function useMoveProducts() {
-  const invalidate = useInvalidateMenu();
+  const invalidateMenuQueries = useInvalidateMenu();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: MoveProductsPayload }) =>
       categoryApi.moveProducts(id, body),
-    onSuccess: (r) => {
-      toast.success(`${r.moved} product(s) moved`);
-      invalidate();
+    onSuccess: (moveResult) => {
+      toast.success(`${moveResult.moved} product(s) moved`);
+      invalidateMenuQueries();
     },
   });
 }

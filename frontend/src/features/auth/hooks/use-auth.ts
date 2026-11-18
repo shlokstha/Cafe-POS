@@ -3,48 +3,48 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { authApi, authKeys } from "../api/auth-api";
 import type { Permission, SessionUser } from "../types/auth.types";
 
-export function resetSession(qc: QueryClient, user: SessionUser | null) {
-  qc.setQueryData(authKeys.me(), user);
-  qc.removeQueries({ predicate: (q) => q.queryKey[0] !== authKeys.all[0] });
+export function resetSession(queryClient: QueryClient, user: SessionUser | null) {
+  queryClient.setQueryData(authKeys.me(), user);
+  queryClient.removeQueries({ predicate: (cachedQuery) => cachedQuery.queryKey[0] !== authKeys.all[0] });
 }
 
 export function useAuth() {
-  const query = useQuery({
+  const sessionQuery = useQuery({
     queryKey: authKeys.me(),
     queryFn: authApi.me,
     staleTime: 5 * 60_000,
     retry: false,
   });
-  const user = query.data ?? null;
+  const user = sessionQuery.data ?? null;
   const can = useCallback(
     (permission: Permission) => Boolean(user?.permissions.includes(permission)),
     [user],
   );
-  return { user, isLoading: query.isLoading, error: query.error, can };
+  return { user, isLoading: sessionQuery.isLoading, error: sessionQuery.error, can };
 }
 
 export function useLogin() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: authApi.login,
     meta: { skipErrorToast: true },
-    onSuccess: (user) => resetSession(qc, user),
+    onSuccess: (user) => resetSession(queryClient, user),
   });
 }
 
 export function useLogout() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: authApi.logout,
-    onSettled: () => resetSession(qc, null),
+    onSettled: () => resetSession(queryClient, null),
   });
 }
 
 export function useChangePassword() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: authApi.changePassword,
     meta: { skipErrorToast: true },
-    onSuccess: (user) => qc.setQueryData(authKeys.me(), user),
+    onSuccess: (user) => queryClient.setQueryData(authKeys.me(), user),
   });
 }

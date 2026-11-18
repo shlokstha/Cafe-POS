@@ -4,7 +4,7 @@ import { floorApi, floorKeys, tableApi, tableKeys } from "../api/table-api";
 import type { FloorPayload, TablePayload, TableQueryParams } from "../types/table.types";
 
 export function useSaveFloor() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (
       payload: { id: string; body: Partial<FloorPayload> } | { id?: undefined; body: FloorPayload },
@@ -15,22 +15,22 @@ export function useSaveFloor() {
     meta: { skipErrorToast: true },
     onSuccess: (floor, { id }) => {
       toast.success(id ? `Floor ${floor.name} updated` : `Floor ${floor.name} created`);
-      void qc.invalidateQueries({ queryKey: floorKeys.all });
-      void qc.invalidateQueries({ queryKey: tableKeys.all });
+      void queryClient.invalidateQueries({ queryKey: floorKeys.all });
+      void queryClient.invalidateQueries({ queryKey: tableKeys.all });
     },
   });
 }
 
-export function useTables(params: TableQueryParams) {
+export function useTables(queryParams: TableQueryParams) {
   return useQuery({
-    queryKey: tableKeys.list(params),
-    queryFn: ({ signal }) => tableApi.list(params, signal),
+    queryKey: tableKeys.list(queryParams),
+    queryFn: ({ signal }) => tableApi.list(queryParams, signal),
     placeholderData: keepPreviousData,
   });
 }
 
 /** Live floor occupancy; polled so terminals see each other's changes. */
-export function useFloor(options: { poll?: boolean } = {}) {
+export function useTableOccupancy(options: { poll?: boolean } = {}) {
   return useQuery({
     queryKey: tableKeys.floor(),
     queryFn: tableApi.floor,
@@ -56,28 +56,28 @@ export function useFloors(enabled = true) {
 }
 
 export function useSaveTable() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, body }: { id?: string; body: TablePayload }) =>
       id ? tableApi.update(id, body) : tableApi.create(body),
     meta: { skipErrorToast: true },
-    onSuccess: (t, { id }) => {
-      toast.success(id ? `Table ${t.name} updated` : `Table ${t.name} created`);
-      void qc.invalidateQueries({ queryKey: tableKeys.all });
-      void qc.invalidateQueries({ queryKey: floorKeys.all });
+    onSuccess: (table, { id }) => {
+      toast.success(id ? `Table ${table.name} updated` : `Table ${table.name} created`);
+      void queryClient.invalidateQueries({ queryKey: tableKeys.all });
+      void queryClient.invalidateQueries({ queryKey: floorKeys.all });
     },
   });
 }
 
 export function useToggleTableActive() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
       tableApi.update(id, { isActive }),
-    onSuccess: (t) => {
-      toast.success(`Table ${t.name} ${t.isActive ? "activated" : "deactivated"}`);
-      void qc.invalidateQueries({ queryKey: tableKeys.all });
-      void qc.invalidateQueries({ queryKey: floorKeys.all });
+    onSuccess: (table) => {
+      toast.success(`Table ${table.name} ${table.isActive ? "activated" : "deactivated"}`);
+      void queryClient.invalidateQueries({ queryKey: tableKeys.all });
+      void queryClient.invalidateQueries({ queryKey: floorKeys.all });
     },
   });
 }

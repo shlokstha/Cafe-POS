@@ -11,7 +11,7 @@ export function ArchiveToggle({
     <SegmentedControl<"active" | "archived">
       ariaLabel="View"
       value={archived ? "archived" : "active"}
-      onChange={(v) => onChange(v === "archived")}
+      onChange={(archiveView) => onChange(archiveView === "archived")}
       options={[
         { value: "active", label: "Current" },
         { value: "archived", label: "Archived" },

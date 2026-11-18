@@ -16,39 +16,39 @@ const DEV_OWNER_EMAIL = "owner@cafe.local";
 const DEV_OWNER_PASSWORD = "ChangeMe123!";
 
 async function seedOwner() {
-  const email = (process.env.SEED_OWNER_EMAIL ?? (isProduction ? "" : DEV_OWNER_EMAIL))
+  const ownerEmail = (process.env.SEED_OWNER_EMAIL ?? (isProduction ? "" : DEV_OWNER_EMAIL))
     .trim()
     .toLowerCase();
-  const password = process.env.SEED_OWNER_PASSWORD ?? (isProduction ? "" : DEV_OWNER_PASSWORD);
+  const ownerPassword = process.env.SEED_OWNER_PASSWORD ?? (isProduction ? "" : DEV_OWNER_PASSWORD);
 
-  if (!email || !password) {
+  if (!ownerEmail || !ownerPassword) {
     throw new Error("SEED_OWNER_EMAIL and SEED_OWNER_PASSWORD are required in production.");
   }
   if (
     isProduction &&
-    (password === DEV_OWNER_PASSWORD || password.length < 12 || password.includes("CHANGE_ME"))
+    (ownerPassword === DEV_OWNER_PASSWORD || ownerPassword.length < 12 || ownerPassword.includes("CHANGE_ME"))
   ) {
     throw new Error(
       "Refusing to seed production with a weak or default owner password (min 12 chars).",
     );
   }
 
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) {
-    console.log(`• Owner ${email} already exists — skipped`);
-    return existing;
+  const existingOwner = await prisma.user.findUnique({ where: { email: ownerEmail } });
+  if (existingOwner) {
+    console.log(`• Owner ${ownerEmail} already exists — skipped`);
+    return existingOwner;
   }
   const owner = await prisma.user.create({
     data: {
       name: "Café Owner",
-      email,
+      email: ownerEmail,
       role: "OWNER",
-      passwordHash: await bcrypt.hash(password, 12),
+      passwordHash: await bcrypt.hash(ownerPassword, 12),
       // Production owners must replace the bootstrap password on first sign-in.
       mustChangePassword: isProduction,
     },
   });
-  console.log(`• Created owner ${email}`);
+  console.log(`• Created owner ${ownerEmail}`);
   return owner;
 }
 
@@ -85,16 +85,16 @@ async function seedSettings() {
 
 async function upsertCategory(name: string, displayOrder: number, description?: string) {
   const nameKey = name.toLowerCase();
-  const existing = await prisma.category.findFirst({ where: { nameKey, archivedAt: null } });
-  return existing ?? prisma.category.create({ data: { name, nameKey, displayOrder, description } });
+  const existingCategory = await prisma.category.findFirst({ where: { nameKey, archivedAt: null } });
+  return existingCategory ?? prisma.category.create({ data: { name, nameKey, displayOrder, description } });
 }
 
 async function upsertAddon(name: string, price: string) {
-  const existing = await prisma.addon.findFirst({ where: { name, archivedAt: null } });
-  return existing ?? prisma.addon.create({ data: { name, price } });
+  const existingAddon = await prisma.addon.findFirst({ where: { name, archivedAt: null } });
+  return existingAddon ?? prisma.addon.create({ data: { name, price } });
 }
 
-async function upsertGroup(
+async function upsertAddonGroup(
   name: string,
   rules: {
     selectionType: "SINGLE" | "MULTIPLE";
@@ -104,16 +104,16 @@ async function upsertGroup(
   },
   items: { addonId: string; isDefault?: boolean }[],
 ) {
-  const existing = await prisma.addonGroup.findFirst({ where: { name, archivedAt: null } });
-  if (existing) return existing;
+  const existingAddonGroup = await prisma.addonGroup.findFirst({ where: { name, archivedAt: null } });
+  if (existingAddonGroup) return existingAddonGroup;
   return prisma.addonGroup.create({
     data: {
       name,
       ...rules,
       items: {
-        create: items.map((i, displayOrder) => ({
-          addonId: i.addonId,
-          isDefault: i.isDefault ?? false,
+        create: items.map((addonGroupItem, displayOrder) => ({
+          addonId: addonGroupItem.addonId,
+          isDefault: addonGroupItem.isDefault ?? false,
           displayOrder,
         })),
       },
@@ -151,7 +151,7 @@ async function seedMenu() {
   const regularMilk = await upsertAddon("Regular milk", "0.00");
 
   const groups = {
-    milk: await upsertGroup(
+    milk: await upsertAddonGroup(
       "Milk choice",
       { selectionType: "SINGLE", isRequired: true, minSelections: 1, maxSelections: 1 },
       [
@@ -161,7 +161,7 @@ async function seedMenu() {
         { addonId: soy.id },
       ],
     ),
-    extras: await upsertGroup(
+    extras: await upsertAddonGroup(
       "Coffee extras",
       { selectionType: "MULTIPLE", isRequired: false, minSelections: 0, maxSelections: 3 },
       [
@@ -171,17 +171,17 @@ async function seedMenu() {
         { addonId: hazelnut.id },
       ],
     ),
-    toppings: await upsertGroup(
+    toppings: await upsertAddonGroup(
       "Meal add-ons",
       { selectionType: "MULTIPLE", isRequired: false, minSelections: 0, maxSelections: null },
       [{ addonId: cheese.id }, { addonId: egg.id }, { addonId: avocado.id }],
     ),
   };
 
-  const sizes = (s: string, m: string, l: string) => [
-    { name: "Small", price: s },
-    { name: "Medium", price: m, isDefault: true },
-    { name: "Large", price: l },
+  const createSizeVariants = (smallPrice: string, mediumPrice: string, largePrice: string) => [
+    { name: "Small", price: smallPrice },
+    { name: "Medium", price: mediumPrice, isDefault: true },
+    { name: "Large", price: largePrice },
   ];
 
   const menu: [string, DemoProduct[]][] = [
@@ -193,21 +193,21 @@ async function seedMenu() {
           name: "Americano",
           description: "Espresso with hot water",
           basePrice: "0",
-          variants: sizes("180.00", "220.00", "260.00"),
+          variants: createSizeVariants("180.00", "220.00", "260.00"),
           groups: ["extras"],
         },
         {
           name: "Cappuccino",
           description: "Espresso, steamed milk, foam",
           basePrice: "0",
-          variants: sizes("220.00", "260.00", "300.00"),
+          variants: createSizeVariants("220.00", "260.00", "300.00"),
           groups: ["milk", "extras"],
         },
         {
           name: "Café Latte",
           description: "Espresso with lots of steamed milk",
           basePrice: "0",
-          variants: sizes("230.00", "270.00", "310.00"),
+          variants: createSizeVariants("230.00", "270.00", "310.00"),
           groups: ["milk", "extras"],
         },
         {
@@ -279,76 +279,76 @@ async function seedMenu() {
     ],
   ];
 
-  let created = 0;
+  let createdProductCount = 0;
   for (const [categoryId, products] of menu) {
-    for (const [index, p] of products.entries()) {
-      const exists = await prisma.product.findFirst({ where: { name: p.name, archivedAt: null } });
-      if (exists) continue;
+    for (const [index, demoProduct] of products.entries()) {
+      const existingProduct = await prisma.product.findFirst({ where: { name: demoProduct.name, archivedAt: null } });
+      if (existingProduct) continue;
       await prisma.product.create({
         data: {
-          name: p.name,
-          description: p.description,
+          name: demoProduct.name,
+          description: demoProduct.description,
           categoryId,
-          basePrice: p.basePrice,
-          pricingMode: p.variants ? "VARIANT_REQUIRED" : "BASE_PRICE",
-          isTaxable: p.isTaxable ?? true,
-          availableOrderTypes: p.orderTypes ?? ["DINE_IN", "TAKEAWAY", "DELIVERY"],
+          basePrice: demoProduct.basePrice,
+          pricingMode: demoProduct.variants ? "VARIANT_REQUIRED" : "BASE_PRICE",
+          isTaxable: demoProduct.isTaxable ?? true,
+          availableOrderTypes: demoProduct.orderTypes ?? ["DINE_IN", "TAKEAWAY", "DELIVERY"],
           displayOrder: index,
-          variants: p.variants
+          variants: demoProduct.variants
             ? {
-                create: p.variants.map((v, i) => ({
-                  name: v.name,
-                  price: v.price,
-                  isDefault: v.isDefault ?? false,
-                  displayOrder: i,
+                create: demoProduct.variants.map((variant, variantIndex) => ({
+                  name: variant.name,
+                  price: variant.price,
+                  isDefault: variant.isDefault ?? false,
+                  displayOrder: variantIndex,
                 })),
               }
             : undefined,
-          addonGroups: p.groups
+          addonGroups: demoProduct.groups
             ? {
-                create: p.groups.map((g, i) => ({
-                  addonGroupId: groups[g as keyof typeof groups].id,
-                  displayOrder: i,
+                create: demoProduct.groups.map((addonGroupKey, groupIndex) => ({
+                  addonGroupId: groups[addonGroupKey as keyof typeof groups].id,
+                  displayOrder: groupIndex,
                 })),
               }
             : undefined,
         },
       });
-      created++;
+      createdProductCount++;
     }
   }
-  console.log(`• Menu ready (${created} new products)`);
+  console.log(`• Menu ready (${createdProductCount} new products)`);
 }
 
 async function seedTables() {
   const tables = [
-    ...Array.from({ length: 6 }, (_, i) => ({
-      name: `T${i + 1}`,
+    ...Array.from({ length: 6 }, (_, tableIndex) => ({
+      name: `T${tableIndex + 1}`,
       section: "Indoor",
-      capacity: i < 4 ? 2 : 4,
-      sortOrder: i,
+      capacity: tableIndex < 4 ? 2 : 4,
+      sortOrder: tableIndex,
     })),
-    ...Array.from({ length: 4 }, (_, i) => ({
-      name: `C${i + 1}`,
+    ...Array.from({ length: 4 }, (_, tableIndex) => ({
+      name: `C${tableIndex + 1}`,
       section: "Cabin",
       capacity: 4,
-      sortOrder: i,
+      sortOrder: tableIndex,
     })),
-    ...Array.from({ length: 4 }, (_, i) => ({
-      name: `O${i + 1}`,
+    ...Array.from({ length: 4 }, (_, tableIndex) => ({
+      name: `O${tableIndex + 1}`,
       section: "Outside",
       capacity: 4,
-      sortOrder: i,
+      sortOrder: tableIndex,
     })),
   ];
-  for (const t of tables) {
+  for (const table of tables) {
     const floor = await prisma.floor.upsert({
-      where: { nameKey: t.section.toLowerCase() },
+      where: { nameKey: table.section.toLowerCase() },
       update: {},
-      create: { name: t.section, nameKey: t.section.toLowerCase() },
+      create: { name: table.section, nameKey: table.section.toLowerCase() },
     });
     await prisma.restaurantTable.upsert({
-      where: { name: t.name }, update: {}, create: { ...t, section: floor.name },
+      where: { name: table.name }, update: {}, create: { ...table, section: floor.name },
     });
   }
   console.log(`• ${tables.length} tables ready`);
@@ -369,7 +369,7 @@ async function seedExpenseCategories() {
   console.log("• Expense categories ready");
 }
 
-async function main() {
+async function seedDatabase() {
   console.log(`Seeding (${isProduction ? "production" : "development"})…`);
   await seedSettings();
   await seedOwner();
@@ -387,9 +387,9 @@ async function main() {
   }
 }
 
-main()
-  .catch((err) => {
-    console.error("Seed failed:", err instanceof Error ? err.message : err);
+seedDatabase()
+  .catch((seedError) => {
+    console.error("Seed failed:", seedError instanceof Error ? seedError.message : seedError);
     process.exitCode = 1;
   })
   .finally(() => prisma.$disconnect());

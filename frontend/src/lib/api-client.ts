@@ -27,11 +27,11 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     const appError = toAppError(error);
-    const url: string = error?.config?.url ?? "";
+    const requestUrl: string = error?.config?.url ?? "";
     // A 401 from anything but the login/me endpoints means the session ended.
     // There is no token refresh, so this cannot loop.
-    if (appError.status === 401 && !url.startsWith("/auth/login") && !url.startsWith("/auth/me")) {
-      unauthorizedListeners.forEach((l) => l());
+    if (appError.status === 401 && !requestUrl.startsWith("/auth/login") && !requestUrl.startsWith("/auth/me")) {
+      unauthorizedListeners.forEach((listener) => listener());
     }
     return Promise.reject(appError);
   },

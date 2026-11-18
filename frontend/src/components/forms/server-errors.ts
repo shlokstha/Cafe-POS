@@ -7,8 +7,8 @@ export function applyServerErrors<T extends FieldValues>(
   setError: UseFormSetError<T>,
 ) {
   if (!(error instanceof AppError) || !error.fieldErrors.length) return false;
-  for (const fe of error.fieldErrors) {
-    setError(fe.field as Path<T>, { type: "server", message: fe.message });
+  for (const fieldError of error.fieldErrors) {
+    setError(fieldError.field as Path<T>, { type: "server", message: fieldError.message });
   }
   return true;
 }

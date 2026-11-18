@@ -55,18 +55,18 @@ type ExpenseRow = Prisma.ExpenseGetPayload<{ include: typeof expenseInclude }>;
 /** Expense dates are calendar dates stored at UTC midnight. */
 export const toExpenseDate = (day: string) => new Date(`${day}T00:00:00.000Z`);
 
-export function toExpenseDto(e: ExpenseRow) {
+export function toExpenseDto(expense: ExpenseRow) {
   return {
-    id: e.id,
-    category: e.category,
-    description: e.description,
-    amount: toMoneyString(e.amount),
-    expenseDate: e.expenseDate.toISOString().slice(0, 10),
-    paymentMethod: e.paymentMethod,
-    vendor: e.vendor,
-    receiptUrl: e.receiptUrl,
-    createdBy: e.createdBy,
-    createdAt: e.createdAt,
-    updatedAt: e.updatedAt,
+    id: expense.id,
+    category: expense.category,
+    description: expense.description,
+    amount: toMoneyString(expense.amount),
+    expenseDate: expense.expenseDate.toISOString().slice(0, 10),
+    paymentMethod: expense.paymentMethod,
+    vendor: expense.vendor,
+    receiptUrl: expense.receiptUrl,
+    createdBy: expense.createdBy,
+    createdAt: expense.createdAt,
+    updatedAt: expense.updatedAt,
   };
 }

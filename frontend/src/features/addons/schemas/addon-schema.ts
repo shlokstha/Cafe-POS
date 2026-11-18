@@ -27,25 +27,25 @@ export const addonGroupSchema = z
       .array(z.object({ addonId: z.string(), isDefault: z.boolean() }))
       .min(1, "Add at least one add-on"),
   })
-  .superRefine((g, ctx) => {
-    const issue = (path: string, message: string) =>
-      ctx.addIssue({ code: "custom", path: [path], message });
-    const max = g.selectionType === "SINGLE" ? 1 : g.maxSelections;
-    if (Number.isNaN(g.maxSelections)) issue("maxSelections", "Enter a number or leave empty");
-    if (g.isRequired && g.minSelections < 1)
-      issue("minSelections", "Required groups need a minimum of at least 1");
-    if (!g.isRequired && g.minSelections > 0)
-      issue("isRequired", "A minimum above 0 makes the group required");
-    if (max !== null && g.minSelections > max)
-      issue("minSelections", "Minimum cannot exceed maximum");
-    if (new Set(g.items.map((i) => i.addonId)).size !== g.items.length) {
-      issue("items", "Each add-on can appear only once");
+  .superRefine((formValues, validationContext) => {
+    const addGroupValidationIssue = (path: string, message: string) =>
+      validationContext.addIssue({ code: "custom", path: [path], message });
+    const maximumSelections = formValues.selectionType === "SINGLE" ? 1 : formValues.maxSelections;
+    if (Number.isNaN(formValues.maxSelections)) addGroupValidationIssue("maxSelections", "Enter a number or leave empty");
+    if (formValues.isRequired && formValues.minSelections < 1)
+      addGroupValidationIssue("minSelections", "Required groups need a minimum of at least 1");
+    if (!formValues.isRequired && formValues.minSelections > 0)
+      addGroupValidationIssue("isRequired", "A minimum above 0 makes the group required");
+    if (maximumSelections !== null && formValues.minSelections > maximumSelections)
+      addGroupValidationIssue("minSelections", "Minimum cannot exceed maximum");
+    if (new Set(formValues.items.map((addonItem) => addonItem.addonId)).size !== formValues.items.length) {
+      addGroupValidationIssue("items", "Each add-on can appear only once");
     }
-    const defaults = g.items.filter((i) => i.isDefault).length;
-    if (max !== null && defaults > max)
-      issue("items", "More defaults selected than the maximum allows");
-    if (g.items.length > 0 && g.minSelections > g.items.length) {
-      issue("minSelections", "Minimum exceeds the number of add-ons in the group");
+    const defaultAddonCount = formValues.items.filter((addonItem) => addonItem.isDefault).length;
+    if (maximumSelections !== null && defaultAddonCount > maximumSelections)
+      addGroupValidationIssue("items", "More defaults selected than the maximum allows");
+    if (formValues.items.length > 0 && formValues.minSelections > formValues.items.length) {
+      addGroupValidationIssue("minSelections", "Minimum exceeds the number of add-ons in the group");
     }
   });
 export type AddonGroupFormValues = z.infer<typeof addonGroupSchema>;

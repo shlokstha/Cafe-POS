@@ -10,20 +10,20 @@ import type {
 
 /** Add-on changes affect groups, product details and the POS catalog. */
 function useInvalidateAddons() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return () => {
-    void qc.invalidateQueries({ queryKey: addonKeys.all });
-    void qc.invalidateQueries({ queryKey: addonGroupKeys.all });
-    void qc.invalidateQueries({ queryKey: ["products"] });
+    void queryClient.invalidateQueries({ queryKey: addonKeys.all });
+    void queryClient.invalidateQueries({ queryKey: addonGroupKeys.all });
+    void queryClient.invalidateQueries({ queryKey: ["products"] });
   };
 }
 
 // ─── Add-ons ─────────────────────────────────────────────────────────────────
 
-export function useAddons(params: AddonQueryParams) {
+export function useAddons(addonQueryParams: AddonQueryParams) {
   return useQuery({
-    queryKey: addonKeys.list(params),
-    queryFn: ({ signal }) => addonApi.list(params, signal),
+    queryKey: addonKeys.list(addonQueryParams),
+    queryFn: ({ signal }) => addonApi.list(addonQueryParams, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -33,58 +33,58 @@ export function useAddonOptions() {
 }
 
 export function useCreateAddon() {
-  const invalidate = useInvalidateAddons();
+  const invalidateAddonsQueries = useInvalidateAddons();
   return useMutation({
     mutationFn: (body: AddonPayload) => addonApi.create(body),
     meta: { skipErrorToast: true },
-    onSuccess: (a) => {
-      toast.success(`Add-on "${a.name}" created`);
-      invalidate();
+    onSuccess: (addon) => {
+      toast.success(`Add-on "${addon.name}" created`);
+      invalidateAddonsQueries();
     },
   });
 }
 
 export function useUpdateAddon() {
-  const invalidate = useInvalidateAddons();
+  const invalidateAddonsQueries = useInvalidateAddons();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: Partial<AddonPayload> }) =>
       addonApi.update(id, body),
     meta: { skipErrorToast: true },
-    onSuccess: (a) => {
-      toast.success(`Add-on "${a.name}" updated`);
-      invalidate();
+    onSuccess: (addon) => {
+      toast.success(`Add-on "${addon.name}" updated`);
+      invalidateAddonsQueries();
     },
   });
 }
 
 export function useArchiveAddon() {
-  const invalidate = useInvalidateAddons();
+  const invalidateAddonsQueries = useInvalidateAddons();
   return useMutation({
     mutationFn: addonApi.archive,
     onSuccess: () => {
       toast.success("Add-on archived");
-      invalidate();
+      invalidateAddonsQueries();
     },
   });
 }
 
 export function useRestoreAddon() {
-  const invalidate = useInvalidateAddons();
+  const invalidateAddonsQueries = useInvalidateAddons();
   return useMutation({
     mutationFn: addonApi.restore,
-    onSuccess: (a) => {
-      toast.success(`Add-on "${a.name}" restored`);
-      invalidate();
+    onSuccess: (addon) => {
+      toast.success(`Add-on "${addon.name}" restored`);
+      invalidateAddonsQueries();
     },
   });
 }
 
 // ─── Add-on groups ───────────────────────────────────────────────────────────
 
-export function useAddonGroups(params: AddonGroupQueryParams) {
+export function useAddonGroups(addonGroupQueryParams: AddonGroupQueryParams) {
   return useQuery({
-    queryKey: addonGroupKeys.list(params),
-    queryFn: ({ signal }) => addonGroupApi.list(params, signal),
+    queryKey: addonGroupKeys.list(addonGroupQueryParams),
+    queryFn: ({ signal }) => addonGroupApi.list(addonGroupQueryParams, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -106,48 +106,48 @@ export function useAddonGroup(id: string | undefined) {
 }
 
 export function useCreateAddonGroup() {
-  const invalidate = useInvalidateAddons();
+  const invalidateAddonsQueries = useInvalidateAddons();
   return useMutation({
     mutationFn: (body: AddonGroupPayload) => addonGroupApi.create(body),
     meta: { skipErrorToast: true },
-    onSuccess: (g) => {
-      toast.success(`Group "${g.name}" created`);
-      invalidate();
+    onSuccess: (addonGroup) => {
+      toast.success(`Group "${addonGroup.name}" created`);
+      invalidateAddonsQueries();
     },
   });
 }
 
 export function useUpdateAddonGroup() {
-  const invalidate = useInvalidateAddons();
+  const invalidateAddonsQueries = useInvalidateAddons();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: Partial<AddonGroupPayload> }) =>
       addonGroupApi.update(id, body),
     meta: { skipErrorToast: true },
-    onSuccess: (g) => {
-      toast.success(`Group "${g.name}" saved`);
-      invalidate();
+    onSuccess: (addonGroup) => {
+      toast.success(`Group "${addonGroup.name}" saved`);
+      invalidateAddonsQueries();
     },
   });
 }
 
 export function useArchiveAddonGroup() {
-  const invalidate = useInvalidateAddons();
+  const invalidateAddonsQueries = useInvalidateAddons();
   return useMutation({
     mutationFn: addonGroupApi.archive,
     onSuccess: () => {
       toast.success("Add-on group archived");
-      invalidate();
+      invalidateAddonsQueries();
     },
   });
 }
 
 export function useRestoreAddonGroup() {
-  const invalidate = useInvalidateAddons();
+  const invalidateAddonsQueries = useInvalidateAddons();
   return useMutation({
     mutationFn: addonGroupApi.restore,
-    onSuccess: (g) => {
-      toast.success(`Group "${g.name}" restored`);
-      invalidate();
+    onSuccess: (addonGroup) => {
+      toast.success(`Group "${addonGroup.name}" restored`);
+      invalidateAddonsQueries();
     },
   });
 }

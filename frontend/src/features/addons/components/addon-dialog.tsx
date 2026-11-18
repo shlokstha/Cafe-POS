@@ -13,23 +13,23 @@ interface AddonDialogProps {
   onClose: () => void;
 }
 
-export function AddonDialog({ open, addon, onClose }: AddonDialogProps) {
-  const create = useCreateAddon();
-  const update = useUpdateAddon();
-  const pending = create.isPending || update.isPending;
+export function AddonDialog({ open: isAddonDialogOpen, addon, onClose }: AddonDialogProps) {
+  const createAddonMutation = useCreateAddon();
+  const updateAddonMutation = useUpdateAddon();
+  const isSavingAddon = createAddonMutation.isPending || updateAddonMutation.isPending;
   return (
     <Dialog
-      open={open}
+      open={isAddonDialogOpen}
       onClose={onClose}
       title={addon ? "Edit add-on" : "New add-on"}
       size="sm"
-      dismissible={!pending}
+      dismissible={!isSavingAddon}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
+          <Button variant="outline" onClick={onClose} disabled={isSavingAddon}>
             Cancel
           </Button>
-          <Button type="submit" form="addon-form" loading={pending}>
+          <Button type="submit" form="addon-form" loading={isSavingAddon}>
             {addon ? "Save changes" : "Create add-on"}
           </Button>
         </>
@@ -46,8 +46,8 @@ export function AddonDialog({ open, addon, onClose }: AddonDialogProps) {
                 setError("root", { message: (err as Error).message });
             },
           };
-          if (addon) update.mutate({ id: addon.id, body: values }, options);
-          else create.mutate(values, options);
+          if (addon) updateAddonMutation.mutate({ id: addon.id, body: values }, options);
+          else createAddonMutation.mutate(values, options);
         }}
       />
     </Dialog>
@@ -77,7 +77,7 @@ function AddonForm({
   return (
     <form
       id="addon-form"
-      onSubmit={form.handleSubmit((v) => onSubmit(v, form.setError))}
+      onSubmit={form.handleSubmit((addonValues) => onSubmit(addonValues, form.setError))}
       className="space-y-4"
       noValidate
     >

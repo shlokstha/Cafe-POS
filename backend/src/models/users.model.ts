@@ -3,7 +3,7 @@ import { z } from "zod";
 import { listQuerySchema, queryBoolean } from "../lib/validation.js";
 import { passwordPolicy } from "./auth.model.js";
 
-const role = z.enum(["OWNER", "MANAGER", "CASHIER"]);
+const staffRoleSchema = z.enum(["OWNER", "MANAGER", "CASHIER"]);
 
 // ─── Request schemas ─────────────────────────────────────────────────────────
 
@@ -11,7 +11,7 @@ export const userListQuerySchema = listQuerySchema(
   ["name", "email", "role", "createdAt", "lastLoginAt"],
   "name",
 ).extend({
-  role: role.optional(),
+  role: staffRoleSchema.optional(),
   isActive: queryBoolean.optional(),
 });
 export type UserListQuery = z.infer<typeof userListQuerySchema>;
@@ -19,7 +19,7 @@ export type UserListQuery = z.infer<typeof userListQuerySchema>;
 export const createUserSchema = z.object({
   name: z.string().trim().min(2, "Name is required").max(120),
   email: z.email("Enter a valid email").trim().toLowerCase(),
-  role,
+  role: staffRoleSchema,
   password: passwordPolicy,
 });
 export type CreateUserInput = z.infer<typeof createUserSchema>;
@@ -28,11 +28,11 @@ export const updateUserSchema = z
   .object({
     name: z.string().trim().min(2).max(120),
     email: z.email().trim().toLowerCase(),
-    role,
+    role: staffRoleSchema,
     isActive: z.boolean(),
   })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, "Provide at least one field to update");
+  .refine((userChanges) => Object.keys(userChanges).length > 0, "Provide at least one field to update");
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 
 export const resetPasswordSchema = z.object({ temporaryPassword: passwordPolicy });

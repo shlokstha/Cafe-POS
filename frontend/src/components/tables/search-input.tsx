@@ -8,7 +8,7 @@ export function SearchInput({
   className,
 }: {
   value: string;
-  onChange: (v: string) => void;
+  onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
 }) {
@@ -21,7 +21,7 @@ export function SearchInput({
       <Input
         type="search"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
         className="pr-8 pl-9"

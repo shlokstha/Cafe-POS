@@ -3,7 +3,7 @@ import { Info } from "lucide-react";
 import { Skeleton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
-interface KpiCardProps {
+interface DashboardMetricCardProps {
   label: string;
   value: ReactNode;
   definition: string;
@@ -13,7 +13,7 @@ interface KpiCardProps {
   isLoading?: boolean;
 }
 
-export function KpiCard({
+export function DashboardMetricCard({
   label,
   value,
   definition,
@@ -21,7 +21,7 @@ export function KpiCard({
   icon,
   size = "lg",
   isLoading,
-}: KpiCardProps) {
+}: DashboardMetricCardProps) {
   return (
     <div
       className={cn(

@@ -17,10 +17,10 @@ export function useCatalog(orderType: OrderType) {
   });
 }
 
-export function useOrders(params: OrderQueryParams) {
+export function useOrders(queryParams: OrderQueryParams) {
   return useQuery({
-    queryKey: orderKeys.list(params),
-    queryFn: ({ signal }) => orderApi.list(params, signal),
+    queryKey: orderKeys.list(queryParams),
+    queryFn: ({ signal }) => orderApi.list(queryParams, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -34,11 +34,11 @@ export function useActiveOrders() {
   });
 }
 
-export function useOrder(id: string | null | undefined) {
+export function useOrder(orderId: string | null | undefined) {
   return useQuery({
-    queryKey: orderKeys.detail(id ?? ""),
-    queryFn: () => orderApi.get(id!),
-    enabled: Boolean(id),
+    queryKey: orderKeys.detail(orderId ?? ""),
+    queryFn: () => orderApi.get(orderId!),
+    enabled: Boolean(orderId),
   });
 }
 
@@ -47,43 +47,43 @@ export function useOrder(id: string | null | undefined) {
  * visible while a new quote loads, so the POS never computes prices itself.
  */
 export function useOrderQuote(payload: QuotePayload | null) {
-  const debounced = useDebouncedValue(payload, 250);
+  const debouncedQuotePayload = useDebouncedValue(payload, 250);
   return useQuery({
-    queryKey: orderKeys.quote(debounced ?? { type: "TAKEAWAY", items: [] }),
-    queryFn: ({ signal }) => orderApi.quote(debounced!, signal),
-    enabled: Boolean(debounced && debounced.items.length),
+    queryKey: orderKeys.quote(debouncedQuotePayload ?? { type: "TAKEAWAY", items: [] }),
+    queryFn: ({ signal }) => orderApi.quote(debouncedQuotePayload!, signal),
+    enabled: Boolean(debouncedQuotePayload && debouncedQuotePayload.items.length),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
     retry: false,
   });
 }
 
-export function useOrderReceipt(id: string | null) {
+export function useOrderReceipt(orderId: string | null) {
   return useQuery({
-    queryKey: orderKeys.receipt(id ?? ""),
-    queryFn: () => orderApi.receipt(id!),
-    enabled: Boolean(id),
+    queryKey: orderKeys.receipt(orderId ?? ""),
+    queryFn: () => orderApi.receipt(orderId!),
+    enabled: Boolean(orderId),
     staleTime: 0,
   });
 }
 
 /** After any order change: store the fresh detail and refresh lists, floor and the active-order rail. */
 function useOrderCacheSync() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return (order: OrderDetail) => {
-    qc.setQueryData(orderKeys.detail(order.id), order);
-    void qc.invalidateQueries({ queryKey: orderKeys.lists() });
-    void qc.invalidateQueries({ queryKey: orderKeys.active() });
-    void qc.invalidateQueries({ queryKey: ["tables"] });
-    void qc.invalidateQueries({ queryKey: ["reports"] });
+    queryClient.setQueryData(orderKeys.detail(order.id), order);
+    void queryClient.invalidateQueries({ queryKey: orderKeys.lists() });
+    void queryClient.invalidateQueries({ queryKey: orderKeys.active() });
+    void queryClient.invalidateQueries({ queryKey: ["tables"] });
+    void queryClient.invalidateQueries({ queryKey: ["reports"] });
   };
 }
 
 export function useCreateOrder() {
-  const sync = useOrderCacheSync();
+  const syncOrderCache = useOrderCacheSync();
   return useMutation({
     mutationFn: (payload: CreateOrderPayload) => orderApi.create(payload),
-    onSuccess: sync,
+    onSuccess: syncOrderCache,
   });
 }
 
@@ -91,23 +91,23 @@ export function useCreateOrder() {
  * Generic order mutation: `fn` calls one of the order endpoints and returns the updated order.
  * Keeps every action (hold, resume, items, discount…) consistent in how caches update.
  */
-export function useOrderMutation<TVars>(
-  fn: (vars: TVars) => Promise<OrderDetail>,
+export function useOrderMutation<TMutationVariables>(
+  mutateOrder: (mutationVariables: TMutationVariables) => Promise<OrderDetail>,
   options: { silent?: boolean } = {},
 ) {
-  const sync = useOrderCacheSync();
+  const syncOrderCache = useOrderCacheSync();
   return useMutation({
-    mutationFn: fn,
+    mutationFn: mutateOrder,
     meta: options.silent ? { skipErrorToast: true } : undefined,
-    onSuccess: sync,
+    onSuccess: syncOrderCache,
   });
 }
 
 export function useRecordPrint() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: orderApi.recordPrint,
-    onSuccess: (_r, id) => void qc.invalidateQueries({ queryKey: orderKeys.detail(id) }),
+    onSuccess: (_printResult, orderId) => void queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) }),
   });
 }
 

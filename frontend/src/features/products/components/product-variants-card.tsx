@@ -22,19 +22,19 @@ export function ProductVariantsCard({
   pricingMode: PricingMode;
 }) {
   const { money } = useFormatters();
-  const query = useVariants({
+  const variantsQuery = useVariants({
     page: 1,
     limit: 100,
     productId,
     sortBy: "displayOrder",
     sortOrder: "asc",
   });
-  const setDefault = useSetDefaultVariant();
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editing, setEditing] = useState<Variant | null>(null);
-  const [archiving, setArchiving] = useState<Variant | null>(null);
+  const setDefaultVariantMutation = useSetDefaultVariant();
+  const [isVariantDialogOpen, setVariantDialogOpen] = useState(false);
+  const [editingVariant, setEditingVariant] = useState<Variant | null>(null);
+  const [variantToArchive, setVariantToArchive] = useState<Variant | null>(null);
 
-  const variants = query.data?.items ?? [];
+  const variants = variantsQuery.data?.items ?? [];
 
   return (
     <Card>
@@ -50,8 +50,8 @@ export function ProductVariantsCard({
             size="sm"
             variant="outline"
             onClick={() => {
-              setEditing(null);
-              setDialogOpen(true);
+              setEditingVariant(null);
+              setVariantDialogOpen(true);
             }}
           >
             <Plus className="size-4" />
@@ -60,13 +60,13 @@ export function ProductVariantsCard({
         }
       />
       <CardBody className="p-0">
-        {query.isLoading ? (
+        {variantsQuery.isLoading ? (
           <div className="space-y-2 p-5">
             <Skeleton className="h-8 w-full" />
             <Skeleton className="h-8 w-full" />
           </div>
-        ) : query.error ? (
-          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+        ) : variantsQuery.error ? (
+          <ErrorState error={variantsQuery.error} onRetry={() => void variantsQuery.refetch()} />
         ) : variants.length === 0 ? (
           <EmptyState
             title="No variants"
@@ -74,23 +74,23 @@ export function ProductVariantsCard({
           />
         ) : (
           <ul className="divide-y divide-stone-100">
-            {variants.map((v) => (
-              <li key={v.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+            {variants.map((variant) => (
+              <li key={variant.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 font-medium">
-                    {v.name}
-                    {v.isDefault && <Badge tone="brand">Default</Badge>}
+                    {variant.name}
+                    {variant.isDefault && <Badge tone="brand">Default</Badge>}
                   </p>
-                  <p className="text-sm text-stone-500 tabular-nums">{money(v.price)}</p>
+                  <p className="text-sm text-stone-500 tabular-nums">{money(variant.price)}</p>
                 </div>
-                <ActiveBadge active={v.isActive} />
+                <ActiveBadge active={variant.isActive} />
                 <div className="flex gap-1">
-                  {!v.isDefault && (
+                  {!variant.isDefault && (
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setDefault.mutate(v.id)}
-                      disabled={setDefault.isPending}
+                      onClick={() => setDefaultVariantMutation.mutate(variant.id)}
+                      disabled={setDefaultVariantMutation.isPending}
                     >
                       <Star className="size-4" />
                       Default
@@ -99,10 +99,10 @@ export function ProductVariantsCard({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Edit ${v.name}`}
+                    aria-label={`Edit ${variant.name}`}
                     onClick={() => {
-                      setEditing(v);
-                      setDialogOpen(true);
+                      setEditingVariant(variant);
+                      setVariantDialogOpen(true);
                     }}
                   >
                     <Pencil className="size-4" />
@@ -110,9 +110,9 @@ export function ProductVariantsCard({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Archive ${v.name}`}
+                    aria-label={`Archive ${variant.name}`}
                     className="text-red-600"
-                    onClick={() => setArchiving(v)}
+                    onClick={() => setVariantToArchive(variant)}
                   >
                     <Archive className="size-4" />
                   </Button>
@@ -123,12 +123,12 @@ export function ProductVariantsCard({
         )}
       </CardBody>
       <VariantDialog
-        open={dialogOpen}
-        variant={editing}
+        open={isVariantDialogOpen}
+        variant={editingVariant}
         productId={productId}
-        onClose={() => setDialogOpen(false)}
+        onClose={() => setVariantDialogOpen(false)}
       />
-      <ArchiveVariantDialog variant={archiving} onClose={() => setArchiving(null)} />
+      <ArchiveVariantDialog variant={variantToArchive} onClose={() => setVariantToArchive(null)} />
     </Card>
   );
 }

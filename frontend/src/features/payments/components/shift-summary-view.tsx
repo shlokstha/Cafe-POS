@@ -9,10 +9,10 @@ export function ShiftSummaryView({ summary }: { summary: ShiftSummary }) {
   return (
     <div className="space-y-4">
       <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <Stat label="Opened" value={formatDateTime(shift.openedAt, timeZone)} />
-        <Stat label="Opening cash" value={money(shift.openingCash)} />
-        <Stat label="Orders completed" value={String(summary.ordersCompleted)} />
-        <Stat label="Expected cash" value={money(summary.expectedCash)} strong />
+        <ShiftSummaryStat label="Opened" value={formatDateTime(shift.openedAt, timeZone)} />
+        <ShiftSummaryStat label="Opening cash" value={money(shift.openingCash)} />
+        <ShiftSummaryStat label="Orders completed" value={String(summary.ordersCompleted)} />
+        <ShiftSummaryStat label="Expected cash" value={money(summary.expectedCash)} strong />
       </dl>
       <div className="overflow-x-auto rounded-lg border border-stone-200">
         <table className="w-full text-sm">
@@ -37,13 +37,13 @@ export function ShiftSummaryView({ summary }: { summary: ShiftSummary }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100 tabular-nums">
-            {summary.byMethod.map((m) => (
-              <tr key={m.method}>
-                <td className="px-3 py-2">{PAYMENT_METHOD_LABEL[m.method]}</td>
-                <td className="px-3 py-2 text-right">{m.paymentCount}</td>
-                <td className="px-3 py-2 text-right">{money(m.collected)}</td>
-                <td className="px-3 py-2 text-right">{money(m.refunded)}</td>
-                <td className="px-3 py-2 text-right font-medium">{money(m.net)}</td>
+            {summary.byMethod.map((methodSummary) => (
+              <tr key={methodSummary.method}>
+                <td className="px-3 py-2">{PAYMENT_METHOD_LABEL[methodSummary.method]}</td>
+                <td className="px-3 py-2 text-right">{methodSummary.paymentCount}</td>
+                <td className="px-3 py-2 text-right">{money(methodSummary.collected)}</td>
+                <td className="px-3 py-2 text-right">{money(methodSummary.refunded)}</td>
+                <td className="px-3 py-2 text-right font-medium">{money(methodSummary.net)}</td>
               </tr>
             ))}
           </tbody>
@@ -64,16 +64,16 @@ export function ShiftSummaryView({ summary }: { summary: ShiftSummary }) {
       </p>
       {shift.status === "CLOSED" && (
         <dl className="grid grid-cols-3 gap-3 text-sm">
-          <Stat label="Counted" value={money(shift.closingCash)} />
-          <Stat label="Expected" value={money(shift.expectedCash)} />
-          <Stat label="Variance" value={money(shift.variance)} strong />
+          <ShiftSummaryStat label="Counted" value={money(shift.closingCash)} />
+          <ShiftSummaryStat label="Expected" value={money(shift.expectedCash)} />
+          <ShiftSummaryStat label="Variance" value={money(shift.variance)} strong />
         </dl>
       )}
     </div>
   );
 }
 
-function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function ShiftSummaryStat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="rounded-lg bg-stone-50 px-3 py-2">
       <dt className="text-xs text-stone-500">{label}</dt>

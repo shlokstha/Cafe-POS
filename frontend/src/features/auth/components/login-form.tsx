@@ -28,15 +28,15 @@ const IconInput = forwardRef<
 IconInput.displayName = "IconInput";
 
 export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
-  const login = useLogin();
+  const loginMutation = useLogin();
   const [showPassword, setShowPassword] = useState(false);
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "" },
   });
 
-  const submit = form.handleSubmit((values) =>
-    login.mutate(values, {
+  const handleLoginSubmit = form.handleSubmit((values) =>
+    loginMutation.mutate(values, {
       onSuccess,
       onError: (err) => {
         if (!applyServerErrors(err, form.setError)) form.setError("root", { message: err.message });
@@ -45,7 +45,7 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
   );
 
   return (
-    <form onSubmit={submit} className="space-y-4" noValidate>
+    <form onSubmit={handleLoginSubmit} className="space-y-4" noValidate>
       {form.formState.errors.root && (
         <div
           role="alert"
@@ -73,7 +73,7 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
           trailing={
             <button
               type="button"
-              onClick={() => setShowPassword((v) => !v)}
+              onClick={() => setShowPassword((wasPasswordVisible) => !wasPasswordVisible)}
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
               className="rounded-md p-2 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
@@ -89,7 +89,7 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
         size="lg"
         variant="secondary"
         className="group w-full"
-        loading={login.isPending}
+        loading={loginMutation.isPending}
       >
         Login
         <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />

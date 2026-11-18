@@ -1,13 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import type { Request, Response } from "express";
-import { prisma, type Tx } from "../db.js";
+import { prisma, type TransactionClient } from "../db.js";
 import { audit } from "../lib/audit.js";
 import { assertFloorAssignment } from "../lib/floors.js";
 import {
   ApiError,
-  sendCreated,
-  sendPage,
-  sendSuccess,
+  sendCreatedResponse,
+  sendPaginatedResponse,
+  sendSuccessResponse,
   validBody,
   validParams,
   validQuery,
@@ -16,107 +16,107 @@ import {
 import { paginate } from "../lib/validation.js";
 import {
   toTableDto,
-  withActiveOrder as include,
+  withActiveOrder as tableRelations,
   type CreateTableInput,
   type TableListQuery,
   type UpdateTableInput,
 } from "../models/tables.model.js";
 
-async function assertUniqueName(tx: Tx, name: string, excludeId?: string) {
-  const clash = await tx.restaurantTable.findFirst({
+async function assertUniqueTableName(transaction: TransactionClient, name: string, excludeId?: string) {
+  const conflictingTable = await transaction.restaurantTable.findFirst({
     where: {
       name: { equals: name, mode: "insensitive" },
       ...(excludeId ? { id: { not: excludeId } } : {}),
     },
   });
-  if (clash) {
+  if (conflictingTable) {
     throw ApiError.conflict("A table with this name already exists", [
       { field: "name", message: "Must be unique" },
     ]);
   }
 }
 
-export async function list(req: Request, res: Response) {
-  const query = validQuery<TableListQuery>(req);
+export async function listTables(request: Request, response: Response) {
+  const tableQuery = validQuery<TableListQuery>(request);
   const where: Prisma.RestaurantTableWhereInput = {
-    ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
-    ...(query.section ? { section: query.section } : {}),
-    ...(query.search
+    ...(tableQuery.isActive !== undefined ? { isActive: tableQuery.isActive } : {}),
+    ...(tableQuery.section ? { section: tableQuery.section } : {}),
+    ...(tableQuery.search
       ? {
           OR: [
-            { name: { contains: query.search, mode: "insensitive" } },
-            { section: { contains: query.search, mode: "insensitive" } },
+            { name: { contains: tableQuery.search, mode: "insensitive" } },
+            { section: { contains: tableQuery.search, mode: "insensitive" } },
           ],
         }
       : {}),
   };
-  const [rows, total] = await prisma.$transaction([
+  const [matchingTables, total] = await prisma.$transaction([
     prisma.restaurantTable.findMany({
       where,
-      include,
-      orderBy: [{ [query.sortBy]: query.sortOrder }, { name: "asc" }],
-      ...paginate(query),
+      include: tableRelations,
+      orderBy: [{ [tableQuery.sortBy]: tableQuery.sortOrder }, { name: "asc" }],
+      ...paginate(tableQuery),
     }),
     prisma.restaurantTable.count({ where }),
   ]);
-  sendPage(res, rows.map(toTableDto), total, query, "Tables retrieved successfully");
+  sendPaginatedResponse(response, matchingTables.map(toTableDto), total, tableQuery, "Tables retrieved successfully");
 }
 
 /** Floor view for the POS: every active table with its occupancy. */
-export async function floor(_req: Request, res: Response) {
-  const rows = await prisma.restaurantTable.findMany({
+export async function getTableFloorView(_request: Request, response: Response) {
+  const activeTables = await prisma.restaurantTable.findMany({
     where: { isActive: true, OR: [{ section: null }, { floor: { isActive: true } }] },
-    include,
+    include: tableRelations,
     orderBy: [{ section: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
   });
-  sendSuccess(res, rows.map(toTableDto), "Floor retrieved");
+  sendSuccessResponse(response, activeTables.map(toTableDto), "Floor retrieved");
 }
 
-export async function sections(_req: Request, res: Response) {
-  const rows = await prisma.restaurantTable.findMany({
+export async function listTableSections(_request: Request, response: Response) {
+  const tableSections = await prisma.restaurantTable.findMany({
     where: { section: { not: null } },
     distinct: ["section"],
     select: { section: true },
     orderBy: { section: "asc" },
   });
-  sendSuccess(
-    res,
-    rows.map((r) => r.section as string),
+  sendSuccessResponse(
+    response,
+    tableSections.map((tableSection) => tableSection.section as string),
     "Sections retrieved",
   );
 }
 
-export async function create(req: Request, res: Response) {
-  const input = validBody<CreateTableInput>(req);
-  const table = await prisma.$transaction(async (tx) => {
-    await assertUniqueName(tx, input.name);
-    await assertFloorAssignment(tx, input.section);
-    const row = await tx.restaurantTable.create({ data: input, include });
-    await audit(req, "table.created", "RestaurantTable", row.id, { name: row.name }, tx);
-    return row;
+export async function createTable(request: Request, response: Response) {
+  const input = validBody<CreateTableInput>(request);
+  const table = await prisma.$transaction(async (transaction) => {
+    await assertUniqueTableName(transaction, input.name);
+    await assertFloorAssignment(transaction, input.section);
+    const createdTable = await transaction.restaurantTable.create({ data: input, include: tableRelations });
+    await audit(request, "table.created", "RestaurantTable", createdTable.id, { name: createdTable.name }, transaction);
+    return createdTable;
   });
-  sendCreated(res, toTableDto(table), "Table created");
+  sendCreatedResponse(response, toTableDto(table), "Table created");
 }
 
-export async function update(req: Request, res: Response) {
-  const { id } = validParams<IdParams>(req);
-  const input = validBody<UpdateTableInput>(req);
-  const table = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "RestaurantTable" WHERE "id" = ${id}::uuid FOR UPDATE`;
-    const existing = await tx.restaurantTable.findUnique({ where: { id }, include });
+export async function updateTable(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const input = validBody<UpdateTableInput>(request);
+  const table = await prisma.$transaction(async (transaction) => {
+    await transaction.$queryRaw`SELECT "id" FROM "RestaurantTable" WHERE "id" = ${id}::uuid FOR UPDATE`;
+    const existing = await transaction.restaurantTable.findUnique({ where: { id }, include: tableRelations });
     if (!existing) throw ApiError.notFound("Table");
-    if (input.name) await assertUniqueName(tx, input.name, id);
+    if (input.name) await assertUniqueTableName(transaction, input.name, id);
     if (input.section !== undefined) {
-      await assertFloorAssignment(tx, input.section, input.section === existing.section);
+      await assertFloorAssignment(transaction, input.section, input.section === existing.section);
     }
     if (input.isActive === false && existing.orders.length > 0) {
       throw ApiError.conflict(
         "This table has an active order. Settle or move it before deactivating the table.",
       );
     }
-    const row = await tx.restaurantTable.update({ where: { id }, data: input, include });
-    await audit(req, "table.updated", "RestaurantTable", id, { fields: Object.keys(input) }, tx);
-    return row;
+    const updatedTable = await transaction.restaurantTable.update({ where: { id }, data: input, include: tableRelations });
+    await audit(request, "table.updated", "RestaurantTable", id, { fields: Object.keys(input) }, transaction);
+    return updatedTable;
   });
-  sendSuccess(res, toTableDto(table), "Table updated");
+  sendSuccessResponse(response, toTableDto(table), "Table updated");
 }

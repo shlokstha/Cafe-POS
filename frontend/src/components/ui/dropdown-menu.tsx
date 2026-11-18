@@ -22,29 +22,29 @@ interface DropdownMenuProps {
 
 export function DropdownMenu({ trigger, items, align = "end" }: DropdownMenuProps) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const visible = items.filter((i) => !i.hidden);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const visibleItems = items.filter((menuItem) => !menuItem.hidden);
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    const handleOutsideMouseDown = (event: MouseEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
+    const handleEscapeKeyDown = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", handleOutsideMouseDown);
+    document.addEventListener("keydown", handleEscapeKeyDown);
     return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", handleOutsideMouseDown);
+      document.removeEventListener("keydown", handleEscapeKeyDown);
     };
   }, [open]);
 
-  if (!visible.length) return null;
+  if (!visibleItems.length) return null;
 
   return (
-    <div ref={ref} className="relative inline-block">
+    <div ref={menuRef} className="relative inline-block">
       {trigger({
-        onClick: () => setOpen((o) => !o),
+        onClick: () => setOpen((wasOpen) => !wasOpen),
         "aria-expanded": open,
         "aria-haspopup": "menu",
       })}
@@ -56,7 +56,7 @@ export function DropdownMenu({ trigger, items, align = "end" }: DropdownMenuProp
             align === "end" ? "right-0" : "left-0",
           )}
         >
-          {visible.map((item) => (
+          {visibleItems.map((item) => (
             <button
               key={item.label}
               type="button"

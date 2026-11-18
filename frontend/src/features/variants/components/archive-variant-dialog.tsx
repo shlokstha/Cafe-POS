@@ -9,7 +9,7 @@ export function ArchiveVariantDialog({
   variant: Variant | null;
   onClose: () => void;
 }) {
-  const archive = useArchiveVariant();
+  const archiveVariantMutation = useArchiveVariant();
   return (
     <ConfirmDialog
       open={Boolean(variant)}
@@ -21,9 +21,9 @@ export function ArchiveVariantDialog({
         </>
       }
       confirmLabel="Archive"
-      loading={archive.isPending}
+      loading={archiveVariantMutation.isPending}
       onClose={onClose}
-      onConfirm={() => variant && archive.mutate(variant.id, { onSettled: onClose })}
+      onConfirm={() => variant && archiveVariantMutation.mutate(variant.id, { onSettled: onClose })}
     />
   );
 }

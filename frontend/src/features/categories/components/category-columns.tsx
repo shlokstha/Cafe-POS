@@ -5,11 +5,11 @@ import { RowActions } from "@/components/tables";
 import { formatDate } from "@/lib/format";
 import type { Category } from "../types/category.types";
 
-interface Handlers {
-  onEdit: (c: Category) => void;
-  onArchive: (c: Category) => void;
-  onRestore: (c: Category) => void;
-  onMove: (c: Category) => void;
+interface CategoryColumnsOptions {
+  onEdit: (category: Category) => void;
+  onArchive: (category: Category) => void;
+  onRestore: (category: Category) => void;
+  onMove: (category: Category) => void;
 }
 
 export function categoryColumns({
@@ -17,7 +17,7 @@ export function categoryColumns({
   onArchive,
   onRestore,
   onMove,
-}: Handlers): ColumnDef<Category, unknown>[] {
+}: CategoryColumnsOptions): ColumnDef<Category, unknown>[] {
   return [
     {
       id: "name",
@@ -65,34 +65,34 @@ export function categoryColumns({
       header: "",
       enableHiding: false,
       cell: ({ row }) => {
-        const c = row.original;
-        const archived = Boolean(c.archivedAt);
+        const category = row.original;
+        const archived = Boolean(category.archivedAt);
         return (
           <RowActions
             items={[
               {
                 label: "Edit",
                 icon: <Pencil className="size-4" />,
-                onSelect: () => onEdit(c),
+                onSelect: () => onEdit(category),
                 hidden: archived,
               },
               {
                 label: "Move products",
                 icon: <FolderInput className="size-4" />,
-                onSelect: () => onMove(c),
-                hidden: archived || c.productCount === 0,
+                onSelect: () => onMove(category),
+                hidden: archived || category.productCount === 0,
               },
               {
                 label: "Archive",
                 icon: <Archive className="size-4" />,
-                onSelect: () => onArchive(c),
+                onSelect: () => onArchive(category),
                 danger: true,
                 hidden: archived,
               },
               {
                 label: "Restore",
                 icon: <ArchiveRestore className="size-4" />,
-                onSelect: () => onRestore(c),
+                onSelect: () => onRestore(category),
                 hidden: !archived,
               },
             ]}

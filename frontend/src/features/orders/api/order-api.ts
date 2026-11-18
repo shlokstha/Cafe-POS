@@ -17,49 +17,49 @@ import type {
 export const orderKeys = {
   all: ["orders"] as const,
   lists: () => [...orderKeys.all, "list"] as const,
-  list: (params: OrderQueryParams) => [...orderKeys.lists(), params] as const,
+  list: (queryParams: OrderQueryParams) => [...orderKeys.lists(), queryParams] as const,
   active: () => [...orderKeys.all, "active"] as const,
   details: () => [...orderKeys.all, "detail"] as const,
-  detail: (id: string) => [...orderKeys.details(), id] as const,
-  receipt: (id: string) => [...orderKeys.all, "receipt", id] as const,
+  detail: (orderId: string) => [...orderKeys.details(), orderId] as const,
+  receipt: (orderId: string) => [...orderKeys.all, "receipt", orderId] as const,
   quote: (payload: QuotePayload) => [...orderKeys.all, "quote", payload] as const,
 };
 
 /** The POS catalog lives under the products key so menu edits refresh it. */
 export const catalogKeys = {
   all: ["products", "catalog"] as const,
-  byType: (type: OrderType) => [...catalogKeys.all, type] as const,
+  byType: (orderType: OrderType) => [...catalogKeys.all, orderType] as const,
 };
 
 export const orderApi = {
   catalog: (orderType: OrderType) =>
     getData<CatalogProduct[]>("/products/catalog", { params: { orderType } }),
-  list: (params: OrderQueryParams, signal?: AbortSignal) =>
-    getPage<OrderListItem>("/orders", params, { signal }),
+  list: (queryParams: OrderQueryParams, signal?: AbortSignal) =>
+    getPage<OrderListItem>("/orders", queryParams, { signal }),
   active: () => getData<OrderListItem[]>("/orders/active"),
-  get: (id: string) => getData<OrderDetail>(`/orders/${id}`),
+  get: (orderId: string) => getData<OrderDetail>(`/orders/${orderId}`),
   quote: (payload: QuotePayload, signal?: AbortSignal) =>
     postData<OrderQuote>("/orders/quote", payload, { signal }),
   create: (payload: CreateOrderPayload) => postData<OrderDetail>("/orders", payload),
-  update: (id: string, body: OrderHeaderInput) => patchData<OrderDetail>(`/orders/${id}`, body),
-  addItems: (id: string, items: OrderItemInput[]) =>
-    postData<OrderDetail>(`/orders/${id}/items`, { items }),
-  updateItem: (id: string, itemId: string, body: Omit<OrderItemInput, "productId">) =>
-    patchData<OrderDetail>(`/orders/${id}/items/${itemId}`, body),
-  removeItem: (id: string, itemId: string) =>
-    deleteData<OrderDetail>(`/orders/${id}/items/${itemId}`),
-  setDiscount: (id: string, discount: DiscountInput | null) =>
-    putData<OrderDetail>(`/orders/${id}/discount`, { discount }),
-  hold: (id: string) => postData<OrderDetail>(`/orders/${id}/hold`),
-  resume: (id: string) => postData<OrderDetail>(`/orders/${id}/resume`),
-  complete: (id: string) => postData<OrderDetail>(`/orders/${id}/complete`),
-  cancel: (id: string, reason: string) => postData<OrderDetail>(`/orders/${id}/cancel`, { reason }),
-  transferTable: (id: string, tableId: string) =>
-    postData<OrderDetail>(`/orders/${id}/transfer-table`, { tableId }),
-  merge: (id: string, sourceOrderId: string) =>
-    postData<OrderDetail>(`/orders/${id}/merge`, { sourceOrderId }),
-  moveItems: (id: string, targetOrderId: string, items: { itemId: string; quantity: number }[]) =>
-    postData<OrderDetail>(`/orders/${id}/move-items`, { targetOrderId, items }),
-  receipt: (id: string) => getData<OrderReceipt>(`/orders/${id}/receipt`),
-  recordPrint: (id: string) => postData<{ printCount: number }>(`/orders/${id}/receipt-prints`),
+  update: (orderId: string, headerInput: OrderHeaderInput) => patchData<OrderDetail>(`/orders/${orderId}`, headerInput),
+  addItems: (orderId: string, items: OrderItemInput[]) =>
+    postData<OrderDetail>(`/orders/${orderId}/items`, { items }),
+  updateItem: (orderId: string, itemId: string, itemInput: Omit<OrderItemInput, "productId">) =>
+    patchData<OrderDetail>(`/orders/${orderId}/items/${itemId}`, itemInput),
+  removeItem: (orderId: string, itemId: string) =>
+    deleteData<OrderDetail>(`/orders/${orderId}/items/${itemId}`),
+  setDiscount: (orderId: string, discount: DiscountInput | null) =>
+    putData<OrderDetail>(`/orders/${orderId}/discount`, { discount }),
+  hold: (orderId: string) => postData<OrderDetail>(`/orders/${orderId}/hold`),
+  resume: (orderId: string) => postData<OrderDetail>(`/orders/${orderId}/resume`),
+  complete: (orderId: string) => postData<OrderDetail>(`/orders/${orderId}/complete`),
+  cancel: (orderId: string, reason: string) => postData<OrderDetail>(`/orders/${orderId}/cancel`, { reason }),
+  transferTable: (orderId: string, tableId: string) =>
+    postData<OrderDetail>(`/orders/${orderId}/transfer-table`, { tableId }),
+  merge: (orderId: string, sourceOrderId: string) =>
+    postData<OrderDetail>(`/orders/${orderId}/merge`, { sourceOrderId }),
+  moveItems: (orderId: string, targetOrderId: string, items: { itemId: string; quantity: number }[]) =>
+    postData<OrderDetail>(`/orders/${orderId}/move-items`, { targetOrderId, items }),
+  receipt: (orderId: string) => getData<OrderReceipt>(`/orders/${orderId}/receipt`),
+  recordPrint: (orderId: string) => postData<{ printCount: number }>(`/orders/${orderId}/receipt-prints`),
 };

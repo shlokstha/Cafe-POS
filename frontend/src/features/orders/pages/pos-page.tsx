@@ -21,7 +21,7 @@ import { OrderStatusBadge, PaymentStatusBadge } from "@/components/common/status
 import { Button, DropdownMenu } from "@/components/ui";
 import { useAuth } from "@/features/auth";
 import { useFormatters } from "@/features/settings";
-import { useFloor, type RestaurantTable } from "@/features/tables";
+import { useTableOccupancy, type RestaurantTable } from "@/features/tables";
 import { cn } from "@/lib/cn";
 import type { OrderType } from "@/types/api";
 import { orderApi } from "../api/order-api";
@@ -40,7 +40,7 @@ import {
 import { PaymentDialog } from "../components/pos/payment-dialog";
 import { PosHeader } from "../components/pos/pos-header";
 import { ProductCustomizeDialog } from "../components/pos/product-customize-dialog";
-import { FloorPanel } from "../components/pos/floor-panel";
+import { TableSeatingPanel } from "../components/pos/table-seating-panel";
 import { ProductGrid } from "../components/pos/product-grid";
 import { TablePickerDialog } from "../components/pos/table-picker-dialog";
 import { ReceiptDialog } from "../components/receipt-dialog";
@@ -56,7 +56,7 @@ import {
   type LineCustomization,
 } from "../utils/cart";
 
-type DialogName =
+type PosDialogName =
   | "table"
   | "transfer"
   | "customer"
@@ -86,55 +86,55 @@ export default function PosPage() {
   const orderQuery = useOrder(state.activeOrderId);
   const order = state.activeOrderId ? orderQuery.data : undefined;
   const orderType: OrderType = order?.type ?? state.orderType;
-  const catalog = useCatalog(orderType);
-  const floor = useFloor();
-  const cart = usePosCart(state, dispatch, catalog.data, order);
+  const catalogQuery = useCatalog(orderType);
+  const tableOccupancyQuery = useTableOccupancy();
+  const cart = usePosCart(state, dispatch, catalogQuery.data, order);
 
-  const [dialog, setDialog] = useState<DialogName>(null);
+  const [dialog, setDialog] = useState<PosDialogName>(null);
   const [customizing, setCustomizing] = useState<{
     product: CatalogProduct;
     edit?: EditTarget;
   } | null>(null);
   const [receiptId, setReceiptId] = useState<string | null>(null);
-  const [mobileCart, setMobileCart] = useState(false);
-  const [paid, setPaid] = useState<CompletedPayment | null>(null);
+  const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
+  const [completedPayment, setCompletedPayment] = useState<CompletedPayment | null>(null);
   // Dine-in starts on the table map; picking a table switches to the menu.
   const [view, setView] = useState<"tables" | "menu">(
     initialTableId || searchParams.get("order") ? "menu" : "tables",
   );
 
-  const create = useCreateOrder();
-  const addItems = useOrderMutation((v: { id: string; c: LineCustomization; productId: string }) =>
-    orderApi.addItems(v.id, [{ productId: v.productId, ...v.c }]),
+  const createOrderMutation = useCreateOrder();
+  const addItemsMutation = useOrderMutation((mutationInput: { id: string; customization: LineCustomization; productId: string }) =>
+    orderApi.addItems(mutationInput.id, [{ productId: mutationInput.productId, ...mutationInput.customization }]),
   );
-  const update = useOrderMutation(
-    (v: { id: string; body: Parameters<typeof orderApi.update>[1] }) =>
-      orderApi.update(v.id, v.body),
+  const updateOrderMutation = useOrderMutation(
+    (mutationInput: { id: string; body: Parameters<typeof orderApi.update>[1] }) =>
+      orderApi.update(mutationInput.id, mutationInput.body),
   );
-  const setDiscount = useOrderMutation((v: { id: string; discount: DiscountInput | null }) =>
-    orderApi.setDiscount(v.id, v.discount),
+  const setDiscountMutation = useOrderMutation((mutationInput: { id: string; discount: DiscountInput | null }) =>
+    orderApi.setDiscount(mutationInput.id, mutationInput.discount),
   );
-  const hold = useOrderMutation((id: string) => orderApi.hold(id));
-  const resume = useOrderMutation((id: string) => orderApi.resume(id));
-  const complete = useOrderMutation((id: string) => orderApi.complete(id));
-  const cancel = useOrderMutation((v: { id: string; reason: string }) =>
-    orderApi.cancel(v.id, v.reason),
+  const holdOrderMutation = useOrderMutation((id: string) => orderApi.hold(id));
+  const resumeOrderMutation = useOrderMutation((id: string) => orderApi.resume(id));
+  const completeOrderMutation = useOrderMutation((id: string) => orderApi.complete(id));
+  const cancelOrderMutation = useOrderMutation((mutationInput: { id: string; reason: string }) =>
+    orderApi.cancel(mutationInput.id, mutationInput.reason),
   );
-  const transfer = useOrderMutation((v: { id: string; tableId: string }) =>
-    orderApi.transferTable(v.id, v.tableId),
+  const transferTableMutation = useOrderMutation((mutationInput: { id: string; tableId: string }) =>
+    orderApi.transferTable(mutationInput.id, mutationInput.tableId),
   );
-  const merge = useOrderMutation((v: { id: string; sourceId: string }) =>
-    orderApi.merge(v.id, v.sourceId),
+  const mergeOrderMutation = useOrderMutation((mutationInput: { id: string; sourceId: string }) =>
+    orderApi.merge(mutationInput.id, mutationInput.sourceId),
   );
-  const moveItems = useOrderMutation(
-    (v: { id: string; targetId: string; items: { itemId: string; quantity: number }[] }) =>
-      orderApi.moveItems(v.id, v.targetId, v.items),
+  const moveItemsMutation = useOrderMutation(
+    (mutationInput: { id: string; targetId: string; items: { itemId: string; quantity: number }[] }) =>
+      orderApi.moveItems(mutationInput.id, mutationInput.targetId, mutationInput.items),
   );
 
   // Deep link: /pos?order=<id> opens an existing order.
   useEffect(() => {
-    const id = searchParams.get("order");
-    if (id && id !== state.activeOrderId) openOrder(id);
+    const linkedOrderId = searchParams.get("order");
+    if (linkedOrderId && linkedOrderId !== state.activeOrderId) openOrder(linkedOrderId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
@@ -143,7 +143,7 @@ export default function PosPage() {
     setSearchParams({ order: id }, { replace: true });
   };
 
-  const newOrder = () => {
+  const startNewOrder = () => {
     dispatch({ type: "reset" });
     setView("tables");
     setSearchParams({}, { replace: true });
@@ -166,8 +166,8 @@ export default function PosPage() {
 
   /** A fully paid order leaves the POS: clear the cart, return to tables, confirm with change due. */
   const finishPaidOrder = (paidOrder: OrderDetail, change: string | null) => {
-    newOrder();
-    setPaid({
+    startNewOrder();
+    setCompletedPayment({
       orderId: paidOrder.id,
       orderNumber: paidOrder.orderNumber,
       total: paidOrder.total,
@@ -177,44 +177,44 @@ export default function PosPage() {
 
   const isActive = !order || order.status === "OPEN" || order.status === "HELD";
   const hasPayments = Number(order?.amountPaid ?? 0) > 0;
-  const locked = Boolean(order && (!isActive || hasPayments));
-  const tableName = order?.table?.name ?? floor.data?.find((t) => t.id === state.tableId)?.name;
+  const isCartLocked = Boolean(order && (!isActive || hasPayments));
+  const tableName = order?.table?.name ?? tableOccupancyQuery.data?.find((table) => table.id === state.tableId)?.name;
   const customerLabel = order
     ? (order.customerName ?? order.customer?.name)
     : state.customer?.name || state.customer?.phone;
 
   // ─── Adding / editing items ────────────────────────────────────────────────
 
-  const addToOrder = (product: CatalogProduct, c: LineCustomization) => {
+  const addToOrder = (product: CatalogProduct, customization: LineCustomization) => {
     if (order) {
-      addItems.mutate(
-        { id: order.id, productId: product.id, c },
+      addItemsMutation.mutate(
+        { id: order.id, productId: product.id, customization },
         { onSuccess: () => setCustomizing(null) },
       );
     } else {
       dispatch({
         type: "addLine",
-        line: { productId: product.id, ...c, ...lineLabel(product, c) },
+        line: { productId: product.id, ...customization, ...lineLabel(product, customization) },
       });
       setCustomizing(null);
     }
   };
 
   const pickProduct = (product: CatalogProduct) => {
-    if (locked) return toast.error("This order is locked. Start a new order to add items.");
+    if (isCartLocked) return toast.error("This order is locked. Start a new order to add items.");
     if (needsCustomization(product)) setCustomizing({ product });
     else addToOrder(product, defaultCustomization(product));
   };
 
   const editLine = (key: string) => {
-    const target = cart.editTarget(key);
-    if (target) setCustomizing({ product: target.product, edit: target });
+    const editTarget = cart.editTarget(key);
+    if (editTarget) setCustomizing({ product: editTarget.product, edit: editTarget });
   };
 
   // ─── Saving a draft ────────────────────────────────────────────────────────
 
   /** Checks what the order type needs before creating it; opens the missing step if anything is absent. */
-  const draftReady = () => {
+  const validateDraftForSave = () => {
     if (!state.lines.length) return false;
     if (state.orderType === "DINE_IN" && !state.tableId) {
       setDialog("table");
@@ -233,18 +233,18 @@ export default function PosPage() {
   };
 
   const saveDraft = (mode: "place" | "hold" | "pay") => {
-    if (!draftReady()) return;
-    const c = state.customer;
-    create.mutate(
+    if (!validateDraftForSave()) return;
+    const draftCustomer = state.customer;
+    createOrderMutation.mutate(
       {
         type: state.orderType,
         items: state.lines.map(toItemInput),
         tableId: state.orderType === "DINE_IN" ? state.tableId : null,
         guestCount: state.guestCount,
-        customerId: c?.id ?? null,
-        customerName: c?.name || null,
-        customerPhone: c?.phone || null,
-        deliveryAddress: state.orderType === "DELIVERY" ? c?.address || null : null,
+        customerId: draftCustomer?.id ?? null,
+        customerName: draftCustomer?.name || null,
+        customerPhone: draftCustomer?.phone || null,
+        deliveryAddress: state.orderType === "DELIVERY" ? draftCustomer?.address || null : null,
         ...(state.orderType === "DELIVERY" && state.deliveryFee
           ? { deliveryFee: state.deliveryFee }
           : {}),
@@ -253,22 +253,22 @@ export default function PosPage() {
         hold: mode === "hold",
       },
       {
-        onSuccess: (created) => {
+        onSuccess: (createdOrder) => {
           if (mode === "pay") {
-            openOrder(created.id);
+            openOrder(createdOrder.id);
             setDialog("payment");
           } else {
-            toast.success(`Order ${created.orderNumber} ${mode === "hold" ? "held" : "placed"}`);
-            newOrder();
+            toast.success(`Order ${createdOrder.orderNumber} ${mode === "hold" ? "held" : "placed"}`);
+            startNewOrder();
           }
         },
       },
     );
   };
 
-  const pay = (o: OrderDetail) => {
-    if (Number(o.balanceDue) <= 0 && o.status !== "COMPLETED")
-      complete.mutate(o.id, { onSuccess: (done) => finishPaidOrder(done, null) });
+  const startOrderPayment = (orderToPay: OrderDetail) => {
+    if (Number(orderToPay.balanceDue) <= 0 && orderToPay.status !== "COMPLETED")
+      completeOrderMutation.mutate(orderToPay.id, { onSuccess: (completedOrder) => finishPaidOrder(completedOrder, null) });
     else setDialog("payment");
   };
 
@@ -287,7 +287,7 @@ export default function PosPage() {
           )}
         </div>
         {order && (
-          <Button variant="ghost" size="sm" onClick={newOrder}>
+          <Button variant="ghost" size="sm" onClick={startNewOrder}>
             <FilePlus2 className="size-4" />
             New
           </Button>
@@ -327,7 +327,7 @@ export default function PosPage() {
     : state.discount;
 
   const discountSlot =
-    cart.lines.length > 0 && !locked ? (
+    cart.lines.length > 0 && !isCartLocked ? (
       <button
         type="button"
         onClick={() => setDialog("discount")}
@@ -341,34 +341,34 @@ export default function PosPage() {
     ) : null;
 
   const actions = order ? (
-    <PersistedActions
+    <SavedOrderActions
       order={order}
       isActive={isActive}
       hasPayments={hasPayments}
       canCancel={can("orders:cancel")}
-      busy={hold.isPending || resume.isPending || complete.isPending}
-      onPay={() => pay(order)}
+      busy={holdOrderMutation.isPending || resumeOrderMutation.isPending || completeOrderMutation.isPending}
+      onPay={() => startOrderPayment(order)}
       onHold={() =>
-        hold.mutate(order.id, {
+        holdOrderMutation.mutate(order.id, {
           onSuccess: () => {
             toast.success(`Order ${order.orderNumber} held`);
-            newOrder();
+            startNewOrder();
           },
         })
       }
-      onResume={() => resume.mutate(order.id)}
+      onResume={() => resumeOrderMutation.mutate(order.id)}
       onPrint={() => setReceiptId(order.id)}
       onCancel={() => setDialog("cancel")}
       onMerge={() => setDialog("merge")}
       onMove={() => setDialog("move")}
-      onNew={newOrder}
+      onNew={startNewOrder}
     />
   ) : (
     <div className="grid grid-cols-3 gap-2">
       <Button
         variant="outline"
         size="lg"
-        disabled={!state.lines.length || create.isPending}
+        disabled={!state.lines.length || createOrderMutation.isPending}
         onClick={() => saveDraft("hold")}
       >
         <Pause className="size-4" />
@@ -377,7 +377,7 @@ export default function PosPage() {
       <Button
         variant="secondary"
         size="lg"
-        disabled={!state.lines.length || create.isPending}
+        disabled={!state.lines.length || createOrderMutation.isPending}
         onClick={() => saveDraft("place")}
       >
         <Send className="size-4" />
@@ -387,7 +387,7 @@ export default function PosPage() {
         size="lg"
         variant="success"
         disabled={!state.lines.length}
-        loading={create.isPending}
+        loading={createOrderMutation.isPending}
         onClick={() => saveDraft("pay")}
       >
         <Wallet className="size-4" />
@@ -401,7 +401,7 @@ export default function PosPage() {
       <PosHeader
         orderType={orderType}
         orderTypeLocked={Boolean(order)}
-        onOrderTypeChange={(t) => dispatch({ type: "setOrderType", orderType: t })}
+        onOrderTypeChange={(selectedOrderType) => dispatch({ type: "setOrderType", orderType: selectedOrderType })}
         onShowActive={() => setDialog("active")}
       />
 
@@ -413,32 +413,32 @@ export default function PosPage() {
               aria-label="POS view"
               className="flex gap-1 border-b border-stone-200 bg-white px-4 pt-2"
             >
-              {(["tables", "menu"] as const).map((v) => (
+              {(["tables", "menu"] as const).map((viewOption) => (
                 <button
-                  key={v}
+                  key={viewOption}
                   type="button"
                   role="tab"
-                  aria-selected={view === v}
-                  onClick={() => setView(v)}
+                  aria-selected={view === viewOption}
+                  onClick={() => setView(viewOption)}
                   className={cn(
                     "-mb-px border-b-2 px-4 py-2 text-sm font-semibold",
-                    view === v
+                    view === viewOption
                       ? "border-brand-600 text-brand-700"
                       : "border-transparent text-stone-500 hover:text-stone-800",
                   )}
                 >
-                  {v === "tables" ? "Tables" : "Menu"}
+                  {viewOption === "tables" ? "Tables" : "Menu"}
                 </button>
               ))}
             </div>
           )}
           {orderType === "DINE_IN" && view === "tables" ? (
-            <FloorPanel selectedId={order?.table?.id ?? state.tableId} onSelect={selectTable} />
+            <TableSeatingPanel selectedId={order?.table?.id ?? state.tableId} onSelect={selectTable} />
           ) : (
             <ProductGrid
               orderType={orderType}
               onPick={pickProduct}
-              disabled={locked || addItems.isPending}
+              disabled={isCartLocked || addItemsMutation.isPending}
             />
           )}
         </div>
@@ -446,11 +446,11 @@ export default function PosPage() {
         <aside
           className={cn(
             "flex w-full flex-col border-l border-stone-200 bg-white lg:static lg:flex lg:w-[400px] xl:w-[440px]",
-            mobileCart ? "fixed inset-0 top-[env(safe-area-inset-top)] z-30 flex" : "hidden",
+            isMobileCartOpen ? "fixed inset-0 top-[env(safe-area-inset-top)] z-30 flex" : "hidden",
           )}
         >
           <div className="flex justify-end border-b border-stone-100 px-2 py-1 lg:hidden">
-            <Button variant="ghost" size="sm" onClick={() => setMobileCart(false)}>
+            <Button variant="ghost" size="sm" onClick={() => setIsMobileCartOpen(false)}>
               Back to menu
             </Button>
           </div>
@@ -465,7 +465,7 @@ export default function PosPage() {
               totals={cart.totals}
               totalsLoading={cart.totalsLoading}
               totalsError={cart.totalsError}
-              locked={locked}
+              locked={isCartLocked}
               busyKey={cart.busyKey}
               taxName={settings?.taxName}
               onIncrement={cart.increment}
@@ -480,10 +480,10 @@ export default function PosPage() {
       </div>
 
       {/* Mobile cart toggle */}
-      {!mobileCart && (
+      {!isMobileCartOpen && (
         <div className="border-t border-stone-200 bg-white p-3 lg:hidden">
-          <Button size="lg" className="w-full" onClick={() => setMobileCart(true)}>
-            View order · {cart.lines.reduce((s, l) => s + l.quantity, 0)} item(s)
+          <Button size="lg" className="w-full" onClick={() => setIsMobileCartOpen(true)}>
+            View order · {cart.lines.reduce((totalQuantity, cartLine) => totalQuantity + cartLine.quantity, 0)} item(s)
             {cart.totals ? ` · ${money(cart.totals.total)}` : ""}
           </Button>
         </div>
@@ -493,15 +493,15 @@ export default function PosPage() {
         product={customizing?.product ?? null}
         initial={customizing?.edit?.initial}
         confirmLabel={customizing?.edit ? "Update item" : "Add to order"}
-        pending={addItems.isPending}
+        pending={addItemsMutation.isPending}
         onClose={() => setCustomizing(null)}
-        onConfirm={(c) => {
+        onConfirm={(customization) => {
           if (!customizing) return;
           if (customizing.edit) {
-            void cart.saveEdit(customizing.edit.key, c);
+            void cart.saveEdit(customizing.edit.key, customization);
             setCustomizing(null);
           } else {
-            addToOrder(customizing.product, c);
+            addToOrder(customizing.product, customization);
           }
         }}
       />
@@ -511,8 +511,8 @@ export default function PosPage() {
         selectedId={state.tableId}
         guestCount={state.guestCount}
         onClose={() => setDialog(null)}
-        onSelectFree={(t, guests) =>
-          dispatch({ type: "setTable", tableId: t.id, guestCount: guests })
+        onSelectFree={(table, guests) =>
+          dispatch({ type: "setTable", tableId: table.id, guestCount: guests })
         }
         onOpenOrder={openOrder}
       />
@@ -523,11 +523,11 @@ export default function PosPage() {
         guestCount={order?.guestCount ?? null}
         freeOnly
         onClose={() => setDialog(null)}
-        onSelectFree={(t) =>
+        onSelectFree={(table) =>
           order &&
-          transfer.mutate(
-            { id: order.id, tableId: t.id },
-            { onSuccess: () => toast.success(`Moved to table ${t.name}`) },
+          transferTableMutation.mutate(
+            { id: order.id, tableId: table.id },
+            { onSuccess: () => toast.success(`Moved to table ${table.name}`) },
           )
         }
       />
@@ -546,20 +546,20 @@ export default function PosPage() {
         }
         deliveryFee={order ? order.deliveryFee : state.deliveryFee}
         onClose={() => setDialog(null)}
-        onSave={(customer, fee) => {
+        onSave={(customer, deliveryFee) => {
           if (!order) {
             dispatch({ type: "setCustomer", customer });
-            dispatch({ type: "setDeliveryFee", fee });
+            dispatch({ type: "setDeliveryFee", fee: deliveryFee });
             return;
           }
-          update.mutate({
+          updateOrderMutation.mutate({
             id: order.id,
             body: {
               customerId: customer?.id ?? null,
               customerName: customer?.name || null,
               customerPhone: customer?.phone || null,
               ...(order.type === "DELIVERY" ? { deliveryAddress: customer?.address || null } : {}),
-              ...(order.type === "DELIVERY" && fee && !hasPayments ? { deliveryFee: fee } : {}),
+              ...(order.type === "DELIVERY" && deliveryFee && !hasPayments ? { deliveryFee: deliveryFee } : {}),
             },
           });
         }}
@@ -567,11 +567,11 @@ export default function PosPage() {
       <OrderNotesDialog
         open={dialog === "notes"}
         value={(order ? order.notes : state.notes) ?? ""}
-        pending={update.isPending}
+        pending={updateOrderMutation.isPending}
         onClose={() => setDialog(null)}
         onSave={(notes) => {
           if (order)
-            update.mutate(
+            updateOrderMutation.mutate(
               { id: order.id, body: { notes: notes || null } },
               { onSuccess: () => setDialog(null) },
             );
@@ -584,11 +584,11 @@ export default function PosPage() {
       <DiscountDialog
         open={dialog === "discount"}
         value={discountValue}
-        pending={setDiscount.isPending}
+        pending={setDiscountMutation.isPending}
         onClose={() => setDialog(null)}
         onApply={(discount) => {
           if (order)
-            setDiscount.mutate({ id: order.id, discount }, { onSuccess: () => setDialog(null) });
+            setDiscountMutation.mutate({ id: order.id, discount }, { onSuccess: () => setDialog(null) });
           else {
             dispatch({ type: "setDiscount", discount });
             setDialog(null);
@@ -602,10 +602,10 @@ export default function PosPage() {
         onCompleted={finishPaidOrder}
       />
       <PaymentCompleteDialog
-        result={paid}
-        onClose={() => setPaid(null)}
+        result={completedPayment}
+        onClose={() => setCompletedPayment(null)}
         onPrint={(id) => {
-          setPaid(null);
+          setCompletedPayment(null);
           setReceiptId(id);
         }}
       />
@@ -620,15 +620,15 @@ export default function PosPage() {
           <CancelOrderDialog
             open={dialog === "cancel"}
             orderNumber={order.orderNumber}
-            pending={cancel.isPending}
+            pending={cancelOrderMutation.isPending}
             onClose={() => setDialog(null)}
             onConfirm={(reason) =>
-              cancel.mutate(
+              cancelOrderMutation.mutate(
                 { id: order.id, reason },
                 {
                   onSuccess: () => {
                     toast.success(`Order ${order.orderNumber} cancelled`);
-                    newOrder();
+                    startNewOrder();
                   },
                 },
               )
@@ -637,10 +637,10 @@ export default function PosPage() {
           <MergeOrderDialog
             open={dialog === "merge"}
             order={order}
-            pending={merge.isPending}
+            pending={mergeOrderMutation.isPending}
             onClose={() => setDialog(null)}
             onMerge={(sourceId) =>
-              merge.mutate(
+              mergeOrderMutation.mutate(
                 { id: order.id, sourceId },
                 {
                   onSuccess: () => {
@@ -654,10 +654,10 @@ export default function PosPage() {
           <MoveItemsDialog
             open={dialog === "move"}
             order={order}
-            pending={moveItems.isPending}
+            pending={moveItemsMutation.isPending}
             onClose={() => setDialog(null)}
             onMove={(targetId, items) =>
-              moveItems.mutate(
+              moveItemsMutation.mutate(
                 { id: order.id, targetId, items },
                 {
                   onSuccess: () => {
@@ -706,7 +706,7 @@ function ContextChip({
   );
 }
 
-interface PersistedActionsProps {
+interface SavedOrderActionsProps {
   order: OrderDetail;
   isActive: boolean;
   hasPayments: boolean;
@@ -722,7 +722,7 @@ interface PersistedActionsProps {
   onNew: () => void;
 }
 
-function PersistedActions({
+function SavedOrderActions({
   order,
   isActive,
   hasPayments,
@@ -736,7 +736,7 @@ function PersistedActions({
   onMerge,
   onMove,
   onNew,
-}: PersistedActionsProps) {
+}: SavedOrderActionsProps) {
   const { money } = useFormatters();
   if (!isActive) {
     return (

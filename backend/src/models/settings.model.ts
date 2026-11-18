@@ -1,6 +1,6 @@
 import type { BusinessSetting } from "@prisma/client";
 import { z } from "zod";
-import { prisma, type Db } from "../db.js";
+import { prisma, type DatabaseClient } from "../db.js";
 import { toMoneyString } from "../lib/money.js";
 import {
   assetUrl,
@@ -11,9 +11,9 @@ import {
   percentSchema,
 } from "../lib/validation.js";
 
-const isValidTimeZone = (tz: string) => {
+const isValidTimeZone = (timezone: string) => {
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone });
     return true;
   } catch {
     return false;
@@ -60,42 +60,42 @@ export const updateSettingsSchema = z
   .partial();
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
 
-export function toSettingsDto(s: BusinessSetting) {
+export function toSettingsDto(settings: BusinessSetting) {
   return {
-    businessName: s.businessName,
-    address: s.address,
-    phone: s.phone,
-    email: s.email,
-    taxRegistrationNumber: s.taxRegistrationNumber,
-    logoUrl: s.logoUrl,
-    currency: s.currency,
-    currencySymbol: s.currencySymbol,
-    timezone: s.timezone,
-    dateFormat: s.dateFormat,
-    timeFormat: s.timeFormat,
-    taxEnabled: s.taxEnabled,
-    taxName: s.taxName,
-    taxRate: toMoneyString(s.taxRate),
-    taxOnServiceCharge: s.taxOnServiceCharge,
-    serviceChargeEnabled: s.serviceChargeEnabled,
-    serviceChargeRate: toMoneyString(s.serviceChargeRate),
-    serviceChargeOrderTypes: s.serviceChargeOrderTypes,
-    defaultDeliveryFee: toMoneyString(s.defaultDeliveryFee),
-    cashierMaxDiscountPercent: toMoneyString(s.cashierMaxDiscountPercent),
-    receiptHeader: s.receiptHeader,
-    receiptFooter: s.receiptFooter,
-    receiptShowLogo: s.receiptShowLogo,
-    orderNumberPrefix: s.orderNumberPrefix,
-    enabledPaymentMethods: s.enabledPaymentMethods,
-    updatedAt: s.updatedAt,
+    businessName: settings.businessName,
+    address: settings.address,
+    phone: settings.phone,
+    email: settings.email,
+    taxRegistrationNumber: settings.taxRegistrationNumber,
+    logoUrl: settings.logoUrl,
+    currency: settings.currency,
+    currencySymbol: settings.currencySymbol,
+    timezone: settings.timezone,
+    dateFormat: settings.dateFormat,
+    timeFormat: settings.timeFormat,
+    taxEnabled: settings.taxEnabled,
+    taxName: settings.taxName,
+    taxRate: toMoneyString(settings.taxRate),
+    taxOnServiceCharge: settings.taxOnServiceCharge,
+    serviceChargeEnabled: settings.serviceChargeEnabled,
+    serviceChargeRate: toMoneyString(settings.serviceChargeRate),
+    serviceChargeOrderTypes: settings.serviceChargeOrderTypes,
+    defaultDeliveryFee: toMoneyString(settings.defaultDeliveryFee),
+    cashierMaxDiscountPercent: toMoneyString(settings.cashierMaxDiscountPercent),
+    receiptHeader: settings.receiptHeader,
+    receiptFooter: settings.receiptFooter,
+    receiptShowLogo: settings.receiptShowLogo,
+    orderNumberPrefix: settings.orderNumberPrefix,
+    enabledPaymentMethods: settings.enabledPaymentMethods,
+    updatedAt: settings.updatedAt,
   };
 }
 
 export const SETTINGS_ID = "default";
 
 /** The single settings row; created with safe defaults (tax/service disabled) if missing. */
-export function getSettings(db: Db = prisma) {
-  return db.businessSetting.upsert({
+export function getSettings(database: DatabaseClient = prisma) {
+  return database.businessSetting.upsert({
     where: { id: SETTINGS_ID },
     update: {},
     create: { id: SETTINGS_ID, businessName: "My Café" },

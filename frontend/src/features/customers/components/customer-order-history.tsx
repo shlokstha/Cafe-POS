@@ -16,19 +16,19 @@ export function CustomerOrderHistory({ customerId }: { customerId: string }) {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const { money, timeZone } = useFormatters();
-  const query = useCustomerOrders(customerId, { page, limit });
+  const customerOrdersQuery = useCustomerOrders(customerId, { page, limit });
 
-  if (query.isLoading) {
+  if (customerOrdersQuery.isLoading) {
     return (
       <div className="space-y-2 p-5">
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-8 w-full" />
+        {Array.from({ length: 4 }, (_, itemIndex) => (
+          <Skeleton key={itemIndex} className="h-8 w-full" />
         ))}
       </div>
     );
   }
-  if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
-  if (!query.data?.items.length) return <EmptyState title="No orders yet" />;
+  if (customerOrdersQuery.error) return <ErrorState error={customerOrdersQuery.error} onRetry={() => void customerOrdersQuery.refetch()} />;
+  if (!customerOrdersQuery.data?.items.length) return <EmptyState title="No orders yet" />;
 
   return (
     <>
@@ -58,28 +58,28 @@ export function CustomerOrderHistory({ customerId }: { customerId: string }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
-            {query.data.items.map((o) => (
-              <tr key={o.id}>
+            {customerOrdersQuery.data.items.map((customerOrder) => (
+              <tr key={customerOrder.id}>
                 <td className="px-4 py-3">
                   <Link
-                    to={`/orders/${o.id}`}
+                    to={`/orders/${customerOrder.id}`}
                     className="text-brand-700 font-medium hover:underline"
                   >
-                    {o.orderNumber}
+                    {customerOrder.orderNumber}
                   </Link>
                 </td>
                 <td className="px-4 py-3">
-                  <OrderTypeBadge type={o.type} />
+                  <OrderTypeBadge type={customerOrder.type} />
                 </td>
                 <td className="px-4 py-3">
-                  <OrderStatusBadge status={o.status} />
+                  <OrderStatusBadge status={customerOrder.status} />
                 </td>
                 <td className="px-4 py-3">
-                  <PaymentStatusBadge status={o.paymentStatus} />
+                  <PaymentStatusBadge status={customerOrder.paymentStatus} />
                 </td>
-                <td className="px-4 py-3 text-right tabular-nums">{money(o.total)}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{money(customerOrder.total)}</td>
                 <td className="px-4 py-3 whitespace-nowrap">
-                  {formatDateTime(o.createdAt, timeZone)}
+                  {formatDateTime(customerOrder.createdAt, timeZone)}
                 </td>
               </tr>
             ))}
@@ -87,12 +87,12 @@ export function CustomerOrderHistory({ customerId }: { customerId: string }) {
         </table>
       </div>
       <DataTablePagination
-        meta={query.data.meta}
+        meta={customerOrdersQuery.data.meta}
         page={page}
         limit={limit}
         onPageChange={setPage}
-        onLimitChange={(l) => {
-          setLimit(l);
+        onLimitChange={(pageLimit) => {
+          setLimit(pageLimit);
           setPage(1);
         }}
       />

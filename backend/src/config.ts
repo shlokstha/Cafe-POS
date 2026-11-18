@@ -7,19 +7,19 @@ import type { Role } from "@prisma/client";
 const booleanString = z
   .enum(["true", "false", "1", "0"])
   .default("false")
-  .transform((v) => v === "true" || v === "1");
+  .transform((value) => value === "true" || value === "1");
 
-const envSchema = z.object({
+const environmentSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.url({ message: "DATABASE_URL must be a valid connection URL" }),
   CORS_ORIGINS: z
     .string()
     .min(1, "CORS_ORIGINS must list at least one origin")
-    .transform((v) =>
-      v
+    .transform((value) =>
+      value
         .split(",")
-        .map((o) => o.trim())
+        .map((origin) => origin.trim())
         .filter(Boolean),
     ),
   SESSION_TTL_HOURS: z.coerce
@@ -34,17 +34,17 @@ const envSchema = z.object({
   MAX_UPLOAD_MB: z.coerce.number().positive().max(50).default(5),
 });
 
-const parsed = envSchema.safeParse(process.env);
+const environmentValidation = environmentSchema.safeParse(process.env);
 
-if (!parsed.success) {
+if (!environmentValidation.success) {
   console.error("❌ Invalid environment configuration:");
-  for (const issue of parsed.error.issues) {
+  for (const issue of environmentValidation.error.issues) {
     console.error(`   - ${issue.path.join(".") || "(root)"}: ${issue.message}`);
   }
   process.exit(1);
 }
 
-export const env = parsed.data;
+export const env = environmentValidation.data;
 export const isProduction = env.NODE_ENV === "production";
 
 // ─── Logger ──────────────────────────────────────────────────────────────────
@@ -100,7 +100,7 @@ export const PERMISSIONS = [
 
 export type Permission = (typeof PERMISSIONS)[number];
 
-const CASHIER: Permission[] = [
+const CASHIER_PERMISSIONS: Permission[] = [
   "menu:read",
   "tables:read",
   "orders:read",
@@ -110,8 +110,8 @@ const CASHIER: Permission[] = [
   "customers:write",
 ];
 
-const MANAGER: Permission[] = [
-  ...CASHIER,
+const MANAGER_PERMISSIONS: Permission[] = [
+  ...CASHIER_PERMISSIONS,
   "menu:write",
   "tables:write",
   "orders:cancel",
@@ -130,8 +130,8 @@ const MANAGER: Permission[] = [
 
 export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
   OWNER: new Set(PERMISSIONS),
-  MANAGER: new Set(MANAGER),
-  CASHIER: new Set(CASHIER),
+  MANAGER: new Set(MANAGER_PERMISSIONS),
+  CASHIER: new Set(CASHIER_PERMISSIONS),
 };
 
 export function hasPermission(role: Role, permission: Permission): boolean {

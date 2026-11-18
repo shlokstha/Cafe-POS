@@ -4,29 +4,29 @@ import { ApiError } from "../lib/http.js";
 import { SESSION_COOKIE, sessionService } from "../lib/session.js";
 
 /** Resolves the session cookie into req.user; rejects with 401 when absent or expired. */
-export const authenticate: RequestHandler = async (req, _res, next) => {
-  const token: string | undefined = req.cookies?.[SESSION_COOKIE];
+export const authenticate: RequestHandler = async (request, _response, next) => {
+  const token: string | undefined = request.cookies?.[SESSION_COOKIE];
   if (!token) return next(ApiError.unauthorized());
   const user = await sessionService.resolve(token);
   if (!user) return next(ApiError.unauthorized("Your session has expired. Please sign in again."));
-  req.user = user;
+  request.user = user;
   next();
 };
 
 /** Requires every listed permission. Enforced server-side regardless of UI state. */
 export function authorize(...permissions: Permission[]): RequestHandler {
-  return (req, _res, next) => {
-    const user = req.user;
+  return (request, _response, next) => {
+    const user = request.user;
     if (!user) return next(ApiError.unauthorized());
-    const missing = permissions.filter((p) => !hasPermission(user.role, p));
-    if (missing.length) return next(ApiError.forbidden());
+    const missingPermissions = permissions.filter((permission) => !hasPermission(user.role, permission));
+    if (missingPermissions.length) return next(ApiError.forbidden());
     next();
   };
 }
 
 /** Blocks users who must change a temporary password from everything else. */
-export const requirePasswordCurrent: RequestHandler = (req, _res, next) => {
-  if (req.user?.mustChangePassword) {
+export const requirePasswordCurrent: RequestHandler = (request, _response, next) => {
+  if (request.user?.mustChangePassword) {
     return next(
       new ApiError(
         403,

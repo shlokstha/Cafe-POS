@@ -6,7 +6,7 @@ export const passwordPolicy = z
   .string()
   .min(10, "Password must be at least 10 characters")
   .max(128, "Password is too long")
-  .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), "Password must contain letters and numbers");
+  .refine((password) => /[A-Za-z]/.test(password) && /\d/.test(password), "Password must contain letters and numbers");
 
 export const loginSchema = z.object({
   email: z.email("Enter a valid email").trim().toLowerCase(),
@@ -19,7 +19,7 @@ export const changePasswordSchema = z
     currentPassword: z.string().min(1, "Current password is required").max(128),
     newPassword: passwordPolicy,
   })
-  .refine((v) => v.currentPassword !== v.newPassword, {
+  .refine((passwordChange) => passwordChange.currentPassword !== passwordChange.newPassword, {
     path: ["newPassword"],
     message: "New password must differ from the current password",
   });
@@ -35,6 +35,6 @@ export function toSessionUser(
     email: user.email,
     role: user.role,
     mustChangePassword: user.mustChangePassword,
-    permissions: PERMISSIONS.filter((p) => hasPermission(user.role, p)),
+    permissions: PERMISSIONS.filter((permission) => hasPermission(user.role, permission)),
   };
 }

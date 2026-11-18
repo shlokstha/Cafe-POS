@@ -12,15 +12,15 @@ import { ProfitLossTab } from "../components/profit-loss-tab";
 import { ReportFilters } from "../components/report-filters";
 import { SalesTab } from "../components/sales-tab";
 
-type Tab = "sales" | "profit-loss" | "products" | "payments" | "cashiers";
+type ReportTab = "sales" | "profit-loss" | "products" | "payments" | "cashiers";
 
 export default function ReportsPage() {
   const { today } = useFormatters();
-  const t = today();
-  const [tab, setTab] = useState<Tab>("sales");
-  const [range, setRange] = useState<DateRange>({ from: `${t.slice(0, 8)}01`, to: t });
+  const todayDate = today();
+  const [tab, setTab] = useState<ReportTab>("sales");
+  const [range, setRange] = useState<DateRange>({ from: `${todayDate.slice(0, 8)}01`, to: todayDate });
   const [orderType, setOrderType] = useState<OrderType | "">("");
-  const params = { from: range.from, to: range.to, orderType: orderType || undefined };
+  const reportQueryParams = { from: range.from, to: range.to, orderType: orderType || undefined };
 
   return (
     <>
@@ -32,12 +32,12 @@ export default function ReportsPage() {
         <ReportFilters
           range={range}
           onRangeChange={setRange}
-          today={t}
+          today={todayDate}
           orderType={tab === "profit-loss" ? "" : orderType}
           onOrderTypeChange={setOrderType}
           orderTypeDisabled={tab === "payments" || tab === "profit-loss"}
         />
-        <SegmentedControl<Tab>
+        <SegmentedControl<ReportTab>
           ariaLabel="Report"
           value={tab}
           onChange={setTab}
@@ -53,11 +53,11 @@ export default function ReportsPage() {
         />
       </div>
       <section aria-live="polite">
-        {tab === "sales" && <SalesTab range={params} />}
+        {tab === "sales" && <SalesTab range={reportQueryParams} />}
         {tab === "profit-loss" && <ProfitLossTab range={range} />}
-        {tab === "products" && <ProductsTab range={params} />}
-        {tab === "payments" && <PaymentsTab range={params} />}
-        {tab === "cashiers" && <CashiersTab range={params} />}
+        {tab === "products" && <ProductsTab range={reportQueryParams} />}
+        {tab === "payments" && <PaymentsTab range={reportQueryParams} />}
+        {tab === "cashiers" && <CashiersTab range={reportQueryParams} />}
       </section>
       <div className="mt-6">
         <MetricDefinitionsPanel />

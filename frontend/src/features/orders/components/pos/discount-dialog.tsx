@@ -5,7 +5,7 @@ import { useAuth } from "@/features/auth";
 import { useFormatters } from "@/features/settings";
 import type { DiscountInput, DiscountTypeValue } from "../../types/order.types";
 
-interface Props {
+interface DiscountDialogProps {
   open: boolean;
   value: DiscountInput | null;
   pending?: boolean;
@@ -14,30 +14,30 @@ interface Props {
 }
 
 /** Order-level discount. Limits are enforced by the server; the hint mirrors them for cashiers. */
-export function DiscountDialog({ open, value, pending, onClose, onApply }: Props) {
+export function DiscountDialog({ open, value, pending, onClose, onApply }: DiscountDialogProps) {
   const { symbol, settings } = useFormatters();
   const { can } = useAuth();
-  const [type, setType] = useState<DiscountTypeValue>("PERCENTAGE");
+  const [discountType, setDiscountType] = useState<DiscountTypeValue>("PERCENTAGE");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
 
   useEffect(() => {
     if (open) {
-      setType(value?.type ?? "PERCENTAGE");
+      setDiscountType(value?.type ?? "PERCENTAGE");
       setAmount(value?.value ?? "");
       setReason(value?.reason ?? "");
     }
   }, [open, value]);
 
-  const valid =
+  const isDiscountValid =
     /^\d{1,10}(\.\d{1,2})?$/.test(amount) &&
     Number(amount) > 0 &&
-    (type === "FIXED" || Number(amount) <= 100);
-  const limit = Number(settings?.cashierMaxDiscountPercent ?? 0);
-  const hint = can("orders:discount")
+    (discountType === "FIXED" || Number(amount) <= 100);
+  const cashierDiscountLimit = Number(settings?.cashierMaxDiscountPercent ?? 0);
+  const discountPermissionHint = can("orders:discount")
     ? undefined
-    : limit > 0
-      ? `Your role can apply up to ${limit}% without a manager.`
+    : cashierDiscountLimit > 0
+      ? `Your role can apply up to ${cashierDiscountLimit}% without a manager.`
       : "Discounts require a manager.";
 
   return (
@@ -63,9 +63,9 @@ export function DiscountDialog({ open, value, pending, onClose, onApply }: Props
             Cancel
           </Button>
           <Button
-            disabled={!valid}
+            disabled={!isDiscountValid}
             loading={pending}
-            onClick={() => onApply({ type, value: amount, reason: reason.trim() || null })}
+            onClick={() => onApply({ type: discountType, value: amount, reason: reason.trim() || null })}
           >
             Apply
           </Button>
@@ -75,26 +75,26 @@ export function DiscountDialog({ open, value, pending, onClose, onApply }: Props
       <div className="space-y-4">
         <SegmentedControl<DiscountTypeValue>
           ariaLabel="Discount type"
-          value={type}
-          onChange={setType}
+          value={discountType}
+          onChange={setDiscountType}
           className="w-full"
           options={[
             { value: "PERCENTAGE", label: "Percent %" },
             { value: "FIXED", label: `Amount ${symbol}` },
           ]}
         />
-        <FormField label={type === "PERCENTAGE" ? "Percentage" : "Amount"} hint={hint} required>
+        <FormField label={discountType === "PERCENTAGE" ? "Percentage" : "Amount"} hint={discountPermissionHint} required>
           <MoneyInput
-            prefix={type === "PERCENTAGE" ? "%" : symbol}
+            prefix={discountType === "PERCENTAGE" ? "%" : symbol}
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(event) => setAmount(event.target.value)}
             autoFocus
           />
         </FormField>
         <FormField label="Reason">
           <Input
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(event) => setReason(event.target.value)}
             maxLength={200}
             placeholder="e.g. Loyalty, staff meal"
           />

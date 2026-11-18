@@ -14,13 +14,13 @@ export function money(value: MoneyInput | null | undefined): Decimal {
   return new Decimal(value.toString());
 }
 
-export function round2(value: Decimal): Decimal {
+export function roundMoneyToTwoDecimals(value: Decimal): Decimal {
   return value.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 }
 
 /** Serialize for API responses: fixed 2-dp string, never a float. */
 export function toMoneyString(value: MoneyInput | null | undefined): string {
-  return round2(money(value)).toFixed(2);
+  return roundMoneyToTwoDecimals(money(value)).toFixed(2);
 }
 
 export function toNullableMoneyString(value: MoneyInput | null | undefined): string | null {
