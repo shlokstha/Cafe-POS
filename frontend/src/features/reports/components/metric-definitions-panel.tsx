@@ -15,6 +15,8 @@ const LABELS: Record<keyof typeof METRIC_DEFINITIONS, string> = {
   refunds: "Refunds",
   netCollections: "Net collections",
   expenses: "Expenses",
+  inventoryPurchases: "Inventory purchases",
+  profitLoss: "Profit / loss (purchase-based)",
   cancelledOrders: "Cancelled orders",
   openOrders: "Open orders",
   productSales: "Product / category sales",
@@ -38,8 +40,9 @@ export function MetricDefinitionsPanel() {
         ))}
       </dl>
       <p className="border-t border-stone-100 px-5 py-3 text-xs text-stone-500">
-        Sales figures are dated by order completion; collections, refunds and expenses by when they
-        happened. Dates follow the business time zone.
+        Sales figures are dated by order completion; collections and refunds by when they happened.
+        These timestamps follow the business time zone. Expenses and purchases use their recorded
+        calendar date.
       </p>
     </details>
   );

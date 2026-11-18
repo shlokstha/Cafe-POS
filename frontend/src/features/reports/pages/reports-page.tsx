@@ -8,10 +8,11 @@ import { CashiersTab } from "../components/cashiers-tab";
 import { MetricDefinitionsPanel } from "../components/metric-definitions-panel";
 import { PaymentsTab } from "../components/payments-tab";
 import { ProductsTab } from "../components/products-tab";
+import { ProfitLossTab } from "../components/profit-loss-tab";
 import { ReportFilters } from "../components/report-filters";
 import { SalesTab } from "../components/sales-tab";
 
-type Tab = "sales" | "products" | "payments" | "cashiers";
+type Tab = "sales" | "profit-loss" | "products" | "payments" | "cashiers";
 
 export default function ReportsPage() {
   const { today } = useFormatters();
@@ -25,16 +26,16 @@ export default function ReportsPage() {
     <>
       <PageHeader
         title="Reports"
-        description="Sales, products, payment collections and staff performance."
+        description="Sales, purchase costs, profit / loss, payment collections and staff performance."
       />
       <div className="mb-6 space-y-4">
         <ReportFilters
           range={range}
           onRangeChange={setRange}
           today={t}
-          orderType={orderType}
+          orderType={tab === "profit-loss" ? "" : orderType}
           onOrderTypeChange={setOrderType}
-          orderTypeDisabled={tab === "payments"}
+          orderTypeDisabled={tab === "payments" || tab === "profit-loss"}
         />
         <SegmentedControl<Tab>
           ariaLabel="Report"
@@ -44,6 +45,7 @@ export default function ReportsPage() {
           className="w-full sm:w-auto"
           options={[
             { value: "sales", label: "Sales" },
+            { value: "profit-loss", label: "Profit / Loss" },
             { value: "products", label: "Products" },
             { value: "payments", label: "Payments" },
             { value: "cashiers", label: "Staff" },
@@ -52,6 +54,7 @@ export default function ReportsPage() {
       </div>
       <section aria-live="polite">
         {tab === "sales" && <SalesTab range={params} />}
+        {tab === "profit-loss" && <ProfitLossTab range={range} />}
         {tab === "products" && <ProductsTab range={params} />}
         {tab === "payments" && <PaymentsTab range={params} />}
         {tab === "cashiers" && <CashiersTab range={params} />}

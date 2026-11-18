@@ -24,6 +24,24 @@ export interface SalesReport {
   series: SalesPoint[];
 }
 
+/** Purchase-based estimate returned by /reports/profit-loss, not stock valuation or COGS. */
+export interface ProfitLossReport {
+  range: { from: string; to: string };
+  grossSales: Money;
+  discounts: Money;
+  netSales: Money;
+  serviceCharges: Money;
+  deliveryFees: Money;
+  revenue: Money;
+  refunds: Money;
+  inventoryPurchases: Money;
+  operatingExpenses: Money;
+  totalCosts: Money;
+  profitLoss: Money;
+  purchaseCount: number;
+  expenseCount: number;
+}
+
 export interface ProductRow {
   productId: string;
   name: string;

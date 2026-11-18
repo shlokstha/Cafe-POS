@@ -2,6 +2,7 @@ import { Prisma, type OrderType } from "@prisma/client";
 import type { Request, Response } from "express";
 import { prisma } from "../db.js";
 import { Decimal, money, toMoneyString } from "../lib/money.js";
+import { calculateProfitLoss } from "../lib/profit-loss.js";
 import { sendSuccess, validQuery } from "../lib/http.js";
 import { zonedDay, zonedDayRange } from "../lib/time.js";
 import type { ProductReportQuery, RangeQuery, SalesQuery } from "../models/reports.model.js";
@@ -24,6 +25,7 @@ import { getSettings } from "../models/settings.model.js";
  *   Refunds          Σ refunds issued in the period
  *   Net collections  Collections − Refunds
  *   Expenses         Σ expenses whose expense date falls in the period
+ *   Inventory costs  Σ purchase costs whose purchase date falls in the period
  * Product/category figures use item line totals (before order-level discounts).
  */
 
@@ -50,7 +52,7 @@ async function dashboardReport(q: RangeQuery) {
     ...(q.orderType ? { type: q.orderType } : {}),
   };
 
-  const [sales, byType, payments, refunds, expenses, cancelled, open] = await Promise.all([
+  const [sales, byType, payments, refunds, expenses, inventoryPurchases, cancelled, open] = await Promise.all([
     prisma.order.aggregate({
       where: completed,
       _count: true,
@@ -87,6 +89,13 @@ async function dashboardReport(q: RangeQuery) {
       _count: true,
       _sum: { amount: true },
     }),
+    prisma.inventoryPurchase.aggregate({
+      where: {
+        purchaseDate: { gte: new Date(`${from}T00:00:00Z`), lte: new Date(`${to}T00:00:00Z`) },
+      },
+      _count: true,
+      _sum: { totalCost: true },
+    }),
     prisma.order.count({ where: { status: "CANCELLED", cancelledAt: range } }),
     prisma.order.count({ where: { status: { in: ["OPEN", "HELD"] } } }),
   ]);
@@ -121,6 +130,8 @@ async function dashboardReport(q: RangeQuery) {
       netCollections: str(collections.minus(refunded)),
       expenses: str(expenses._sum.amount),
       expenseCount: expenses._count,
+      inventoryPurchases: str(inventoryPurchases._sum.totalCost),
+      inventoryPurchaseCount: inventoryPurchases._count,
       cancelledOrders: cancelled,
       openOrders: open,
     },
@@ -312,6 +323,58 @@ async function cashierReport(q: RangeQuery) {
 }
 
 // ─── Handlers ────────────────────────────────────────────────────────────────
+
+/** Whole-business purchase-based estimate; intentionally ignores orderType. */
+export async function profitLoss(req: Request, res: Response) {
+  const { from, to, range } = await resolveRange(validQuery<RangeQuery>(req));
+  const calendarRange = {
+    gte: new Date(`${from}T00:00:00.000Z`),
+    lte: new Date(`${to}T00:00:00.000Z`),
+  };
+  const [sales, refunds, purchases, expenses] = await prisma.$transaction(
+    [
+      prisma.order.aggregate({
+        where: { status: "COMPLETED", completedAt: range },
+        _sum: {
+          subtotal: true,
+          discountAmount: true,
+          serviceChargeAmount: true,
+          deliveryFee: true,
+        },
+      }),
+      prisma.refund.aggregate({ where: { createdAt: range }, _sum: { amount: true } }),
+      prisma.inventoryPurchase.aggregate({
+        where: { purchaseDate: calendarRange },
+        _count: true,
+        _sum: { totalCost: true },
+      }),
+      prisma.expense.aggregate({
+        where: { expenseDate: calendarRange },
+        _count: true,
+        _sum: { amount: true },
+      }),
+    ],
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+  sendSuccess(
+    res,
+    {
+      range: { from, to },
+      ...calculateProfitLoss({
+        grossSales: sales._sum.subtotal,
+        discounts: sales._sum.discountAmount,
+        serviceCharges: sales._sum.serviceChargeAmount,
+        deliveryFees: sales._sum.deliveryFee,
+        refunds: refunds._sum.amount,
+        inventoryPurchases: purchases._sum.totalCost,
+        operatingExpenses: expenses._sum.amount,
+        purchaseCount: purchases._count,
+        expenseCount: expenses._count,
+      }),
+    },
+    "Purchase-based profit/loss estimate retrieved (not COGS; full recorded refunds deducted)",
+  );
+}
 
 export async function dashboard(req: Request, res: Response) {
   sendSuccess(res, await dashboardReport(validQuery<RangeQuery>(req)), "Dashboard retrieved");

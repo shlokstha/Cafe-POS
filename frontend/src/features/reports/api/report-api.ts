@@ -3,6 +3,7 @@ import type {
   CashierRow,
   PaymentReport,
   ProductReport,
+  ProfitLossReport,
   ReportRange,
   SalesGroupBy,
   SalesReport,
@@ -16,9 +17,12 @@ export const reportKeys = {
   payments: (p: ReportRange) => [...reportKeys.all, "payments", p] as const,
   cashiers: (p: ReportRange) => [...reportKeys.all, "cashiers", p] as const,
   dashboard: (p: ReportRange) => [...reportKeys.all, "dashboard", p] as const,
+  profitLoss: (p: Omit<ReportRange, "orderType">) => [...reportKeys.all, "profit-loss", p] as const,
 };
 
 export const reportApi = {
+  profitLoss: (p: Omit<ReportRange, "orderType">, signal?: AbortSignal) =>
+    getData<ProfitLossReport>("/reports/profit-loss", { params: cleanParams(p), signal }),
   sales: (p: ReportRange & { groupBy: SalesGroupBy }, signal?: AbortSignal) =>
     getData<SalesReport>("/reports/sales", { params: cleanParams(p), signal }),
   products: (p: ReportRange & { categoryId?: string; limit: number }, signal?: AbortSignal) =>

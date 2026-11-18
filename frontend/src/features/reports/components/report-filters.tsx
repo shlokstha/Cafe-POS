@@ -28,7 +28,7 @@ export function ReportFilters({
         className="h-9 w-40"
         value={orderType}
         disabled={orderTypeDisabled}
-        title={orderTypeDisabled ? "Payments are not split by order type" : undefined}
+        title={orderTypeDisabled ? "This report covers all order types" : undefined}
         onChange={(e) => onOrderTypeChange(e.target.value as OrderType | "")}
       >
         <option value="">All order types</option>

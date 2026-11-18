@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { Banknote, Receipt, RotateCcw, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
+import { Banknote, Package, Receipt, RotateCcw, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import type { DateRange } from "@/components/common/date-range-filter";
 import { ErrorState } from "@/components/feedback/states";
@@ -60,7 +60,7 @@ export default function DashboardPage() {
         />
       </div>
 
-      <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Net sales"
           icon={<TrendingUp className="size-4" />}
@@ -107,6 +107,14 @@ export default function DashboardPage() {
           value={money(s?.expenses)}
           definition={METRIC_DEFINITIONS.expenses}
           sub={s && `${s.expenseCount} expense(s)`}
+        />
+        <KpiCard
+          label="Inventory cost"
+          icon={<Package className="size-4" />}
+          isLoading={loading}
+          value={money(s?.inventoryPurchases)}
+          definition={METRIC_DEFINITIONS.inventoryPurchases}
+          sub={s && `${s.inventoryPurchaseCount} purchase(s)`}
         />
       </section>
 

@@ -15,6 +15,8 @@ export type Permission =
   | "customers:write"
   | "expenses:read"
   | "expenses:write"
+  | "inventory:read"
+  | "inventory:write"
   | "reports:read"
   | "shifts:read_all"
   | "staff:read"

@@ -56,7 +56,7 @@ export default function ExpensesPage() {
     <>
       <PageHeader
         title="Expenses"
-        description="Operating costs such as rent, utilities and supplies. Not inventory."
+        description="Rent, utilities and other operating costs. Record ingredients, cigarettes and hookah purchases on the Inventory Purchases page."
         actions={
           canWrite && (
             <>
