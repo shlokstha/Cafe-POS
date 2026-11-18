@@ -2,6 +2,13 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { reportApi, reportKeys } from "../api/report-api";
 import type { ReportRange, SalesGroupBy } from "../types/report.types";
 
+export function useProfitLossReport(params: Omit<ReportRange, "orderType">) {
+  return useQuery({
+    queryKey: reportKeys.profitLoss(params),
+    queryFn: ({ signal }) => reportApi.profitLoss(params, signal),
+  });
+}
+
 export function useSalesReport(params: ReportRange & { groupBy: SalesGroupBy }) {
   return useQuery({
     queryKey: reportKeys.sales(params),

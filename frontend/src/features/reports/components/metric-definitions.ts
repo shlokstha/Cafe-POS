@@ -1,4 +1,4 @@
-/** Plain-language metric definitions, mirroring backend/src/modules/reports/report.service.ts. */
+/** Plain-language metric definitions, mirroring backend/src/controllers/reports.controller.ts. */
 export const METRIC_DEFINITIONS = {
   grossSales:
     "Item prices (incl. add-ons) on completed orders, before discounts, tax, service charge and delivery fees.",
@@ -13,7 +13,12 @@ export const METRIC_DEFINITIONS = {
   collections: "Payments recorded in the period, by when they were taken (any order status).",
   refunds: "Refunds issued in the period, by when they were issued.",
   netCollections: "Collections minus refunds — the money that actually stayed in.",
-  expenses: "Expenses whose expense date falls in the period.",
+  expenses:
+    "Operating expenses whose expense date falls in the period, excluding separately recorded inventory purchases.",
+  inventoryPurchases:
+    "Total cost of inventory purchases dated in the period, recorded separately from operating expenses. Not remaining stock value.",
+  profitLoss:
+    "Purchase-based estimate: net sales + service charges + delivery fees − full recorded refunds − inventory purchases − operating expenses. Tax collected is excluded. Purchases are deducted in full on their purchase date, not when stock is used.",
   cancelledOrders: "Orders cancelled in the period.",
   openOrders: "Orders currently open or held (not limited to the period).",
   productSales: "Item line totals on completed orders, before order-level discounts.",

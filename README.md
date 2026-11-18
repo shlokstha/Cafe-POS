@@ -1,8 +1,8 @@
 # Café POS
 
-A full-stack point-of-sale system for a small café or restaurant: order taking (dine-in, takeaway, delivery), menu management with variants and reusable add-on groups, tables, billing, split payments, refunds, cashier shifts, customers, expenses, staff, reports and audit logs.
+A full-stack point-of-sale system for a small café or restaurant: order taking (dine-in, takeaway, delivery), menu management with variants and reusable add-on groups, tables, billing, split payments, refunds, cashier shifts, customers, inventory purchases, operating expenses, staff, reports and audit logs.
 
-> Out of scope by design: kitchen order management (KDS) and inventory/stock tracking.
+> Inventory is a purchase ledger only. Remaining stock, recipe deductions, stock valuation and kitchen order management (KDS) are out of scope.
 
 | Layer    | Stack |
 | -------- | ----- |
@@ -160,7 +160,7 @@ Covers currency (default NPR / `Rs.`), time zone (default `Asia/Kathmandu`), tax
 | Reset dev DB | `npm run db:reset` (drops data, re-applies, re-seeds) | — |
 | Browse data | `npm run db:studio` | — |
 
-Automated tests were left out of this project at your request. Lint, type checks, migrations, the seed, production builds and the Docker stack were all run and verified (see §10).
+No new automated test cases are included. Lint, type checks, migrations, production builds and manual smoke checks are the verification workflow (see §10).
 
 ### Backups
 
@@ -197,7 +197,7 @@ lib/           framework-free helpers: api-error, response, pagination, money, t
                audit, session, password, order-math (totals, payment status, item pricing)
 ```
 
-Features: auth, users (staff), categories, products, variants, addons (add-ons and add-on groups), tables, orders, payments, shifts, customers, expenses, reports, settings, audit-logs, uploads.
+Features: auth, users (staff), categories, products, variants, addons (add-ons and add-on groups), tables, orders, payments, shifts, customers, inventory-purchases, expenses, reports, settings, audit-logs, uploads.
 
 - **Routes** declare the path, `authorize("<permission>")`, `validate({ params, query, body })` and the controller function. They contain no logic.
 - **Controllers** are plain exported async functions. They read `req.valid`, enforce business rules, open transactions, write audit entries and send the response. Orders are split in two: `orders.controller.ts` (create, items, discount, lifecycle, quote) and `orders-table.controller.ts` (table transfer, merge, move items, receipts).
@@ -287,6 +287,15 @@ Each component is rounded half-up to 2 dp before summing, so printed lines alway
   - **Expected cash** = opening cash + cash payments − cash refunds in that shift.
   - **Variance** = counted cash − expected cash.
 
+### Inventory purchases vs operating expenses
+
+- Use **Inventory Purchases** for onions, potatoes, cigarettes, hookah flavour and other purchased items. Record the item, quantity (e.g. 2.5 for food or 5 for cigarettes), cost per quantity, purchase date, payment method and optional vendor, notes and receipt. No separate unit is required.
+- The server calculates each purchase total as quantity × cost per quantity, rounded half-up to two decimals. The page shows the total across all matching records, not just the current page, plus an all-time total.
+- Use **Expenses** for rent, utilities and other operating costs. Inventory purchases live in a separate table and are not included in operating expense totals.
+- Existing expense records are not automatically reclassified or deleted; their descriptions do not reliably identify inventory purchases. Do not record the same purchase on both pages.
+- Owners and managers can manage purchases. Cashiers cannot access purchase records.
+- To update an existing installation, run `npm run prisma:generate` and `npm run db:deploy` from `backend/`, then restart the backend. Do not reset the database.
+
 ### Report definitions
 
 | Metric | Definition |
@@ -300,10 +309,16 @@ Each component is rounded half-up to 2 dp before summing, so printed lines alway
 | Collections | Σ payments recorded in the period (by payment time, any order status) |
 | Refunds | Σ refunds issued in the period |
 | Net collections | Collections − refunds |
-| Expenses | Σ expenses whose expense date is in the period |
+| Expenses | Σ operating expenses whose expense date is in the period |
+| Inventory purchases | Σ purchase totals whose purchase date is in the period |
+| Revenue (profit/loss report) | Net sales + service charges + delivery fees; excludes tax collected |
+| Total costs | Inventory purchases + operating expenses |
+| Profit / loss (purchase-based estimate) | Revenue − full recorded refunds − inventory purchases − operating expenses |
 | Product / category sales | Σ item line totals (before order-level discounts) |
 
-Date ranges are business days in the configured time zone.
+Sales and refund date ranges are business days in the configured time zone. Purchase and expense dates are recorded calendar dates. The **Profit / Loss** report covers the whole business (all order types).
+
+**This is a purchase-based estimate, not cost-of-goods-sold accounting.** Purchases are deducted in full on their purchase date, including items still unused or unsold. Full recorded refunds are deducted, including any refunded tax, while tax collected is excluded from revenue. Only costs actually entered in the app are included.
 
 ---
 
@@ -316,7 +331,7 @@ Routes check **permissions**, defined once in `backend/src/config.ts`, never rol
 | POS: create/edit orders, record payments, own shift, customers | ✓ | ✓ | ✓ |
 | Discounts | up to *cashier max %* setting | ✓ | ✓ |
 | Cancel orders, refunds | | ✓ | ✓ |
-| Menu, tables, expenses, reports, audit log, all shifts | | ✓ | ✓ |
+| Menu, tables, inventory purchases, expenses, reports, audit log, all shifts | | ✓ | ✓ |
 | Staff management | | cashiers only | everyone |
 | Business settings | | | ✓ |
 
@@ -404,7 +419,8 @@ Routes check **permissions**, defined once in `backend/src/config.ts`, never rol
 | Shifts | `GET /shifts/current` · `GET /shifts` · `GET /shifts/:id` · `POST /shifts/open` · `POST /shifts/:id/close` |
 | Customers | `GET /customers` · `GET /customers/search?q=` · `GET /customers/:id` · `GET /customers/:id/orders` · `POST /customers` · `PATCH /customers/:id` |
 | Expenses | `GET /expenses` · `POST /expenses` · `PATCH /expenses/:id` · `DELETE /expenses/:id` · `GET/POST /expenses/categories` · `PATCH /expenses/categories/:id` |
-| Reports | `GET /reports/dashboard` · `GET /reports/sales?groupBy=day\|week\|month` · `GET /reports/products` · `GET /reports/payments` · `GET /reports/cashiers` |
+| Inventory purchases | `GET /inventory-purchases` · `POST /inventory-purchases` · `PATCH /inventory-purchases/:id` · `DELETE /inventory-purchases/:id` |
+| Reports | `GET /reports/dashboard` · `GET /reports/sales?groupBy=day\|week\|month` · `GET /reports/profit-loss` · `GET /reports/products` · `GET /reports/payments` · `GET /reports/cashiers` |
 | Settings | `GET /settings` · `PATCH /settings` |
 | Audit | `GET /audit-logs` · `GET /audit-logs/actions` |
 | Uploads | `POST /uploads` (multipart field `file`) |
@@ -465,4 +481,4 @@ These checks were run on the final code:
 - **Password reset is admin-initiated.** There is no email delivery.
 - **Receipts** print through the browser (`window.print`, 80 mm layout). There is no direct ESC/POS printer driver.
 - **Expense dates** are calendar dates. The audit-log page filters by the browser's time zone.
-- **No automated tests**, by request.
+- **Purchase ledger, not stock control.** No remaining quantities, recipes, wastage tracking or cost-of-goods-sold valuation. Profit/loss is the purchase-based estimate described in §6.

@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { dateOnly, orderTypeSchema } from "../lib/validation.js";
+import { orderTypeSchema } from "../lib/validation.js";
+
+// Report periods require real calendar days, not just YYYY-MM-DD-shaped text.
+const dateOnly = z.iso.date();
 
 const orderType = orderTypeSchema;
 

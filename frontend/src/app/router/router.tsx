@@ -24,6 +24,9 @@ const CustomerDetailPage = lazy(() => import("@/features/customers/pages/custome
 const PaymentsPage = lazy(() => import("@/features/payments/pages/payments-page"));
 const ShiftsPage = lazy(() => import("@/features/payments/pages/shifts-page"));
 const ExpensesPage = lazy(() => import("@/features/expenses/pages/expenses-page"));
+const InventoryPurchasesPage = lazy(
+  () => import("@/features/inventory/pages/inventory-purchases-page"),
+);
 const ReportsPage = lazy(() => import("@/features/reports/pages/reports-page"));
 const StaffPage = lazy(() => import("@/features/staff/pages/staff-page"));
 const SettingsPage = lazy(() => import("@/features/settings/pages/settings-page"));
@@ -68,6 +71,7 @@ export const router = createBrowserRouter([
       { path: "customers/:id", element: guarded("customers:read", <CustomerDetailPage />) },
       { path: "payments", element: guarded("reports:read", <PaymentsPage />) },
       { path: "expenses", element: guarded("expenses:read", <ExpensesPage />) },
+      { path: "inventory", element: guarded("inventory:read", <InventoryPurchasesPage />) },
       { path: "reports", element: guarded("reports:read", <ReportsPage />) },
       { path: "staff", element: guarded("staff:read", <StaffPage />) },
       { path: "settings", element: guarded("settings:write", <SettingsPage />) },

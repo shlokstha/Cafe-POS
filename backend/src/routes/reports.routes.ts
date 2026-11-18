@@ -11,6 +11,7 @@ import {
 export const reportRoutes = Router();
 
 reportRoutes.use(authorize("reports:read"));
+reportRoutes.get("/profit-loss", validate({ query: rangeQuerySchema }), reports.profitLoss);
 reportRoutes.get("/dashboard", validate({ query: rangeQuerySchema }), reports.dashboard);
 reportRoutes.get("/sales", validate({ query: salesQuerySchema }), reports.sales);
 reportRoutes.get("/products", validate({ query: productReportQuerySchema }), reports.products);

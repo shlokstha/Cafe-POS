@@ -17,6 +17,8 @@ export interface DashboardSummary {
   netCollections: Money;
   expenses: Money;
   expenseCount: number;
+  inventoryPurchases: Money;
+  inventoryPurchaseCount: number;
   cancelledOrders: number;
   openOrders: number;
 }
