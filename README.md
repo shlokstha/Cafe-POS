@@ -99,6 +99,48 @@ How the stack is wired:
 | Database port    | `127.0.0.1:5432`         | Not published |
 | Migrations       | `npx prisma migrate dev` (creates new migrations) | `prisma migrate deploy` (applies existing ones only) |
 
+### Production Docker update (existing production database)
+
+```bash
+# Back up the database first. Keep the same root .env, Compose project and volumes.
+# This reuses the production Compose database, not the separate dev database.
+git fetch origin
+git switch production
+git pull --ff-only origin production
+
+# Rebuild and restart; pending DB migrations run automatically before the API starts.
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=100 migrate
+# No separate npm commands or seed command. Do not reset or delete volumes.
+# Open http://localhost:8080 (or your configured host/port).
+```
+
+### Local update from `production` (existing database)
+
+```bash
+# Keep your existing .env files and DATABASE_URL; back up the database first.
+# Stop the running backend/frontend. Do not reset or seed the database.
+git fetch origin
+git switch production
+git pull --ff-only origin production
+
+# Terminal 1: start the database only if you use this project's dev Docker setup
+docker compose -f docker-compose.dev.yml up -d db
+# Update the backend using your existing database
+cd backend
+npm ci
+npm run prisma:generate
+npm run db:deploy
+npm run dev
+
+# Terminal 2: from the project root, start the frontend
+cd frontend
+npm ci
+npm run dev
+# Open http://localhost:5173
+```
+
 ---
 
 ## 3. Configuration
