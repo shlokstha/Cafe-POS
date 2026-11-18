@@ -342,7 +342,14 @@ async function seedTables() {
     })),
   ];
   for (const t of tables) {
-    await prisma.restaurantTable.upsert({ where: { name: t.name }, update: {}, create: t });
+    const floor = await prisma.floor.upsert({
+      where: { nameKey: t.section.toLowerCase() },
+      update: {},
+      create: { name: t.section, nameKey: t.section.toLowerCase() },
+    });
+    await prisma.restaurantTable.upsert({
+      where: { name: t.name }, update: {}, create: { ...t, section: floor.name },
+    });
   }
   console.log(`• ${tables.length} tables ready`);
 }

@@ -1,7 +1,25 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { tableApi, tableKeys } from "../api/table-api";
-import type { TablePayload, TableQueryParams } from "../types/table.types";
+import { floorApi, floorKeys, tableApi, tableKeys } from "../api/table-api";
+import type { FloorPayload, TablePayload, TableQueryParams } from "../types/table.types";
+
+export function useSaveFloor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      payload: { id: string; body: Partial<FloorPayload> } | { id?: undefined; body: FloorPayload },
+    ) =>
+      payload.id !== undefined
+        ? floorApi.update(payload.id, payload.body)
+        : floorApi.create(payload.body),
+    meta: { skipErrorToast: true },
+    onSuccess: (floor, { id }) => {
+      toast.success(id ? `Floor ${floor.name} updated` : `Floor ${floor.name} created`);
+      void qc.invalidateQueries({ queryKey: floorKeys.all });
+      void qc.invalidateQueries({ queryKey: tableKeys.all });
+    },
+  });
+}
 
 export function useTables(params: TableQueryParams) {
   return useQuery({
@@ -29,6 +47,14 @@ export function useTableSections() {
   });
 }
 
+export function useFloors(enabled = true) {
+  return useQuery({
+    queryKey: floorKeys.all,
+    queryFn: ({ signal }) => floorApi.list(signal),
+    enabled,
+  });
+}
+
 export function useSaveTable() {
   const qc = useQueryClient();
   return useMutation({
@@ -38,6 +64,7 @@ export function useSaveTable() {
     onSuccess: (t, { id }) => {
       toast.success(id ? `Table ${t.name} updated` : `Table ${t.name} created`);
       void qc.invalidateQueries({ queryKey: tableKeys.all });
+      void qc.invalidateQueries({ queryKey: floorKeys.all });
     },
   });
 }
@@ -50,6 +77,7 @@ export function useToggleTableActive() {
     onSuccess: (t) => {
       toast.success(`Table ${t.name} ${t.isActive ? "activated" : "deactivated"}`);
       void qc.invalidateQueries({ queryKey: tableKeys.all });
+      void qc.invalidateQueries({ queryKey: floorKeys.all });
     },
   });
 }

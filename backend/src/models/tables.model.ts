@@ -1,4 +1,4 @@
-import type { Order, Prisma, RestaurantTable } from "@prisma/client";
+import type { Floor, Order, Prisma, RestaurantTable } from "@prisma/client";
 import { z } from "zod";
 import { toMoneyString } from "../lib/money.js";
 import { listQuerySchema, optionalText, queryBoolean, updateSchema } from "../lib/validation.js";
@@ -31,12 +31,13 @@ type ActiveOrder = Pick<
   "id" | "orderNumber" | "status" | "total" | "guestCount" | "createdAt"
 >;
 
-export function toTableDto(t: RestaurantTable & { orders?: ActiveOrder[] }) {
+export function toTableDto(t: RestaurantTable & { orders?: ActiveOrder[]; floor: Pick<Floor, "isActive"> | null }) {
   const active = t.orders?.[0];
   return {
     id: t.id,
     name: t.name,
     section: t.section,
+    floorIsActive: t.floor?.isActive ?? true,
     capacity: t.capacity,
     isActive: t.isActive,
     sortOrder: t.sortOrder,
@@ -58,6 +59,7 @@ export function toTableDto(t: RestaurantTable & { orders?: ActiveOrder[] }) {
 
 /** Includes the (at most one) active order per table. */
 export const withActiveOrder = {
+  floor: { select: { isActive: true } },
   orders: {
     where: { status: { in: ["OPEN", "HELD"] } },
     select: {

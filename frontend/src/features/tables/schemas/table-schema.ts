@@ -9,3 +9,10 @@ export const tableSchema = z.object({
   isActive: z.boolean(),
 });
 export type TableFormValues = z.infer<typeof tableSchema>;
+
+export const floorSchema = z.object({
+  name: z.string().trim().min(1, "Floor name is required").max(60),
+  sortOrder: intField(0, "Sort order").max(10000),
+  isActive: z.boolean(),
+});
+export type FloorFormValues = z.infer<typeof floorSchema>;

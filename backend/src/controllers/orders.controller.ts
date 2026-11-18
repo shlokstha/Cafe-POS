@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import { hasPermission } from "../config.js";
 import { prisma, type Tx } from "../db.js";
 import { audit } from "../lib/audit.js";
+import { assertFloorAssignment } from "../lib/floors.js";
 import {
   ApiError,
   currentUser,
@@ -79,12 +80,16 @@ function assertEditable(order: Order) {
 }
 
 async function assertTableAvailable(tx: Tx, tableId: string, excludeOrderId?: string) {
+  // Serialize assignment changes with availability checks; the parent SHARE lock
+  // below remains held until the order is committed (or rolled back).
+  await tx.$queryRaw`SELECT "id" FROM "RestaurantTable" WHERE "id" = ${tableId}::uuid FOR UPDATE`;
   const table = await tx.restaurantTable.findUnique({ where: { id: tableId } });
   if (!table || !table.isActive) {
     throw ApiError.unprocessable("Validation failed", [
       { field: "tableId", message: "Table not found or inactive" },
     ]);
   }
+  await assertFloorAssignment(tx, table.section, false, "tableId");
   const occupant = await tx.order.findFirst({
     where: {
       tableId,
