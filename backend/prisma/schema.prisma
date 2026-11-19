@@ -80,16 +80,15 @@ enum ShiftStatus {
 // ─── Identity & access ───────────────────────────────────────────────────────
 
 model User {
-  id                 String    @id @default(uuid()) @db.Uuid
-  name               String    @db.VarChar(120)
-  email              String    @unique @db.VarChar(255)
-  passwordHash       String
-  role               Role      @default(CASHIER)
-  isActive           Boolean   @default(true)
-  mustChangePassword Boolean   @default(false)
-  lastLoginAt        DateTime?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String    @db.VarChar(120)
+  email        String    @unique @db.VarChar(255)
+  passwordHash String
+  role         Role      @default(CASHIER)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   sessions           Session[]
   ordersCreated      Order[]              @relation("OrderCreatedBy")

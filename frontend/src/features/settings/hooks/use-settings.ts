@@ -10,7 +10,7 @@ export function useSettings() {
     queryKey: settingsKeys.detail(),
     queryFn: settingsApi.get,
     staleTime: 10 * 60_000,
-    enabled: Boolean(user && !user.mustChangePassword),
+    enabled: Boolean(user),
   });
 }
 

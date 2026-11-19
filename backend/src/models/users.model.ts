@@ -48,7 +48,6 @@ export function toUserDto(user: User) {
     email: user.email,
     role: user.role,
     isActive: user.isActive,
-    mustChangePassword: user.mustChangePassword,
     lastLoginAt: user.lastLoginAt,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,

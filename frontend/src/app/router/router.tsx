@@ -6,7 +6,6 @@ import type { Permission } from "@/features/auth";
 import { HomeRedirect, RequireAuth, RequirePermission } from "./guards";
 
 const LoginPage = lazy(() => import("@/features/auth/pages/login-page"));
-const ChangePasswordPage = lazy(() => import("@/features/auth/pages/change-password-page"));
 const AccountPage = lazy(() => import("@/features/auth/pages/account-page"));
 const DashboardPage = lazy(() => import("@/features/dashboard/pages/dashboard-page"));
 const PosPage = lazy(() => import("@/features/orders/pages/pos-page"));
@@ -39,11 +38,12 @@ const withPermissionGuard = (permission: Permission, node: ReactNode) => (
 
 export const router = createBrowserRouter([
   { path: "/login", element: withSuspense(<LoginPage />) },
-  { path: "/change-password", element: withSuspense(<ChangePasswordPage />) },
   {
     // The POS is full-screen and separate from the admin shell.
     path: "/pos",
-    element: <RequireAuth>{withSuspense(withPermissionGuard("orders:create", <PosPage />))}</RequireAuth>,
+    element: (
+      <RequireAuth>{withSuspense(withPermissionGuard("orders:create", <PosPage />))}</RequireAuth>
+    ),
   },
   {
     path: "/",
@@ -64,14 +64,26 @@ export const router = createBrowserRouter([
       { path: "products/:id", element: withPermissionGuard("menu:write", <ProductFormPage />) },
       { path: "variants", element: withPermissionGuard("menu:write", <VariantsPage />) },
       { path: "addons", element: withPermissionGuard("menu:write", <AddonsPage />) },
-      { path: "addons/groups/new", element: withPermissionGuard("menu:write", <AddonGroupFormPage />) },
-      { path: "addons/groups/:id", element: withPermissionGuard("menu:write", <AddonGroupFormPage />) },
+      {
+        path: "addons/groups/new",
+        element: withPermissionGuard("menu:write", <AddonGroupFormPage />),
+      },
+      {
+        path: "addons/groups/:id",
+        element: withPermissionGuard("menu:write", <AddonGroupFormPage />),
+      },
       { path: "tables", element: withPermissionGuard("tables:write", <TablesPage />) },
       { path: "customers", element: withPermissionGuard("customers:read", <CustomersPage />) },
-      { path: "customers/:id", element: withPermissionGuard("customers:read", <CustomerDetailPage />) },
+      {
+        path: "customers/:id",
+        element: withPermissionGuard("customers:read", <CustomerDetailPage />),
+      },
       { path: "payments", element: withPermissionGuard("reports:read", <PaymentsPage />) },
       { path: "expenses", element: withPermissionGuard("expenses:read", <ExpensesPage />) },
-      { path: "inventory", element: withPermissionGuard("inventory:read", <InventoryPurchasesPage />) },
+      {
+        path: "inventory",
+        element: withPermissionGuard("inventory:read", <InventoryPurchasesPage />),
+      },
       { path: "reports", element: withPermissionGuard("reports:read", <ReportsPage />) },
       { path: "staff", element: withPermissionGuard("staff:read", <StaffPage />) },
       { path: "settings", element: withPermissionGuard("settings:write", <SettingsPage />) },
