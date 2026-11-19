@@ -31,7 +31,7 @@ export function useCreateStaff() {
     mutationFn: (body: CreateStaffPayload) => staffApi.create(body),
     meta: { skipErrorToast: true },
     onSuccess: (staffMember) => {
-      toast.success(`${staffMember.name} added. They must set a new password at first sign-in.`);
+      toast.success(`${staffMember.name} added. They can sign in with their password.`);
       void queryClient.invalidateQueries({ queryKey: staffKeys.all });
     },
   });
@@ -57,7 +57,7 @@ export function useResetStaffPassword() {
       staffApi.resetPassword(id, temporaryPassword),
     meta: { skipErrorToast: true },
     onSuccess: () => {
-      toast.success("Temporary password set. The user's sessions were signed out.");
+      toast.success("Password reset. The user's sessions were signed out.");
       void queryClient.invalidateQueries({ queryKey: staffKeys.all });
     },
   });

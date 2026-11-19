@@ -46,30 +46,43 @@ export function ResetPasswordDialog({
       title="Reset password"
       description={
         member
-          ? `Set a temporary password for ${member.name}. They will be signed out and must change it at next sign-in.`
+          ? `Set a new password for ${member.name}. They will be signed out and can sign in with this password.`
           : undefined
       }
       size="sm"
       dismissible={!resetStaffPasswordMutation.isPending}
       footer={
         <>
-          <Button variant="outline" onClick={closeResetPasswordDialog} disabled={resetStaffPasswordMutation.isPending}>
+          <Button
+            variant="outline"
+            onClick={closeResetPasswordDialog}
+            disabled={resetStaffPasswordMutation.isPending}
+          >
             Cancel
           </Button>
-          <Button type="submit" form="reset-password-form" loading={resetStaffPasswordMutation.isPending}>
-            Set temporary password
+          <Button
+            type="submit"
+            form="reset-password-form"
+            loading={resetStaffPasswordMutation.isPending}
+          >
+            Set password
           </Button>
         </>
       }
     >
-      <form id="reset-password-form" onSubmit={handleStaffPasswordSubmit} className="space-y-4" noValidate>
+      <form
+        id="reset-password-form"
+        onSubmit={handleStaffPasswordSubmit}
+        className="space-y-4"
+        noValidate
+      >
         {errors.root && (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
             {errors.root.message}
           </p>
         )}
         <FormField
-          label="Temporary password"
+          label="New password"
           error={errors.temporaryPassword?.message}
           hint="Min 10 characters with letters and numbers."
           required

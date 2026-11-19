@@ -23,18 +23,3 @@ export function authorize(...permissions: Permission[]): RequestHandler {
     next();
   };
 }
-
-/** Blocks users who must change a temporary password from everything else. */
-export const requirePasswordCurrent: RequestHandler = (request, _response, next) => {
-  if (request.user?.mustChangePassword) {
-    return next(
-      new ApiError(
-        403,
-        "You must change your password before continuing",
-        undefined,
-        "PASSWORD_CHANGE_REQUIRED",
-      ),
-    );
-  }
-  next();
-};

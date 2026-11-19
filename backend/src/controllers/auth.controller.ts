@@ -66,7 +66,7 @@ export async function changePassword(request: Request, response: Response) {
   const actor = currentUser(request);
   const input = validBody<ChangePasswordInput>(request);
   const user = await prisma.user.findUniqueOrThrow({ where: { id: actor.id } });
-  
+
   if (!(await verifyPassword(input.currentPassword, user.passwordHash))) {
     throw ApiError.unprocessable("Validation failed", [
       { field: "currentPassword", message: "Current password is incorrect" },
@@ -74,7 +74,7 @@ export async function changePassword(request: Request, response: Response) {
   }
   const updatedUser = await prisma.user.update({
     where: { id: actor.id },
-    data: { passwordHash: await hashPassword(input.newPassword), mustChangePassword: false },
+    data: { passwordHash: await hashPassword(input.newPassword) },
   });
   // Sign out every other device.
   await sessionService.revokeAllForUser(actor.id, actor.sessionId);

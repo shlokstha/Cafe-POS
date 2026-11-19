@@ -2,7 +2,6 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { KeyRound, Pencil, UserCheck, UserX } from "lucide-react";
 import { ActiveBadge, RoleBadge } from "@/components/common/status-badges";
 import { RowActions } from "@/components/tables";
-import { Badge } from "@/components/ui";
 import { formatDateTime } from "@/lib/format";
 import type { StaffMember } from "../types/staff.types";
 
@@ -51,12 +50,7 @@ export function staffColumns({
     {
       id: "status",
       header: "Status",
-      cell: ({ row }) => (
-        <div className="flex flex-wrap gap-1">
-          <ActiveBadge active={row.original.isActive} />
-          {row.original.mustChangePassword && <Badge tone="warning">Temp password</Badge>}
-        </div>
-      ),
+      cell: ({ row }) => <ActiveBadge active={row.original.isActive} />,
     },
     {
       id: "lastLoginAt",
@@ -96,7 +90,11 @@ export function staffColumns({
               },
               {
                 label: staffMember.isActive ? "Deactivate" : "Activate",
-                icon: staffMember.isActive ? <UserX className="size-4" /> : <UserCheck className="size-4" />,
+                icon: staffMember.isActive ? (
+                  <UserX className="size-4" />
+                ) : (
+                  <UserCheck className="size-4" />
+                ),
                 onSelect: () => onToggleActive(staffMember),
                 danger: staffMember.isActive,
                 hidden: !canManageStaffMember || isSelf,

@@ -5,10 +5,11 @@ Express 5 + TypeScript + Prisma (PostgreSQL) API served under `/api/v1`. See the
 ## Setup
 
 ```bash
+cp ../.env.example ../.env         # if missing; set shared SEED_OWNER_EMAIL / SEED_OWNER_PASSWORD
 cp .env.example .env               # DATABASE_URL points at the dev Postgres from docker-compose.dev.yml
 npm install
 npx prisma migrate dev             # apply migrations + generate client
-npm run db:seed                    # dev owner: owner@cafe.local / ChangeMe123!
+npm run db:seed                    # owner credentials come from ../.env, shared with production
 npm run dev                        # http://localhost:4000/api/v1/health
 ```
 

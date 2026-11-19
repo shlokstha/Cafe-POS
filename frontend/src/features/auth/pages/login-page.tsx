@@ -52,7 +52,7 @@ export default function LoginPage() {
   const redirectPath = (location.state as { from?: string } | null)?.from ?? "/";
   const now = useNow();
 
-  if (user) return <Navigate to={user.mustChangePassword ? "/change-password" : redirectPath} replace />;
+  if (user) return <Navigate to={redirectPath} replace />;
 
   const time = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const date = now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
@@ -85,7 +85,8 @@ export default function LoginPage() {
           </p>
           <p className="mt-2 hidden text-sm text-stone-400 lg:block">{date}</p>
           <h1 className="text-2xl leading-tight font-semibold sm:text-3xl lg:mt-8 lg:max-w-md lg:text-4xl">
-            {getTimeOfDayGreeting(now.getHours())}. <span className="text-stone-400">Welcome back.</span>
+            {getTimeOfDayGreeting(now.getHours())}.{" "}
+            <span className="text-stone-400">Welcome back.</span>
           </h1>
         </div>
 

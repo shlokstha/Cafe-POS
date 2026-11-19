@@ -103,7 +103,6 @@ export async function createUser(request: Request, response: Response) {
         email: input.email,
         role: input.role,
         passwordHash: await hashPassword(input.password),
-        mustChangePassword: true,
       },
     });
     const metadata = { email: created.email, role: created.role };
@@ -163,7 +162,7 @@ export async function updateUser(request: Request, response: Response) {
   sendSuccessResponse(response, toUserDto(updatedUser), "Staff member updated");
 }
 
-/** Admin-initiated reset: sets a temporary password the user must change at next sign-in. */
+/** Admin-initiated reset: sets a new password and signs out the user's sessions. */
 export async function resetUserPassword(request: Request, response: Response) {
   const { id } = validParams<IdParams>(request);
   const input = validBody<ResetPasswordInput>(request);
@@ -173,9 +172,9 @@ export async function resetUserPassword(request: Request, response: Response) {
   assertCanManageUser(actor.role, targetUser.role);
   await prisma.user.update({
     where: { id },
-    data: { passwordHash: await hashPassword(input.temporaryPassword), mustChangePassword: true },
+    data: { passwordHash: await hashPassword(input.temporaryPassword) },
   });
   await sessionService.revokeAllForUser(id);
   await audit(request, "staff.password_reset", "User", id);
-  sendSuccessResponse(response, null, "Temporary password set. The user must change it at next sign-in.");
+  sendSuccessResponse(response, null, "Password reset. The user's sessions were signed out.");
 }
