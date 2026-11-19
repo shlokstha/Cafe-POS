@@ -52,7 +52,7 @@ export default function LoginPage() {
   const from = (location.state as { from?: string } | null)?.from ?? "/";
   const now = useNow();
 
-  if (user) return <Navigate to={user.mustChangePassword ? "/change-password" : from} replace />;
+  if (user) return <Navigate to={from} replace />;
 
   const time = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const date = now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });

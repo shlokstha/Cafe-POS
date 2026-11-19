@@ -26,15 +26,12 @@ export const changePasswordSchema = z
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 /** Session user returned to the client: profile plus the permissions of its role. */
-export function toSessionUser(
-  user: Pick<AuthUser, "id" | "name" | "email" | "role" | "mustChangePassword">,
-) {
+export function toSessionUser(user: Pick<AuthUser, "id" | "name" | "email" | "role">) {
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     role: user.role,
-    mustChangePassword: user.mustChangePassword,
     permissions: PERMISSIONS.filter((p) => hasPermission(user.role, p)),
   };
 }

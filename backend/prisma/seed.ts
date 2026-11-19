@@ -6,23 +6,35 @@
  *   and demo menu data is skipped unless SEED_DEMO_DATA=true.
  */
 import "dotenv/config";
+import { fileURLToPath } from "node:url";
+import { config } from "dotenv";
 import bcrypt from "bcryptjs";
 import { PrismaClient, type OrderType } from "@prisma/client";
+
+// Share only owner credentials with Compose; keep backend/.env settings local.
+// In Docker the root file is absent, so Compose supplies these variables instead.
+const sharedEnv = config({
+  path: fileURLToPath(new URL("../../.env", import.meta.url)),
+  processEnv: {},
+  quiet: true,
+}).parsed;
+for (const key of ["SEED_OWNER_EMAIL", "SEED_OWNER_PASSWORD"]) {
+  if (sharedEnv?.[key] !== undefined) process.env[key] = sharedEnv[key];
+}
 
 const prisma = new PrismaClient();
 const isProduction = process.env.NODE_ENV === "production";
 
-const DEV_OWNER_EMAIL = "owner@cafe.local";
 const DEV_OWNER_PASSWORD = "ChangeMe123!";
 
 async function seedOwner() {
-  const email = (process.env.SEED_OWNER_EMAIL ?? (isProduction ? "" : DEV_OWNER_EMAIL))
-    .trim()
-    .toLowerCase();
-  const password = process.env.SEED_OWNER_PASSWORD ?? (isProduction ? "" : DEV_OWNER_PASSWORD);
+  const email = (process.env.SEED_OWNER_EMAIL ?? "").trim().toLowerCase();
+  const password = process.env.SEED_OWNER_PASSWORD ?? "";
 
   if (!email || !password) {
-    throw new Error("SEED_OWNER_EMAIL and SEED_OWNER_PASSWORD are required in production.");
+    throw new Error(
+      "Set SEED_OWNER_EMAIL and SEED_OWNER_PASSWORD in the root .env before seeding.",
+    );
   }
   if (
     isProduction &&
@@ -44,8 +56,6 @@ async function seedOwner() {
       email,
       role: "OWNER",
       passwordHash: await bcrypt.hash(password, 12),
-      // Production owners must replace the bootstrap password on first sign-in.
-      mustChangePassword: isProduction,
     },
   });
   console.log(`• Created owner ${email}`);
@@ -373,11 +383,7 @@ async function main() {
   } else {
     console.log("• Demo menu and tables skipped (set SEED_DEMO_DATA=true to include)");
   }
-  if (!isProduction) {
-    console.log(
-      `\nDevelopment sign-in: ${process.env.SEED_OWNER_EMAIL ?? DEV_OWNER_EMAIL} / ${process.env.SEED_OWNER_PASSWORD ?? DEV_OWNER_PASSWORD}`,
-    );
-  }
+  console.log("\nSign in with the owner credentials configured in the root .env.");
 }
 
 main()

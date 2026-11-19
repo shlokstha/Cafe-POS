@@ -46,7 +46,7 @@ export function ResetPasswordDialog({
       title="Reset password"
       description={
         member
-          ? `Set a temporary password for ${member.name}. They will be signed out and must change it at next sign-in.`
+          ? `Set a new password for ${member.name}. They will be signed out and can sign in with this password.`
           : undefined
       }
       size="sm"
@@ -57,7 +57,7 @@ export function ResetPasswordDialog({
             Cancel
           </Button>
           <Button type="submit" form="reset-password-form" loading={reset.isPending}>
-            Set temporary password
+            Set password
           </Button>
         </>
       }
@@ -69,7 +69,7 @@ export function ResetPasswordDialog({
           </p>
         )}
         <FormField
-          label="Temporary password"
+          label="New password"
           error={errors.temporaryPassword?.message}
           hint="Min 10 characters with letters and numbers."
           required

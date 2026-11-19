@@ -27,6 +27,7 @@ Prerequisites: Node.js ≥ 20.11 (22 LTS recommended), npm, Docker.
 
 ```bash
 # 1. Start PostgreSQL (bound to 127.0.0.1:5432 only)
+cp .env.example .env          # set shared SEED_OWNER_EMAIL / SEED_OWNER_PASSWORD
 docker compose -f docker-compose.dev.yml up -d
 
 # 2. Backend
@@ -34,7 +35,7 @@ cd backend
 cp .env.example .env
 npm install
 npx prisma migrate dev        # applies migrations and generates the Prisma client
-npm run db:seed               # demo menu, tables, settings and a development owner
+npm run db:seed               # demo data and owner credentials from the root .env
 npm run dev                   # http://localhost:4000/api/v1 (tsx watch)
 
 # 3. Frontend (new terminal)
@@ -44,13 +45,9 @@ npm install
 npm run dev                   # http://localhost:5173  (proxies /api and /uploads to :4000)
 ```
 
-Sign in at <http://localhost:5173> with the **development-only** account:
+Sign in at <http://localhost:5173> with `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` from the **root `.env`**. Both local seeding and production Compose use this one shared pair; do not duplicate them in `backend/.env`. Production still rejects weak/default passwords (see §3).
 
-| Email | Password |
-| ----- | -------- |
-| `owner@cafe.local` | `ChangeMe123!` |
-
-Change these with `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` in `backend/.env` before seeding. The seed refuses to use them in production (see §3).
+Seeding leaves existing users unchanged. Updating `.env` does not reset an existing account's password; use the app's password-change or staff password-reset flow instead.
 
 If port 5432 is taken, set `DEV_DB_PORT=5433` when starting the dev compose file and update `DATABASE_URL` accordingly.
 
@@ -64,7 +61,7 @@ docker compose up -d --build  # db → migrate (one-shot) → backend → fronte
 docker compose run --rm migrate npx prisma db seed   # first install only
 ```
 
-Open <http://localhost:8080>. The first owner must replace the bootstrap password at first sign-in.
+Open <http://localhost:8080> and sign in with the configured owner credentials. Login opens the app directly; changing your password in Account settings is optional.
 
 ```text
 Browser ──► frontend (Nginx :8080) ──/api, /uploads──► backend (Express :4000) ──► db (PostgreSQL :5432)
@@ -87,7 +84,7 @@ How the stack is wired:
 
 - It creates the business settings, expense categories and an owner from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD`.
 - It refuses the development password and anything shorter than 12 characters.
-- The owner is created with `mustChangePassword = true`.
+- The owner can use the configured password immediately; no first-login password setup is required.
 - The demo menu and tables are added only when `SEED_DEMO_DATA=true`.
 
 ### Development vs production containers
@@ -112,7 +109,8 @@ How the stack is wired:
 | `CORS_ORIGINS` | Allowed browser origins (comma-separated) |
 | `COOKIE_SECURE` | `true` when served over HTTPS (required for real deployments) |
 | `SESSION_TTL_HOURS` | Sliding session lifetime (default 12) |
-| `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD`, `SEED_DEMO_DATA` | Used only by the explicit seed command |
+| `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD` | Shared owner credentials for local and production seeding; root values override old copies in `backend/.env` |
+| `SEED_DEMO_DATA` | Include demo data during production seeding (development always includes it) |
 
 ### `backend/.env`
 
@@ -327,7 +325,7 @@ Routes check **permissions**, defined once in `backend/src/config.ts`, never rol
 - The last active owner cannot be demoted or deactivated.
 - Role changes and deactivation sign the user out everywhere.
 
-**Password reset** is admin-initiated. A manager or owner sets a temporary password, and the user must change it at next sign-in. No email service is required.
+**Password reset** is admin-initiated. A manager or owner sets a new password and the user's sessions are signed out. The user can sign in directly with that password; further changes in Account settings are optional. No email service is required.
 
 ---
 
@@ -435,7 +433,7 @@ These checks were run on the final code:
 
 - **Backend:** `tsc` strict, ESLint and Prettier are clean. The Prisma migration applied to a fresh database both locally and through the Compose `migrate` service. The seed ran in development and in production mode, including the weak-password refusal.
 - **API smoke scripts** covered:
-  - auth, CSRF and the forced password change;
+  - auth, CSRF and account password changes;
   - sort whitelisting;
   - variant and add-on rule rejection;
   - server totals (subtotal → service → VAT);
@@ -452,7 +450,7 @@ These checks were run on the final code:
 - **Headless Chrome:**
   - Every route renders without runtime errors.
   - A full POS flow passed: dine-in, customization dialog, table prompt, card + cash split payment, change due, receipt.
-  - Against the Docker stack: login redirect, forced password change, POS catalog, SPA refresh, security headers.
+  - Against the Docker stack: login redirect, POS catalog, SPA refresh, security headers.
 - **Docker:** all images build; the stack comes up healthy from an empty volume.
 
 ---

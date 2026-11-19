@@ -96,9 +96,9 @@ function CreateStaffForm({ onDone }: { onDone: () => void }) {
         </Select>
       </FormField>
       <FormField
-        label="Temporary password"
+        label="Password"
         error={errors.password?.message}
-        hint="Share it privately. The user must choose a new password at first sign-in. Min 10 characters, letters and numbers."
+        hint="Share it privately. Min 10 characters, letters and numbers."
         required
       >
         <Input type="password" autoComplete="new-password" {...form.register("password")} />
