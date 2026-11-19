@@ -61,7 +61,6 @@ export const sessionService = {
       name: user.name,
       email: user.email,
       role: user.role,
-      mustChangePassword: user.mustChangePassword,
       sessionId: session.id,
     };
   },

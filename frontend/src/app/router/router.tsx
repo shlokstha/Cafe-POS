@@ -6,7 +6,6 @@ import type { Permission } from "@/features/auth";
 import { HomeRedirect, RequireAuth, RequirePermission } from "./guards";
 
 const LoginPage = lazy(() => import("@/features/auth/pages/login-page"));
-const ChangePasswordPage = lazy(() => import("@/features/auth/pages/change-password-page"));
 const AccountPage = lazy(() => import("@/features/auth/pages/account-page"));
 const DashboardPage = lazy(() => import("@/features/dashboard/pages/dashboard-page"));
 const PosPage = lazy(() => import("@/features/orders/pages/pos-page"));
@@ -36,7 +35,6 @@ const guarded = (permission: Permission, node: ReactNode) => (
 
 export const router = createBrowserRouter([
   { path: "/login", element: withSuspense(<LoginPage />) },
-  { path: "/change-password", element: withSuspense(<ChangePasswordPage />) },
   {
     // The POS is full-screen and separate from the admin shell.
     path: "/pos",

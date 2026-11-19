@@ -5,14 +5,13 @@ import { EmptyState } from "@/components/feedback/states";
 import { useAuth, type Permission } from "@/features/auth";
 import { ShieldAlert } from "lucide-react";
 
-/** Requires a session; redirects to /login (remembering the target) or to the forced password change. */
+/** Requires a session; redirects to /login while remembering the target. */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, isLoading } = useAuth();
   const location = useLocation();
   if (isLoading) return <PageLoader />;
   if (!user)
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
-  if (user.mustChangePassword) return <Navigate to="/change-password" replace />;
   return <>{children}</>;
 }
 

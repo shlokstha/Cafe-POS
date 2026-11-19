@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../db.js";
-import { authenticate, requirePasswordCurrent } from "../middlewares/auth.js";
+import { authenticate } from "../middlewares/auth.js";
 import { addonGroupRoutes, addonRoutes } from "./addons.routes.js";
 import { auditLogRoutes } from "./audit-logs.routes.js";
 import { authRoutes } from "./auth.routes.js";
@@ -37,9 +37,9 @@ apiRouter.get("/health", async (_req, res) => {
 
 apiRouter.use("/auth", authRoutes);
 
-// Everything below requires a session and a non-temporary password.
+// Everything below requires an authenticated session.
 const protectedRouter = Router();
-protectedRouter.use(authenticate, requirePasswordCurrent);
+protectedRouter.use(authenticate);
 protectedRouter.use("/users", userRoutes);
 protectedRouter.use("/categories", categoryRoutes);
 protectedRouter.use("/products", productRoutes);

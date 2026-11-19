@@ -6,7 +6,6 @@ export interface StaffMember {
   email: string;
   role: Role;
   isActive: boolean;
-  mustChangePassword: boolean;
   lastLoginAt: string | null;
   createdAt: string;
   updatedAt: string;
