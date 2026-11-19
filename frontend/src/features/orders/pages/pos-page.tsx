@@ -10,6 +10,7 @@ import {
   Play,
   Printer,
   Send,
+  ShoppingBag,
   Split,
   UserRound,
   UtensilsCrossed,
@@ -178,7 +179,7 @@ export default function PosPage() {
   const isActive = !order || order.status === "OPEN" || order.status === "HELD";
   const hasPayments = Number(order?.amountPaid ?? 0) > 0;
   const isCartLocked = Boolean(order && (!isActive || hasPayments));
-  const tableName = order?.table?.name ?? tableOccupancyQuery.data?.find((table) => table.id === state.tableId)?.name;
+  const selectedTable = order ? order.table : tableOccupancyQuery.data?.find((table) => table.id === state.tableId);
   const customerLabel = order
     ? (order.customerName ?? order.customer?.name)
     : state.customer?.name || state.customer?.phone;
@@ -278,7 +279,7 @@ export default function PosPage() {
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold">{order ? order.orderNumber : "New order"}</h2>
+          <h2 className="cafe-display text-2xl text-brand-800">{order ? order.orderNumber : "New order"}</h2>
           {order && (
             <div className="mt-0.5 flex gap-1.5">
               <OrderStatusBadge status={order.status} />
@@ -297,8 +298,8 @@ export default function PosPage() {
         {orderType === "DINE_IN" && (
           <ContextChip
             icon={<UtensilsCrossed className="size-4" />}
-            label={tableName ? `Table ${tableName}` : "Choose table"}
-            warn={!tableName}
+            label={selectedTable ? `Table ${selectedTable.name} · ${selectedTable.section ?? "Unassigned floor"}` : "Choose table"}
+            warn={!selectedTable}
             disabled={Boolean(order && !isActive)}
             onClick={() => setDialog(order ? "transfer" : "table")}
           />
@@ -376,6 +377,7 @@ export default function PosPage() {
       </Button>
       <Button
         variant="secondary"
+        className="bg-brand-100 text-brand-800 hover:bg-brand-200"
         size="lg"
         disabled={!state.lines.length || createOrderMutation.isPending}
         onClick={() => saveDraft("place")}
@@ -385,7 +387,7 @@ export default function PosPage() {
       </Button>
       <Button
         size="lg"
-        variant="success"
+        variant="primary"
         disabled={!state.lines.length}
         loading={createOrderMutation.isPending}
         onClick={() => saveDraft("pay")}
@@ -397,7 +399,7 @@ export default function PosPage() {
   );
 
   return (
-    <div className="flex h-dvh flex-col bg-stone-100">
+    <div className="flex h-dvh flex-col bg-stone-50">
       <PosHeader
         orderType={orderType}
         orderTypeLocked={Boolean(order)}
@@ -405,13 +407,13 @@ export default function PosPage() {
         onShowActive={() => setDialog("active")}
       />
 
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 gap-3 lg:p-3">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden lg:rounded-[22px] lg:border lg:border-stone-200">
           {orderType === "DINE_IN" && (
             <div
               role="tablist"
               aria-label="POS view"
-              className="flex gap-1 border-b border-stone-200 bg-white px-4 pt-2"
+              className="flex shrink-0 gap-2 border-b border-stone-200 bg-white px-4 py-2"
             >
               {(["tables", "menu"] as const).map((viewOption) => (
                 <button
@@ -421,12 +423,13 @@ export default function PosPage() {
                   aria-selected={view === viewOption}
                   onClick={() => setView(viewOption)}
                   className={cn(
-                    "-mb-px border-b-2 px-4 py-2 text-sm font-semibold",
+                    "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
                     view === viewOption
-                      ? "border-brand-600 text-brand-700"
-                      : "border-transparent text-stone-500 hover:text-stone-800",
+                      ? "bg-brand-800 text-white"
+                      : "text-stone-500 hover:bg-stone-50 hover:text-stone-800",
                   )}
                 >
+                  {viewOption === "tables" ? <UtensilsCrossed className="size-4" aria-hidden /> : <ShoppingBag className="size-4" aria-hidden />}
                   {viewOption === "tables" ? "Tables" : "Menu"}
                 </button>
               ))}
@@ -445,7 +448,7 @@ export default function PosPage() {
 
         <aside
           className={cn(
-            "flex w-full flex-col border-l border-stone-200 bg-white lg:static lg:flex lg:w-[400px] xl:w-[440px]",
+            "flex min-h-0 w-full shrink-0 flex-col bg-white lg:static lg:flex lg:w-[380px] lg:overflow-hidden lg:rounded-[22px] lg:border lg:border-stone-200 lg:shadow-sm xl:w-[410px]",
             isMobileCartOpen ? "fixed inset-0 top-[env(safe-area-inset-top)] z-30 flex" : "hidden",
           )}
         >
@@ -693,6 +696,7 @@ function ContextChip({
       type="button"
       onClick={onClick}
       disabled={disabled}
+      title={label}
       className={cn(
         "inline-flex h-9 max-w-full items-center gap-1.5 rounded-lg border px-3 text-sm font-medium disabled:opacity-60",
         warn
@@ -796,7 +800,7 @@ function SavedOrderActions({
           </Button>
         )}
       />
-      <Button size="lg" variant="success" className="flex-1" onClick={onPay} disabled={busy}>
+      <Button size="lg" variant="primary" className="flex-1" onClick={onPay} disabled={busy}>
         <Wallet className="size-4" />
         {Number(order.balanceDue) > 0 ? `Pay ${money(order.balanceDue)}` : "Complete"}
       </Button>

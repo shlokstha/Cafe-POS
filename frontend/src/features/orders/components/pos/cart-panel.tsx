@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Minus, Pencil, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { Coffee, LockKeyhole, Minus, Pencil, Plus, ReceiptText, Trash2 } from "lucide-react";
 import { Skeleton } from "@/components/ui";
 import { useFormatters } from "@/features/settings";
 import { cn } from "@/lib/cn";
@@ -62,45 +62,91 @@ export function CartPanel({
   actions,
 }: CartPanelProps) {
   const { money } = useFormatters();
+  const itemCount = lines.reduce((count, line) => count + line.quantity, 0);
 
   return (
-    <section aria-label="Current order" className="flex min-h-0 flex-1 flex-col">
-      <div className="border-b border-stone-200 px-4 py-3">{header}</div>
+    <section
+      aria-label="Current order"
+      className="pos-cart flex min-h-0 flex-1 flex-col overflow-hidden lg:rounded-[22px]"
+    >
+      <div className="bg-brand-800 flex shrink-0 items-center justify-between gap-3 px-4 py-2 text-white">
+        <div className="flex items-center gap-2.5">
+          <ReceiptText className="text-brand-200 size-5" aria-hidden />
+          <span className="text-xs font-semibold tracking-[0.16em] uppercase">
+            The order ticket
+          </span>
+        </div>
+        <span className="rounded-full border border-white/20 px-2.5 py-1 text-xs tabular-nums">
+          {itemCount} {itemCount === 1 ? "item" : "items"}
+        </span>
+      </div>
+      <div className="shrink-0 border-b border-stone-200 px-4 py-2">
+        {header}
+        {locked && (
+          <p className="text-brand-700 mt-2 flex items-center gap-1.5 text-xs">
+            <LockKeyhole className="size-3.5" aria-hidden />
+            Item editing is locked for this order
+          </p>
+        )}
+      </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-24 flex-1 overflow-y-auto">
         {lines.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center text-stone-400">
-            <ShoppingBag className="size-10" aria-hidden />
-            <p className="text-sm">Tap a product to add it to the order</p>
+            <span className="border-brand-200 bg-brand-50 text-brand-600 mb-2 flex size-20 -rotate-6 items-center justify-center rounded-3xl border shadow-sm">
+              <Coffee className="size-9" strokeWidth={1.4} aria-hidden />
+            </span>
+            <p className="cafe-display text-brand-800 text-2xl">A fresh start, a good cup.</p>
+            <p className="text-sm text-stone-500">Tap a product to add it to the order</p>
           </div>
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <ul className="space-y-2.5 p-3">
             {lines.map((cartLine) => (
-              <li key={cartLine.key} className={cn("px-4 py-3", busyKey === cartLine.key && "opacity-60")}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-medium text-stone-900">
+              <li
+                key={cartLine.key}
+                className={cn(
+                  "rounded-2xl border border-stone-200 bg-white p-3 shadow-sm",
+                  busyKey === cartLine.key && "opacity-60",
+                )}
+              >
+                <div className="flex items-start gap-2.5">
+                  <span
+                    className="cafe-display bg-brand-50 text-brand-700 flex size-10 shrink-0 items-center justify-center rounded-xl text-xl"
+                    aria-hidden
+                  >
+                    {cartLine.name.slice(0, 1)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold break-words text-stone-900">
                       {cartLine.name}
-                      {cartLine.variantName && <span className="text-stone-500"> · {cartLine.variantName}</span>}
+                      {cartLine.variantName && (
+                        <span className="text-stone-500"> · {cartLine.variantName}</span>
+                      )}
                     </p>
                     {cartLine.addonNames.length > 0 && (
                       <p className="text-xs text-stone-500">+ {cartLine.addonNames.join(", ")}</p>
                     )}
-                    {cartLine.notes && <p className="text-xs text-amber-700 italic">“{cartLine.notes}”</p>}
+                    {cartLine.notes && (
+                      <p className="text-xs text-amber-700 italic">“{cartLine.notes}”</p>
+                    )}
                   </div>
-                  <span className="shrink-0 text-sm font-semibold tabular-nums">
-                    {cartLine.lineTotal === null ? <Skeleton className="h-4 w-14" /> : money(cartLine.lineTotal)}
+                  <span className="text-brand-800 shrink-0 text-sm font-semibold tabular-nums">
+                    {cartLine.lineTotal === null ? (
+                      <Skeleton className="h-4 w-14" />
+                    ) : (
+                      money(cartLine.lineTotal)
+                    )}
                   </span>
                 </div>
                 {!locked && (
                   <div className="mt-2 flex items-center justify-between">
                     <div
-                      className="flex items-center gap-1"
+                      className="flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 p-0.5"
                       role="group"
                       aria-label={`Quantity of ${cartLine.name}`}
                     >
                       <CartItemActionButton
-                        label="Decrease quantity"
+                        label={`Decrease quantity of ${cartLine.name}`}
                         onClick={() => onDecrement(cartLine.key)}
                         disabled={busyKey === cartLine.key}
                       >
@@ -110,7 +156,7 @@ export function CartPanel({
                         {cartLine.quantity}
                       </span>
                       <CartItemActionButton
-                        label="Increase quantity"
+                        label={`Increase quantity of ${cartLine.name}`}
                         onClick={() => onIncrement(cartLine.key)}
                         disabled={busyKey === cartLine.key}
                       >
@@ -141,10 +187,10 @@ export function CartPanel({
             ))}
           </ul>
         )}
+        {discountSlot && <div className="px-3 pb-3">{discountSlot}</div>}
       </div>
 
-      <div className="border-t border-stone-200 bg-stone-50 px-4 py-3">
-        {discountSlot}
+      <div className="pos-ticket-divider max-h-[45%] min-h-0 shrink overflow-y-auto bg-white px-4 py-3">
         {lines.length > 0 && (
           <dl className="space-y-1 text-sm tabular-nums" aria-live="polite">
             {totalsError ? (
@@ -178,9 +224,9 @@ export function CartPanel({
                 {Number(totals.deliveryFee) > 0 && (
                   <CartTotalRow label="Delivery fee" value={money(totals.deliveryFee)} />
                 )}
-                <div className="flex items-center justify-between border-t border-stone-200 pt-2 text-lg font-semibold">
-                  <dt>Total</dt>
-                  <dd>{money(totals.total)}</dd>
+                <div className="bg-brand-800 mt-3 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-white">
+                  <dt className="text-brand-100 text-xs font-medium">Order total</dt>
+                  <dd className="text-2xl font-semibold tracking-tight">{money(totals.total)}</dd>
                 </div>
                 {totals.amountPaid !== undefined && Number(totals.amountPaid) > 0 && (
                   <>
@@ -196,7 +242,9 @@ export function CartPanel({
             )}
           </dl>
         )}
-        <div className="mt-3 grid gap-2">{actions}</div>
+      </div>
+      <div className="shrink-0 border-t border-stone-200 bg-white px-4 py-3">
+        <div className="grid gap-2">{actions}</div>
       </div>
     </section>
   );
@@ -241,7 +289,7 @@ function CartItemActionButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "flex size-9 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 disabled:opacity-40",
+        "text-brand-700 hover:bg-brand-100 flex size-9 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-40",
         danger && "text-red-600 hover:bg-red-50",
       )}
     >

@@ -196,7 +196,7 @@ export const orderDetailInclude = {
 type OrderDetailRow = Prisma.OrderGetPayload<{ include: typeof orderDetailInclude }>;
 
 export const orderListInclude = {
-  table: { select: { id: true, name: true } },
+  table: { select: { id: true, name: true, section: true } },
   customer: { select: { id: true, name: true, phone: true } },
   createdBy: { select: { id: true, name: true } },
   _count: { select: { items: true } },

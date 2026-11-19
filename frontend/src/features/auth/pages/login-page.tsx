@@ -38,7 +38,7 @@ function SteamingCup() {
           />
         ))}
       </div>
-      <div className="bg-brand-500 flex size-16 items-center justify-center rounded-2xl text-stone-950 shadow-lg shadow-amber-900/40">
+      <div className="flex size-16 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-[#e4bd7b]">
         <Coffee className="size-8" strokeWidth={2.25} />
       </div>
     </div>
@@ -58,11 +58,9 @@ export default function LoginPage() {
   const date = now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
 
   return (
-    <main className="grid min-h-dvh bg-stone-950 lg:grid-cols-[1.1fr_1fr]">
+    <main className="bg-brand-800 grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
       {/* Brand panel */}
       <section className="relative isolate flex flex-col justify-between overflow-hidden px-5 pt-10 pb-6 text-stone-100 sm:px-12 sm:pt-12 lg:py-14">
-        <div className="pointer-events-none absolute -top-40 -left-32 -z-10 size-[32rem] rounded-full bg-amber-600/25 blur-3xl" />
-        <div className="pointer-events-none absolute -right-24 bottom-0 -z-10 size-80 rounded-full bg-orange-900/40 blur-3xl" />
         <div
           className="pointer-events-none absolute inset-0 -z-10 opacity-[0.07]"
           style={{
@@ -74,7 +72,7 @@ export default function LoginPage() {
         <div className="flex items-center justify-center gap-4 lg:justify-start">
           <SteamingCup />
           <div>
-            <p className="text-xl font-semibold tracking-tight">Café POS</p>
+            <p className="cafe-display text-3xl">Chaubato</p>
             <p className="text-xs tracking-[0.2em] text-amber-200/60 uppercase">Point of sale</p>
           </div>
         </div>
@@ -84,9 +82,9 @@ export default function LoginPage() {
             {time}
           </p>
           <p className="mt-2 hidden text-sm text-stone-400 lg:block">{date}</p>
-          <h1 className="text-2xl leading-tight font-semibold sm:text-3xl lg:mt-8 lg:max-w-md lg:text-4xl">
+          <h1 className="cafe-display text-3xl leading-tight sm:text-4xl lg:mt-8 lg:max-w-md lg:text-5xl">
             {getTimeOfDayGreeting(now.getHours())}.{" "}
-            <span className="text-stone-400">Welcome back.</span>
+            <span className="text-white/60">Welcome back.</span>
           </h1>
         </div>
 
@@ -105,8 +103,8 @@ export default function LoginPage() {
 
       <section className="flex items-start justify-center px-4 pb-10 sm:px-8 lg:items-center lg:bg-stone-100 lg:py-12">
         <div className="motion-safe:animate-rise w-full max-w-sm [animation-delay:120ms]">
-          <div className="rounded-2xl bg-white px-5 py-7 shadow-2xl shadow-black/30 sm:px-7 sm:py-9 lg:shadow-stone-400/40">
-            <h2 className="text-xl font-semibold tracking-tight">Login</h2>
+          <div className="cafe-card rounded-3xl border border-stone-200 bg-white px-5 py-7 sm:px-7 sm:py-9">
+            <h2 className="cafe-display text-3xl">Login</h2>
             <p className="mt-1 mb-6 text-sm text-stone-500">
               Enter your email and password to continue.
             </p>

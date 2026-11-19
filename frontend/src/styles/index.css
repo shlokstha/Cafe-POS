@@ -2,13 +2,16 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --color-brand-50: #fffbeb;
-  --color-brand-100: #fef3c7;
-  --color-brand-200: #fde68a;
-  --color-brand-500: #d97706;
-  --color-brand-600: #b45309;
-  --color-brand-700: #92400e;
-  --color-brand-800: #78350f;
+  --color-brand-50: #f0f6f2;
+  --color-brand-100: #deebe2;
+  --color-brand-200: #bdd5c6;
+  --color-brand-500: #3e8064;
+  --color-brand-600: #286047;
+  --color-brand-700: #204d3a;
+  --color-brand-800: #193d2f;
+  --color-stone-50: #f7f5ef;
+  --color-stone-100: #f0ede5;
+  --color-stone-200: #e5e1d7;
 
   --animate-steam: steam 3.2s ease-in-out infinite;
   --animate-rise: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -31,6 +34,117 @@
       transform: translateY(12px);
       opacity: 0;
     }
+  }
+}
+
+:root {
+  --cafe-sidebar: #19392e;
+  --cafe-sidebar-muted: #b4c8bd;
+  --cafe-gold: #e4bd7b;
+  --cafe-shadow: 0 4px 20px rgb(49 54 39 / 0.05);
+  --cafe-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+}
+
+/* A quiet paper-and-ink identity; operational controls stay familiar. */
+.cafe-sidebar {
+  background: var(--cafe-sidebar);
+  color: var(--cafe-sidebar-muted);
+}
+
+.cafe-nav-link {
+  border: 1px solid transparent;
+  color: var(--cafe-sidebar-muted);
+}
+
+.cafe-nav-link:hover {
+  background: rgb(255 255 255 / 0.06);
+  color: white;
+}
+
+.cafe-nav-link[aria-current="page"] {
+  border-color: rgb(228 189 123 / 0.2);
+  background: rgb(228 189 123 / 0.12);
+  color: #f6dfb8;
+  box-shadow: inset 3px 0 var(--cafe-gold);
+}
+
+.cafe-display {
+  font-family: var(--cafe-display);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.cafe-card {
+  box-shadow: var(--cafe-shadow);
+}
+
+.cafe-product-art {
+  background: var(--color-brand-50);
+  color: var(--color-brand-700);
+}
+
+.cafe-product-art::before,
+.cafe-product-art::after {
+  position: absolute;
+  width: 5.5rem;
+  height: 5.5rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  content: "";
+  opacity: 0.12;
+}
+
+.cafe-product-art::after {
+  width: 7rem;
+  height: 7rem;
+}
+
+.cafe-product-card:nth-child(3n + 2) .cafe-product-art {
+  background: #f0e2cf;
+  color: #825f3c;
+}
+
+.cafe-product-card:nth-child(3n + 3) .cafe-product-art {
+  background: #e8ece4;
+  color: #586952;
+}
+
+.pos-cart {
+  background: #fffdf8;
+}
+
+.pos-ticket-divider {
+  position: relative;
+  border-top: 1px dashed var(--color-brand-200);
+}
+
+.pos-ticket-divider::before,
+.pos-ticket-divider::after {
+  position: absolute;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-stone-100);
+  content: "";
+}
+
+.pos-ticket-divider::before {
+  left: -7px;
+}
+
+.pos-ticket-divider::after {
+  right: -7px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

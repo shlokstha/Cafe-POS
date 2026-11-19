@@ -1,6 +1,7 @@
 import { Suspense, useState } from "react";
-import { Link, Outlet } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 import { Menu, PanelLeftClose, PanelLeftOpen, ShoppingCart, X } from "lucide-react";
+import { navigation } from "@/app/config/navigation";
 import { PageLoader } from "@/components/feedback/states";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/features/auth";
@@ -12,6 +13,15 @@ const COLLAPSE_KEY = "sidebar-collapsed";
 
 export function AdminLayout() {
   const { can } = useAuth();
+  const { pathname } = useLocation();
+  const currentPage =
+    navigation
+      .flatMap((section) => section.items)
+      .find((item) =>
+        item.to === "/"
+          ? pathname === "/"
+          : pathname === item.to || pathname.startsWith(`${item.to}/`),
+      )?.label ?? "Account";
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === "1");
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -27,7 +37,7 @@ export function AdminLayout() {
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          "sticky top-0 hidden h-dvh shrink-0 flex-col bg-stone-900 py-4 transition-[width] lg:flex",
+          "cafe-sidebar sticky top-0 hidden h-dvh shrink-0 flex-col py-5 transition-[width] lg:flex",
           collapsed ? "w-[72px] px-2" : "w-64 px-3",
         )}
       >
@@ -38,7 +48,7 @@ export function AdminLayout() {
         <button
           type="button"
           onClick={toggleSidebarCollapsed}
-          className="mt-2 flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm text-stone-400 hover:bg-stone-800 hover:text-white"
+          className="mt-3 flex min-h-10 items-center justify-center gap-2 rounded-lg border-t border-white/10 px-3 py-2 text-sm text-white/60 hover:bg-white/5 hover:text-white"
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
@@ -55,7 +65,7 @@ export function AdminLayout() {
           aria-label="Navigation"
         >
           <div className="absolute inset-0 bg-stone-900/50" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col overflow-y-auto bg-stone-900 px-3 py-4">
+          <aside className="cafe-sidebar absolute inset-y-0 left-0 flex w-72 flex-col overflow-y-auto px-3 py-5">
             <div className="flex items-center justify-between">
               <Brand />
               <button
@@ -75,7 +85,7 @@ export function AdminLayout() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-stone-200 bg-white/90 px-4 backdrop-blur lg:px-8">
+        <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between gap-3 border-b border-stone-200 bg-stone-50/95 px-4 backdrop-blur lg:px-8">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
@@ -84,7 +94,12 @@ export function AdminLayout() {
           >
             <Menu className="size-5" />
           </button>
-          <div className="flex-1" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-semibold tracking-[0.16em] text-stone-500 uppercase">
+              Workspace
+            </p>
+            <p className="truncate text-sm font-semibold text-stone-800">{currentPage}</p>
+          </div>
           {can("orders:create") && (
             <Link to="/pos">
               <Button size="sm">

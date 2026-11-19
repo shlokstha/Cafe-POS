@@ -135,7 +135,7 @@ export interface OrderListItem {
   type: OrderType;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
-  table: { id: string; name: string } | null;
+  table: { id: string; name: string; section: string | null } | null;
   customer: { id: string; name: string; phone: string | null } | null;
   customerName: string | null;
   itemCount: number;

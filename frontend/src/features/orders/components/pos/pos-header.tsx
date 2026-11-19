@@ -38,16 +38,21 @@ export function PosHeader({
   const activeOrderCount = activeOrdersQuery.data?.length ?? 0;
 
   return (
-    <header className="flex flex-wrap items-center gap-3 border-b border-stone-200 bg-white px-4 py-2.5">
+    <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-stone-200 bg-stone-50 px-4 py-3 lg:px-5">
       <Link
         to={can("reports:read") ? "/" : "/orders"}
         className="flex items-center gap-2 rounded-lg pr-2"
         aria-label="Back to admin"
       >
-        <span className="bg-brand-600 rounded-lg p-1.5 text-white">
+        <span className="bg-brand-800 rounded-xl p-2 text-[#e4bd7b]">
           <Coffee className="size-5" />
         </span>
-        <span className="hidden text-lg font-semibold md:inline">POS</span>
+        <span className="hidden md:block">
+          <span className="cafe-display block text-xl leading-none">Chaubato</span>
+          <span className="mt-1 block text-[9px] tracking-[0.18em] text-stone-500 uppercase">
+            Point of sale
+          </span>
+        </span>
       </Link>
 
       <SegmentedControl<OrderType>
@@ -103,7 +108,12 @@ export function PosHeader({
           </Link>
         )}
         <span className="hidden text-sm text-stone-600 xl:inline">{user?.name}</span>
-        <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => logoutMutation.mutate()}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Sign out"
+          onClick={() => logoutMutation.mutate()}
+        >
           <LogOut className="size-5" />
         </Button>
       </div>
