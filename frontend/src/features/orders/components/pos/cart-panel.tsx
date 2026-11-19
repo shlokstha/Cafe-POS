@@ -71,8 +71,8 @@ export function CartPanel({
     >
       <div className="bg-brand-800 flex shrink-0 items-center justify-between gap-3 px-4 py-2 text-white">
         <div className="flex items-center gap-2.5">
-          <ReceiptText className="text-brand-200 size-5" aria-hidden />
-          <span className="text-xs font-semibold tracking-[0.16em] uppercase">
+          <ReceiptText className="text-brand-200 size-4" aria-hidden />
+          <span className="text-[10px] font-semibold tracking-[0.16em] uppercase">
             The order ticket
           </span>
         </div>
@@ -100,22 +100,13 @@ export function CartPanel({
             <p className="text-sm text-stone-500">Tap a product to add it to the order</p>
           </div>
         ) : (
-          <ul className="space-y-2.5 p-3">
+          <ul className="divide-y divide-stone-100 bg-white">
             {lines.map((cartLine) => (
               <li
                 key={cartLine.key}
-                className={cn(
-                  "rounded-2xl border border-stone-200 bg-white p-3 shadow-sm",
-                  busyKey === cartLine.key && "opacity-60",
-                )}
+                className={cn("px-4 py-2.5", busyKey === cartLine.key && "opacity-60")}
               >
-                <div className="flex items-start gap-2.5">
-                  <span
-                    className="cafe-display bg-brand-50 text-brand-700 flex size-10 shrink-0 items-center justify-center rounded-xl text-xl"
-                    aria-hidden
-                  >
-                    {cartLine.name.slice(0, 1)}
-                  </span>
+                <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold break-words text-stone-900">
                       {cartLine.name}
@@ -139,7 +130,7 @@ export function CartPanel({
                   </span>
                 </div>
                 {!locked && (
-                  <div className="mt-2 flex items-center justify-between">
+                  <div className="mt-1.5 flex items-center justify-between">
                     <div
                       className="flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 p-0.5"
                       role="group"
@@ -152,7 +143,7 @@ export function CartPanel({
                       >
                         <Minus className="size-4" />
                       </CartItemActionButton>
-                      <span className="w-8 text-center font-semibold tabular-nums">
+                      <span className="w-7 text-center text-sm font-semibold tabular-nums">
                         {cartLine.quantity}
                       </span>
                       <CartItemActionButton
@@ -224,9 +215,9 @@ export function CartPanel({
                 {Number(totals.deliveryFee) > 0 && (
                   <CartTotalRow label="Delivery fee" value={money(totals.deliveryFee)} />
                 )}
-                <div className="bg-brand-800 mt-3 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-white">
-                  <dt className="text-brand-100 text-xs font-medium">Order total</dt>
-                  <dd className="text-2xl font-semibold tracking-tight">{money(totals.total)}</dd>
+                <div className="bg-brand-50 text-brand-800 mt-2 flex items-center justify-between gap-3 rounded-xl px-3 py-2">
+                  <dt className="text-xs font-medium">Order total</dt>
+                  <dd className="text-xl font-semibold tracking-tight">{money(totals.total)}</dd>
                 </div>
                 {totals.amountPaid !== undefined && Number(totals.amountPaid) > 0 && (
                   <>
@@ -289,7 +280,7 @@ function CartItemActionButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "text-brand-700 hover:bg-brand-100 flex size-9 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-40",
+        "pos-cart-item-action text-brand-700 hover:bg-brand-100 flex size-9 items-center justify-center rounded-xl disabled:cursor-not-allowed disabled:opacity-40",
         danger && "text-red-600 hover:bg-red-50",
       )}
     >

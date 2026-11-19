@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Coffee, Plus, Search } from "lucide-react";
+import { Coffee, ImageOff, Plus, Search } from "lucide-react";
 import { EmptyState, ErrorState } from "@/components/feedback/states";
 import { Input, Skeleton } from "@/components/ui";
 import { useCategoryOptions } from "@/features/categories";
@@ -14,6 +14,76 @@ interface ProductGridProps {
   orderType: OrderType;
   onPick: (product: CatalogProduct) => void;
   disabled?: boolean;
+}
+
+/** Keep uploaded photos; missing or broken uploads get a compact placeholder. */
+function ProductTile({
+  product,
+  categoryName,
+  money,
+  disabled,
+  onPick,
+}: {
+  product: CatalogProduct;
+  categoryName: string;
+  money: (value: number) => string;
+  disabled?: boolean;
+  onPick: ProductGridProps["onPick"];
+}) {
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const price = displayPrice(product);
+  const unavailable = !product.isAvailable;
+  const showPhoto = product.imageUrl && product.imageUrl !== failedImageUrl;
+
+  return (
+    <button
+      type="button"
+      disabled={disabled || unavailable}
+      onClick={() => onPick(product)}
+      className="cafe-product-card cafe-card group hover:border-brand-500 flex w-full flex-col gap-2 rounded-2xl border border-stone-200 bg-white p-3 text-left transition hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      <span className="flex w-full items-start gap-3">
+        <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-stone-100">
+          {showPhoto ? (
+            <img
+              src={product.imageUrl!}
+              alt=""
+              loading="lazy"
+              onError={() => setFailedImageUrl(product.imageUrl)}
+              className="size-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-105"
+            />
+          ) : (
+            <span className="flex flex-col items-center gap-1 text-stone-400" aria-hidden>
+              <ImageOff className="size-5" strokeWidth={1.5} />
+              <span className="text-[9px]">No photo</span>
+            </span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 text-sm leading-snug font-semibold text-stone-900">
+            {product.name}
+          </span>
+          <span className="mt-1 block truncate text-[11px] text-stone-500">{categoryName}</span>
+        </span>
+      </span>
+      <span className="mt-auto flex w-full items-center justify-between gap-2">
+        <span className="text-brand-700 text-sm font-semibold tabular-nums">
+          {price.from && <span className="mr-1 text-xs font-normal text-stone-500">from</span>}
+          {money(price.amount)}
+        </span>
+        {unavailable ? (
+          <span className="text-xs font-medium text-stone-500">Unavailable</span>
+        ) : (
+          <span
+            className="bg-brand-50 text-brand-700 group-hover:bg-brand-600 flex size-7 shrink-0 items-center justify-center rounded-full transition-colors group-hover:text-white"
+            aria-hidden
+          >
+            <Plus className="size-4" />
+          </span>
+        )}
+      </span>
+    </button>
+  );
 }
 
 export function ProductGrid({ orderType, onPick, disabled }: ProductGridProps) {
@@ -53,14 +123,10 @@ export function ProductGrid({ orderType, onPick, disabled }: ProductGridProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 space-y-3 border-b border-stone-200 bg-white px-4 py-4">
+      <div className="shrink-0 space-y-2 border-b border-stone-200 bg-white px-4 py-3">
         <div className="flex items-baseline justify-between gap-2">
           <div>
-            <p className="text-brand-600 mb-1 flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.15em] uppercase">
-              <Coffee className="size-3" aria-hidden />
-              The café collection
-            </p>
-            <h2 className="cafe-display text-brand-800 text-3xl">On the menu</h2>
+            <h2 className="cafe-display text-brand-800 text-2xl">On the menu</h2>
           </div>
           {catalogQuery.data && (
             <span className="text-xs text-stone-500">{products.length} items</span>
@@ -121,9 +187,9 @@ export function ProductGrid({ orderType, onPick, disabled }: ProductGridProps) {
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {catalogQuery.isLoading ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-3">
             {Array.from({ length: 12 }, (_, i) => (
-              <Skeleton key={i} className="h-40 rounded-xl" />
+              <Skeleton key={i} className="h-28 rounded-2xl" />
             ))}
           </div>
         ) : catalogQuery.error ? (
@@ -137,64 +203,20 @@ export function ProductGrid({ orderType, onPick, disabled }: ProductGridProps) {
             }
           />
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">
-            {products.map((product) => {
-              const price = displayPrice(product);
-              const unavailable = !product.isAvailable;
-              return (
-                <button
-                  key={product.id}
-                  type="button"
-                  disabled={disabled || unavailable}
-                  onClick={() => onPick(product)}
-                  className="cafe-product-card cafe-card group hover:border-brand-500 flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white text-left transition hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-100">
-                    {product.imageUrl ? (
-                      <img
-                        src={product.imageUrl}
-                        alt=""
-                        loading="lazy"
-                        className="size-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-105"
-                      />
-                    ) : (
-                      <div
-                        className="cafe-product-art relative flex size-full items-center justify-center overflow-hidden"
-                        aria-hidden
-                      >
-                        <span className="cafe-display relative z-10 text-5xl">
-                          {product.name.slice(0, 1)}
-                        </span>
-                      </div>
-                    )}
-                    {unavailable && (
-                      <span className="absolute inset-x-0 bottom-0 bg-stone-900/75 py-1 text-center text-xs font-medium text-white">
-                        Unavailable
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-1 flex-col justify-between gap-3 p-3">
-                    <span className="line-clamp-2 text-sm leading-snug font-medium text-stone-900">
-                      {product.name}
-                    </span>
-                    <span className="text-brand-700 flex items-center justify-between gap-2 text-sm font-semibold tabular-nums">
-                      <span>
-                        {price.from && (
-                          <span className="mr-1 text-xs font-normal text-stone-500">from</span>
-                        )}
-                        {money(price.amount)}
-                      </span>
-                      <span
-                        className="bg-brand-50 group-hover:bg-brand-600 flex size-7 shrink-0 items-center justify-center rounded-full transition-colors group-hover:text-white"
-                        aria-hidden
-                      >
-                        <Plus className="size-4" />
-                      </span>
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-3">
+            {products.map((product) => (
+              <ProductTile
+                key={product.id}
+                product={product}
+                categoryName={
+                  visibleCategories.find((category) => category.id === product.categoryId)?.name ??
+                  "Menu item"
+                }
+                money={money}
+                disabled={disabled}
+                onPick={onPick}
+              />
+            ))}
           </div>
         )}
       </div>

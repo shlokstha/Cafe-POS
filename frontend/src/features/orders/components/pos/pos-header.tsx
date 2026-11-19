@@ -6,6 +6,7 @@ import {
   Coffee,
   LayoutDashboard,
   LogOut,
+  Pause,
   ShoppingBag,
   Truck,
   UtensilsCrossed,
@@ -22,6 +23,7 @@ interface PosHeaderProps {
   onOrderTypeChange: (selectedOrderType: OrderType) => void;
   orderTypeLocked: boolean;
   onShowActive: () => void;
+  onShowHeld?: () => void;
 }
 
 export function PosHeader({
@@ -29,6 +31,7 @@ export function PosHeader({
   onOrderTypeChange,
   orderTypeLocked,
   onShowActive,
+  onShowHeld,
 }: PosHeaderProps) {
   const { user, can } = useAuth();
   const logoutMutation = useLogout();
@@ -36,6 +39,8 @@ export function PosHeader({
   const currentShiftQuery = useCurrentShift();
   const [isShiftDialogOpen, setIsShiftDialogOpen] = useState(false);
   const activeOrderCount = activeOrdersQuery.data?.length ?? 0;
+  const heldOrderCount =
+    activeOrdersQuery.data?.filter((order) => order.status === "HELD").length ?? 0;
 
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-stone-200 bg-stone-50 px-4 py-3 lg:px-5">
@@ -68,7 +73,21 @@ export function PosHeader({
         ]}
       />
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        {onShowHeld && (
+          <Button
+            variant="outline"
+            onClick={onShowHeld}
+            aria-label={`Hold orders (${heldOrderCount})`}
+            className="border-amber-200 text-amber-800 hover:bg-amber-50"
+          >
+            <Pause className="size-4" />
+            Hold orders
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs tabular-nums">
+              {heldOrderCount}
+            </span>
+          </Button>
+        )}
         <Button
           variant="outline"
           onClick={onShowActive}

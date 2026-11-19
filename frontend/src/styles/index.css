@@ -78,37 +78,6 @@
   box-shadow: var(--cafe-shadow);
 }
 
-.cafe-product-art {
-  background: var(--color-brand-50);
-  color: var(--color-brand-700);
-}
-
-.cafe-product-art::before,
-.cafe-product-art::after {
-  position: absolute;
-  width: 5.5rem;
-  height: 5.5rem;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  content: "";
-  opacity: 0.12;
-}
-
-.cafe-product-art::after {
-  width: 7rem;
-  height: 7rem;
-}
-
-.cafe-product-card:nth-child(3n + 2) .cafe-product-art {
-  background: #f0e2cf;
-  color: #825f3c;
-}
-
-.cafe-product-card:nth-child(3n + 3) .cafe-product-art {
-  background: #e8ece4;
-  color: #586952;
-}
-
 .pos-cart {
   background: #fffdf8;
 }
@@ -135,6 +104,13 @@
 
 .pos-ticket-divider::after {
   right: -7px;
+}
+
+@media (pointer: coarse) {
+  .pos-cart-item-action {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

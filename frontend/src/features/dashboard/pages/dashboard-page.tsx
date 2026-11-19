@@ -123,13 +123,13 @@ export default function DashboardPage() {
         />
       </section>
 
-      <details className="mt-4 rounded-2xl border border-stone-200 bg-white p-4">
-        <summary className="cursor-pointer text-sm font-semibold text-stone-700">
+      <div className="mt-4 rounded-2xl border border-stone-200 bg-white p-4">
+        <div className="cursor-pointer  font-semibold text-stone-700">
           Sales & costs breakdown{" "}
           <span className="ml-2 text-xs font-normal text-stone-500">
             Refunds, expenses, tax and more
           </span>
-        </summary>
+        </div>
         <section aria-label="Costs and refunds" className="mt-4 grid gap-4 sm:grid-cols-3">
           <DashboardMetricCard
             label="Refunds"
@@ -218,7 +218,7 @@ export default function DashboardPage() {
             definition={METRIC_DEFINITIONS.openOrders}
           />
         </section>
-      </details>
+      </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-3">

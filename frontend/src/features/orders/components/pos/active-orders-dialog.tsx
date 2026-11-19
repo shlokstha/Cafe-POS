@@ -27,14 +27,21 @@ interface ActiveOrdersDialogProps {
   currentId: string | null;
   onClose: () => void;
   onOpen: (orderId: string) => void;
+  initialStatus?: "all" | "OPEN" | "HELD";
 }
 
 /** Open and held orders across all terminals — resume or continue any of them. */
-export function ActiveOrdersDialog({ open, currentId, onClose, onOpen }: ActiveOrdersDialogProps) {
+export function ActiveOrdersDialog({
+  open,
+  currentId,
+  onClose,
+  onOpen,
+  initialStatus = "all",
+}: ActiveOrdersDialogProps) {
   const activeOrdersQuery = useActiveOrders();
   const { money, timeZone } = useFormatters();
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<"all" | "OPEN" | "HELD">("all");
+  const [status, setStatus] = useState<"all" | "OPEN" | "HELD">(initialStatus);
   const orders = activeOrdersQuery.data ?? [];
   const normalizedSearch = search.trim().toLowerCase();
   const visibleOrders = orders.filter(
@@ -75,10 +82,10 @@ export function ActiveOrdersDialog({ open, currentId, onClose, onOpen }: ActiveO
       onClose={closeDialog}
       title={
         <span className="flex items-center gap-3">
-          <span className="bg-brand-800 flex size-11 shrink-0 items-center justify-center rounded-2xl text-[#e4bd7b]">
+          <span className="bg-brand-800 flex size-11 shrink-0 items-center justify-center rounded-xl text-[#e4bd7b]">
             <ClipboardList className="size-5" aria-hidden />
           </span>
-          <span className="cafe-display text-brand-800 text-2xl sm:text-3xl">
+          <span className="text-brand-800 text-xl font-semibold tracking-tight">
             Open & held orders
           </span>
         </span>
@@ -204,14 +211,14 @@ export function ActiveOrdersDialog({ open, currentId, onClose, onOpen }: ActiveO
                       }}
                       aria-current={activeOrder.id === currentId || undefined}
                       className={cn(
-                        "cafe-card group hover:border-brand-500 flex h-full w-full flex-col rounded-2xl border bg-white p-4 text-left transition-colors",
+                        "cafe-card group hover:border-brand-500 flex h-full w-full flex-col rounded-2xl border bg-white p-3.5 text-left transition-colors",
                         isCurrent ? "border-brand-500 ring-brand-200 ring-1" : "border-stone-200",
                       )}
                     >
-                      <span className="mb-3 flex w-full items-start gap-3">
+                      <span className="mb-2 flex w-full items-start gap-2.5">
                         <span
                           className={cn(
-                            "flex size-11 shrink-0 items-center justify-center rounded-xl",
+                            "flex size-9 shrink-0 items-center justify-center rounded-xl",
                             activeOrder.status === "HELD"
                               ? "bg-amber-50 text-amber-700"
                               : "bg-brand-50 text-brand-700",
@@ -220,12 +227,19 @@ export function ActiveOrdersDialog({ open, currentId, onClose, onOpen }: ActiveO
                           <OrderIcon className="size-5" aria-hidden />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-base font-semibold break-words text-stone-900">
-                            {activeOrder.orderNumber}
+                          {activeOrder.table && (
+                            <span className="mb-0.5 block text-[11px] break-words text-stone-500">
+                              {activeOrder.orderNumber}
+                            </span>
+                          )}
+                          <span className="block text-lg font-semibold break-words text-stone-900">
+                            {activeOrder.table ? locationLabel : activeOrder.orderNumber}
                           </span>
-                          <span className="mt-0.5 block text-sm text-stone-500">
-                            {locationLabel}
-                          </span>
+                          {!activeOrder.table && (
+                            <span className="mt-0.5 block text-xs text-stone-500">
+                              {locationLabel}
+                            </span>
+                          )}
                           {activeOrder.table && (
                             <span className="text-brand-700 mt-1 flex items-start gap-1 text-xs">
                               <Layers3 className="mt-0.5 size-3 shrink-0" aria-hidden />
@@ -241,12 +255,12 @@ export function ActiveOrdersDialog({ open, currentId, onClose, onOpen }: ActiveO
                           </span>
                         )}
                       </span>
-                      <span className="mb-3 flex flex-wrap gap-1.5">
+                      <span className="mb-2 flex flex-wrap gap-1.5">
                         <OrderTypeBadge type={activeOrder.type} />
                         <OrderStatusBadge status={activeOrder.status} />
                         <PaymentStatusBadge status={activeOrder.paymentStatus} />
                       </span>
-                      <span className="mb-3 flex w-full items-center gap-2 text-sm text-stone-600">
+                      <span className="mb-2 flex w-full items-center gap-2 text-sm text-stone-600">
                         <UserRound className="size-4 shrink-0 text-stone-400" aria-hidden />
                         <span className="truncate" title={customerName}>
                           {customerName}
@@ -255,7 +269,7 @@ export function ActiveOrdersDialog({ open, currentId, onClose, onOpen }: ActiveO
                           {activeOrder.itemCount} item(s)
                         </span>
                       </span>
-                      <span className="mb-4 flex w-full items-center gap-1.5 text-xs text-stone-500">
+                      <span className="mb-3 flex w-full items-center gap-1.5 text-[11px] text-stone-500">
                         <Clock3 className="size-3.5 shrink-0" aria-hidden />
                         <time dateTime={activeOrder.createdAt}>
                           {formatTime(activeOrder.createdAt, timeZone)}
@@ -265,12 +279,12 @@ export function ActiveOrdersDialog({ open, currentId, onClose, onOpen }: ActiveO
                           {activeOrder.createdBy.name}
                         </span>
                       </span>
-                      <span className="mt-auto flex w-full items-end justify-between gap-3 border-t border-dashed border-stone-200 pt-3">
+                      <span className="mt-auto flex w-full items-end justify-between gap-3 border-t border-dashed border-stone-200 pt-2.5">
                         <span className="min-w-0">
                           <span className="mb-0.5 block text-[10px] font-semibold tracking-wider text-stone-500 uppercase">
                             Order total
                           </span>
-                          <span className="text-brand-800 block text-xl font-semibold break-words tabular-nums">
+                          <span className="text-brand-800 block text-lg font-semibold break-words tabular-nums">
                             {money(activeOrder.total)}
                           </span>
                           {Number(activeOrder.amountPaid) > 0 && (
