@@ -9,12 +9,20 @@ interface DiscountDialogProps {
   open: boolean;
   value: DiscountInput | null;
   pending?: boolean;
+  description?: string;
   onClose: () => void;
   onApply: (discount: DiscountInput | null) => void;
 }
 
 /** Order-level discount. Limits are enforced by the server; the hint mirrors them for cashiers. */
-export function DiscountDialog({ open, value, pending, onClose, onApply }: DiscountDialogProps) {
+export function DiscountDialog({
+  open,
+  value,
+  pending,
+  description,
+  onClose,
+  onApply,
+}: DiscountDialogProps) {
   const { symbol, settings } = useFormatters();
   const { can } = useAuth();
   const [discountType, setDiscountType] = useState<DiscountTypeValue>("PERCENTAGE");
@@ -45,6 +53,7 @@ export function DiscountDialog({ open, value, pending, onClose, onApply }: Disco
       open={open}
       onClose={onClose}
       title="Discount"
+      description={description}
       size="sm"
       dismissible={!pending}
       footer={
@@ -65,7 +74,9 @@ export function DiscountDialog({ open, value, pending, onClose, onApply }: Disco
           <Button
             disabled={!isDiscountValid}
             loading={pending}
-            onClick={() => onApply({ type: discountType, value: amount, reason: reason.trim() || null })}
+            onClick={() =>
+              onApply({ type: discountType, value: amount, reason: reason.trim() || null })
+            }
           >
             Apply
           </Button>
@@ -83,7 +94,11 @@ export function DiscountDialog({ open, value, pending, onClose, onApply }: Disco
             { value: "FIXED", label: `Amount ${symbol}` },
           ]}
         />
-        <FormField label={discountType === "PERCENTAGE" ? "Percentage" : "Amount"} hint={discountPermissionHint} required>
+        <FormField
+          label={discountType === "PERCENTAGE" ? "Percentage" : "Amount"}
+          hint={discountPermissionHint}
+          required
+        >
           <MoneyInput
             prefix={discountType === "PERCENTAGE" ? "%" : symbol}
             value={amount}

@@ -7,6 +7,9 @@ import type {
   PaymentQueryParams,
   RecordPaymentPayload,
   RefundPayload,
+  RefundListResult,
+  RefundQueryParams,
+  RefundRecord,
   Shift,
   ShiftQueryParams,
   ShiftSummary,
@@ -17,6 +20,8 @@ export const paymentKeys = {
   lists: () => [...paymentKeys.all, "list"] as const,
   list: (paymentQueryParams: PaymentQueryParams) => [...paymentKeys.lists(), paymentQueryParams] as const,
   forOrder: (orderId: string) => [...paymentKeys.all, "order", orderId] as const,
+  refunds: (refundQueryParams: RefundQueryParams) =>
+    [...paymentKeys.all, "refunds", refundQueryParams] as const,
 };
 
 export const shiftKeys = {
@@ -28,6 +33,16 @@ export const shiftKeys = {
 };
 
 export const paymentApi = {
+  async refunds(refundQueryParams: RefundQueryParams, signal?: AbortSignal): Promise<RefundListResult> {
+    const refundsResponse = await apiClient.get<
+      ApiResponse<RefundRecord[]> & { meta: PaginationMeta; totalAmount: string }
+    >("/payments/refunds", { params: cleanParams(refundQueryParams), signal });
+    return {
+      items: refundsResponse.data.data,
+      meta: refundsResponse.data.meta,
+      totalAmount: refundsResponse.data.totalAmount,
+    };
+  },
   async list(paymentQueryParams: PaymentQueryParams, signal?: AbortSignal): Promise<PaymentListResult> {
     const paymentsResponse = await apiClient.get<
       ApiResponse<Payment[]> & { meta: PaginationMeta; totals: PaymentListResult["totals"] }

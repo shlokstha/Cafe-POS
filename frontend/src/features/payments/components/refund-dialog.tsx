@@ -90,7 +90,7 @@ export function RefundDialog({ payment, onClose }: RefundDialogProps) {
         <FormField
           label="Refund method"
           error={errors.method?.message}
-          hint="Cash refunds are taken from your open shift's drawer."
+          hint="Cash refunds require an open shift and are taken from its drawer. Noncash refunds are recorded only, not verified with a provider."
         >
           <Select {...form.register("method")}>
             {Object.entries(PAYMENT_METHOD_LABEL).map(([value, label]) => (

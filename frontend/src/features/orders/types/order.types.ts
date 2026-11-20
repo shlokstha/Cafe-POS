@@ -5,6 +5,7 @@ import type {
   OrderType,
   PaymentMethod,
   PaymentStatus,
+  Paginated,
 } from "@/types/api";
 import type { BusinessSettings } from "@/features/settings";
 import type { DiscountTypeValue } from "./discount.types";
@@ -148,6 +149,31 @@ export interface OrderListItem {
   createdBy: UserRef;
   createdAt: string;
   completedAt: string | null;
+}
+
+export interface DiscountOrder
+  extends Pick<
+    OrderListItem,
+    | "id"
+    | "orderNumber"
+    | "type"
+    | "status"
+    | "paymentStatus"
+    | "subtotal"
+    | "discountAmount"
+    | "total"
+    | "amountPaid"
+    | "createdBy"
+    | "createdAt"
+    | "completedAt"
+  > {
+  discountType: DiscountTypeValue | null;
+  discountValue: Money | null;
+  discountReason: string | null;
+}
+
+export interface DiscountListResult extends Paginated<DiscountOrder> {
+  totalAmount: Money;
 }
 
 export interface OrderItemAddon {

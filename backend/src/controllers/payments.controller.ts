@@ -21,10 +21,13 @@ import { loadOrderDetail, lockOrder } from "../models/orders.model.js";
 import {
   findOpenShiftId,
   paymentListInclude,
+  refundListSelect,
   toPaymentDto,
+  toRefundDto,
   type PaymentListQuery,
   type RecordPaymentInput,
   type RefundInput,
+  type RefundListQuery,
 } from "../models/payments.model.js";
 import { getSettings } from "../models/settings.model.js";
 
@@ -87,6 +90,45 @@ export async function listOrderPayments(request: Request, response: Response) {
     orderBy: { createdAt: "asc" },
   });
   sendSuccessResponse(response, orderPayments.map(toPaymentDto), "Payments retrieved");
+}
+
+/** Refund-date listing; payment dates never restrict the result. */
+export async function listRefunds(request: Request, response: Response) {
+  const query = validQuery<RefundListQuery>(request);
+  const settings = await getSettings();
+  const where: Prisma.RefundWhereInput = {
+    ...(query.method ? { method: query.method } : {}),
+    ...(query.from || query.to
+      ? {
+          createdAt: zonedDayRange(
+            query.from ?? "2000-01-01",
+            query.to ?? zonedDay(new Date(), settings.timezone),
+            settings.timezone,
+          ),
+        }
+      : {}),
+    ...(query.search
+      ? {
+          OR: [
+            { payment: { order: { orderNumber: { contains: query.search, mode: "insensitive" } } } },
+            { reason: { contains: query.search, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+  const [refunds, total, totals] = await prisma.$transaction([
+    prisma.refund.findMany({
+      where,
+      select: refundListSelect,
+      orderBy: [{ [query.sortBy]: query.sortOrder }, { id: "desc" }],
+      ...paginate(query),
+    }),
+    prisma.refund.count({ where }),
+    prisma.refund.aggregate({ where, _sum: { amount: true } }),
+  ]);
+  sendPaginatedResponse(response, refunds.map(toRefundDto), total, query, "Refunds retrieved successfully", {
+    totalAmount: money(totals._sum.amount).toFixed(2),
+  });
 }
 
 /** Records a payment against an order. A fully paid order completes automatically. */

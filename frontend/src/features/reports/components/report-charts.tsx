@@ -68,6 +68,7 @@ interface ReportChartProps {
   isLoading?: boolean;
   emptyText?: string;
   view?: "area" | "bar";
+  allowDecimals?: boolean;
 }
 
 function ReportChartFrame({
@@ -103,6 +104,7 @@ export function TrendChart({
   isLoading,
   emptyText,
   view = "area",
+  allowDecimals = true,
 }: ReportChartProps) {
   const empty = chartData.length === 0 || chartData.every((chartDatum) => chartDatum.value === 0);
   return (
@@ -125,6 +127,7 @@ export function TrendChart({
           />
           <YAxis
             tick={CHART_TICK_STYLE}
+            allowDecimals={allowDecimals}
             tickLine={false}
             axisLine={false}
             tickFormatter={formatCompactNumber}
