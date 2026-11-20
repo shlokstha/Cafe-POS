@@ -8,6 +8,7 @@ import {
   addItemsSchema,
   cancelOrderSchema,
   createOrderSchema,
+  discountListQuerySchema,
   itemParamsSchema,
   mergeOrderSchema,
   moveItemsSchema,
@@ -31,6 +32,7 @@ const validateOrderIdAndBody = (body: Parameters<typeof validate>[0]["body"]) =>
 // Reading
 orderRoutes.get("/", canRead, validate({ query: orderListQuerySchema }), orders.listOrders);
 orderRoutes.get("/active", canRead, orders.listActiveOrders);
+orderRoutes.get("/discounts", canRead, validate({ query: discountListQuerySchema }), orders.listDiscountOrders);
 orderRoutes.get("/:id", canRead, validateId, orders.getOrder);
 orderRoutes.get("/:id/receipt", canRead, validateId, orders.getOrderReceipt);
 orderRoutes.post("/:id/receipt-prints", canRead, validateId, orders.recordOrderReceiptPrint);

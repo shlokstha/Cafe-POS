@@ -17,6 +17,8 @@ import {
   UserCog,
   Wallet,
   Clock,
+  Percent,
+  RotateCcw,
 } from "lucide-react";
 import type { Permission } from "@/features/auth";
 
@@ -56,14 +58,46 @@ export const navigation: NavSection[] = [
       { to: "/tables", label: "Tables", icon: Table2, permission: "tables:write" },
       { to: "/customers", label: "Customers", icon: Users, permission: "customers:read" },
       { to: "/payments", label: "Payments", icon: CreditCard, permission: "reports:read" },
-      { to: "/expenses", label: "Expenses", icon: Wallet, permission: "expenses:read" },
+
       {
         to: "/inventory",
         label: "Inventory Purchases",
         icon: Package,
         permission: "inventory:read",
       },
-      { to: "/reports", label: "Reports", icon: BarChart3, permission: "reports:read" },
+    ],
+  },
+  {
+    title: "Expenses",
+    items: [
+      { to: "/expenses", label: "Operating Expenses", icon: Wallet, permission: "expenses:read" },
+      { to: "/discounts", label: "Order Discounts", icon: Percent, permission: "orders:read" },
+      { to: "/refunds", label: "Order Refunds", icon: RotateCcw, permission: "reports:read" },
+    ],
+  },
+  {
+    title: "Reports",
+    items: [
+      { to: "/reports/sales", label: "Sales Report", icon: BarChart3, permission: "reports:read" },
+      {
+        to: "/reports/profit-loss",
+        label: "Profit / Loss",
+        icon: Wallet,
+        permission: "reports:read",
+      },
+      {
+        to: "/reports/products",
+        label: "Products Report",
+        icon: Coffee,
+        permission: "reports:read",
+      },
+      {
+        to: "/reports/payments",
+        label: "Payments Report",
+        icon: CreditCard,
+        permission: "reports:read",
+      },
+      { to: "/reports/staff", label: "Staff Report", icon: Users, permission: "reports:read" },
     ],
   },
   {

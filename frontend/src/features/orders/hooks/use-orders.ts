@@ -25,6 +25,14 @@ export function useOrders(queryParams: OrderQueryParams) {
   });
 }
 
+export function useDiscountOrders(queryParams: OrderQueryParams) {
+  return useQuery({
+    queryKey: orderKeys.discounts(queryParams),
+    queryFn: ({ signal }) => orderApi.discounts(queryParams, signal),
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useActiveOrders() {
   return useQuery({
     queryKey: orderKeys.active(),
@@ -107,7 +115,8 @@ export function useRecordPrint() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: orderApi.recordPrint,
-    onSuccess: (_printResult, orderId) => void queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) }),
+    onSuccess: (_printResult, orderId) =>
+      void queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) }),
   });
 }
 

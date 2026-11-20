@@ -169,6 +169,49 @@ export const orderListQuerySchema = listQuerySchema(
 });
 export type OrderListQuery = z.infer<typeof orderListQuerySchema>;
 
+/** Dates refer to order creation, not to when a discount was applied. */
+export const discountListQuerySchema = listQuerySchema(
+  ["createdAt", "discountAmount", "total"],
+  "createdAt",
+  "desc",
+).extend({
+  status: orderStatus.optional(),
+  from: dateOnly.optional(),
+  to: dateOnly.optional(),
+});
+export type DiscountListQuery = z.infer<typeof discountListQuerySchema>;
+
+export const discountOrderSelect = {
+  id: true,
+  orderNumber: true,
+  type: true,
+  status: true,
+  paymentStatus: true,
+  subtotal: true,
+  discountType: true,
+  discountValue: true,
+  discountAmount: true,
+  discountReason: true,
+  total: true,
+  amountPaid: true,
+  createdBy: { select: { id: true, name: true } },
+  createdAt: true,
+  completedAt: true,
+} satisfies Prisma.OrderSelect;
+
+type DiscountOrderRow = Prisma.OrderGetPayload<{ select: typeof discountOrderSelect }>;
+
+export function toDiscountOrderDto(order: DiscountOrderRow) {
+  return {
+    ...order,
+    subtotal: toMoneyString(order.subtotal),
+    discountValue: toNullableMoneyString(order.discountValue),
+    discountAmount: toMoneyString(order.discountAmount),
+    total: toMoneyString(order.total),
+    amountPaid: toMoneyString(order.amountPaid),
+  };
+}
+
 // ─── Data access ─────────────────────────────────────────────────────────────
 
 export const orderDetailInclude = {

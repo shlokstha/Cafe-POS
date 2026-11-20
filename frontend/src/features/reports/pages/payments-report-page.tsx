@@ -1,13 +1,15 @@
+import { useReportFilters } from "../hooks/use-report-filters";
+import { ReportPageLayout } from "../components/report-page-layout";
 import { ErrorState } from "@/components/feedback/states";
 import { Card, CardBody, CardHeader, Skeleton } from "@/components/ui";
 import { useFormatters } from "@/features/settings";
 import { PAYMENT_METHOD_LABEL } from "@/lib/format";
 import { usePaymentReport } from "../hooks/use-reports";
 import type { PaymentMethodRow, ReportRange } from "../types/report.types";
-import { HorizontalBarChart } from "./report-charts";
-import { ReportTable, type ReportTableColumn } from "./report-table";
+import { HorizontalBarChart } from "../components/report-charts";
+import { ReportTable, type ReportTableColumn } from "../components/report-table";
 
-export function PaymentsTab({ range }: { range: ReportRange }) {
+function PaymentsReport({ range }: { range: ReportRange }) {
   const { money } = useFormatters();
   // Payments are not tied to an order type filter on the API.
   const paymentReportQuery = usePaymentReport({ from: range.from, to: range.to });
@@ -15,12 +17,19 @@ export function PaymentsTab({ range }: { range: ReportRange }) {
   const totals = paymentReportQuery.data?.totals;
 
   const columns: ReportTableColumn<PaymentMethodRow>[] = [
-    { header: "Method", cell: (paymentMethodRow) => PAYMENT_METHOD_LABEL[paymentMethodRow.method], footer: "Total" },
+    {
+      header: "Method",
+      cell: (paymentMethodRow) => PAYMENT_METHOD_LABEL[paymentMethodRow.method],
+      footer: "Total",
+    },
     {
       header: "Payments",
       align: "right",
       cell: (paymentMethodRow) => paymentMethodRow.paymentCount,
-      footer: rows.reduce((totalAmount, paymentMethodRow) => totalAmount + paymentMethodRow.paymentCount, 0),
+      footer: rows.reduce(
+        (totalAmount, paymentMethodRow) => totalAmount + paymentMethodRow.paymentCount,
+        0,
+      ),
     },
     {
       header: "Collected",
@@ -32,7 +41,10 @@ export function PaymentsTab({ range }: { range: ReportRange }) {
       header: "Refunds",
       align: "right",
       cell: (paymentMethodRow) => paymentMethodRow.refundCount,
-      footer: rows.reduce((totalAmount, paymentMethodRow) => totalAmount + paymentMethodRow.refundCount, 0),
+      footer: rows.reduce(
+        (totalAmount, paymentMethodRow) => totalAmount + paymentMethodRow.refundCount,
+        0,
+      ),
     },
     {
       header: "Refunded",
@@ -43,12 +55,20 @@ export function PaymentsTab({ range }: { range: ReportRange }) {
     {
       header: "Net",
       align: "right",
-      cell: (paymentMethodRow) => <span className="font-medium">{money(paymentMethodRow.net)}</span>,
+      cell: (paymentMethodRow) => (
+        <span className="font-medium">{money(paymentMethodRow.net)}</span>
+      ),
       footer: money(totals?.net),
     },
   ];
 
-  if (paymentReportQuery.error) return <ErrorState error={paymentReportQuery.error} onRetry={() => void paymentReportQuery.refetch()} />;
+  if (paymentReportQuery.error)
+    return (
+      <ErrorState
+        error={paymentReportQuery.error}
+        onRetry={() => void paymentReportQuery.refetch()}
+      />
+    );
 
   return (
     <div className="space-y-6">
@@ -95,5 +115,20 @@ export function PaymentsTab({ range }: { range: ReportRange }) {
         </Card>
       </div>
     </div>
+  );
+}
+
+export default function PaymentsReportPage() {
+  const filters = useReportFilters();
+
+  return (
+    <ReportPageLayout
+      title="Payments Report"
+      description="Payment collections and payment method breakdowns."
+      filters={filters}
+      orderTypeDisabled
+    >
+      <PaymentsReport range={filters.range} />
+    </ReportPageLayout>
   );
 }

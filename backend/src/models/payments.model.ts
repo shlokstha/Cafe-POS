@@ -68,6 +68,50 @@ export const paymentListQuerySchema = listQuerySchema(
 });
 export type PaymentListQuery = z.infer<typeof paymentListQuerySchema>;
 
+/** Dates refer to refund creation, independently of the original payment date. */
+export const refundListQuerySchema = listQuerySchema(
+  ["createdAt", "amount", "method"],
+  "createdAt",
+  "desc",
+).extend({
+  method: paymentMethodSchema.optional(),
+  from: dateOnly.optional(),
+  to: dateOnly.optional(),
+});
+export type RefundListQuery = z.infer<typeof refundListQuerySchema>;
+
+export const refundListSelect = {
+  id: true,
+  amount: true,
+  method: true,
+  reason: true,
+  createdAt: true,
+  issuedBy: { select: { id: true, name: true } },
+  payment: {
+    select: {
+      id: true,
+      amount: true,
+      amountRefunded: true,
+      method: true,
+      order: { select: { id: true, orderNumber: true, type: true, status: true } },
+    },
+  },
+} satisfies Prisma.RefundSelect;
+
+type RefundListRow = Prisma.RefundGetPayload<{ select: typeof refundListSelect }>;
+
+export function toRefundDto(refund: RefundListRow) {
+  return {
+    ...refund,
+    amount: toMoneyString(refund.amount),
+    payment: {
+      ...refund.payment,
+      amount: toMoneyString(refund.payment.amount),
+      amountRefunded: toMoneyString(refund.payment.amountRefunded),
+    },
+  };
+}
+
 // ─── DTO ─────────────────────────────────────────────────────────────────────
 
 export const paymentListInclude = {

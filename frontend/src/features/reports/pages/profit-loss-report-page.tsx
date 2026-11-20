@@ -1,3 +1,5 @@
+import { useReportFilters } from "../hooks/use-report-filters";
+import { ReportPageLayout } from "../components/report-page-layout";
 import { ErrorState } from "@/components/feedback/states";
 import { Card, CardBody, CardHeader, Skeleton } from "@/components/ui";
 import { useFormatters } from "@/features/settings";
@@ -35,12 +37,18 @@ const profitLossBreakdownRows: {
   { key: "totalCosts", label: "Total purchases + operating expenses", emphasis: true },
 ];
 
-export function ProfitLossTab({ range }: { range: Omit<ReportRange, "orderType"> }) {
+function ProfitLossReport({ range }: { range: Omit<ReportRange, "orderType"> }) {
   const { money } = useFormatters();
   const profitLossReportQuery = useProfitLossReport({ from: range.from, to: range.to });
   const report = profitLossReportQuery.data;
 
-  if (profitLossReportQuery.error) return <ErrorState error={profitLossReportQuery.error} onRetry={() => void profitLossReportQuery.refetch()} />;
+  if (profitLossReportQuery.error)
+    return (
+      <ErrorState
+        error={profitLossReportQuery.error}
+        onRetry={() => void profitLossReportQuery.refetch()}
+      />
+    );
   if (!report) {
     return (
       <div className="space-y-4" role="status" aria-label="Loading profit and loss report">
@@ -159,5 +167,20 @@ export function ProfitLossTab({ range }: { range: Omit<ReportRange, "orderType">
         </p>
       </div>
     </div>
+  );
+}
+
+export default function ProfitLossReportPage() {
+  const filters = useReportFilters();
+
+  return (
+    <ReportPageLayout
+      title="Profit / Loss Report"
+      description="Revenue, purchase costs, expenses and profit / loss."
+      filters={filters}
+      orderTypeDisabled
+    >
+      <ProfitLossReport range={filters.range} />
+    </ReportPageLayout>
   );
 }

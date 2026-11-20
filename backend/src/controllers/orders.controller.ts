@@ -28,6 +28,7 @@ import {
 import { zonedDay, zonedDayRange } from "../lib/time.js";
 import { paginate } from "../lib/validation.js";
 import {
+  discountOrderSelect,
   loadOrderDetail,
   lockOrder,
   lockOrderPair,
@@ -35,11 +36,13 @@ import {
   orderListInclude,
   rateSnapshot,
   recalculateOrder,
+  toDiscountOrderDto,
   toOrderListDto,
   type AddItemsInput,
   type CancelOrderInput,
   type CreateOrderInput,
   type DiscountInput,
+  type DiscountListQuery,
   type MergeOrderInput,
   type MoveItemsInput,
   type OrderListQuery,
@@ -158,6 +161,48 @@ async function assertCustomerExists(transaction: TransactionClient, customerId: 
 }
 
 // ─── Reading ─────────────────────────────────────────────────────────────────
+
+/** Lists orders with a positive discount; the date range is on Order.createdAt. */
+export async function listDiscountOrders(request: Request, response: Response) {
+  const query = validQuery<DiscountListQuery>(request);
+  const settings = await getSettings();
+  const where: Prisma.OrderWhereInput = {
+    discountAmount: { gt: 0 },
+    ...(query.status ? { status: query.status } : {}),
+    ...(query.from || query.to
+      ? {
+          createdAt: zonedDayRange(
+            query.from ?? "2000-01-01",
+            query.to ?? zonedDay(new Date(), settings.timezone),
+            settings.timezone,
+          ),
+        }
+      : {}),
+    ...(query.search
+      ? {
+          OR: [
+            { orderNumber: { contains: query.search, mode: "insensitive" } },
+            { customerName: { contains: query.search, mode: "insensitive" } },
+            { customerPhone: { contains: query.search } },
+            { customer: { name: { contains: query.search, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
+  const [orders, total, totals] = await prisma.$transaction([
+    prisma.order.findMany({
+      where,
+      select: discountOrderSelect,
+      orderBy: [{ [query.sortBy]: query.sortOrder }, { id: "desc" }],
+      ...paginate(query),
+    }),
+    prisma.order.count({ where }),
+    prisma.order.aggregate({ where, _sum: { discountAmount: true } }),
+  ]);
+  sendPaginatedResponse(response, orders.map(toDiscountOrderDto), total, query, "Discounts retrieved successfully", {
+    totalAmount: money(totals._sum.discountAmount).toFixed(2),
+  });
+}
 
 export async function listOrders(request: Request, response: Response) {
   const orderQuery = validQuery<OrderListQuery>(request);

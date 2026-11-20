@@ -1,3 +1,5 @@
+import { useReportFilters } from "../hooks/use-report-filters";
+import { ReportPageLayout } from "../components/report-page-layout";
 import { useState } from "react";
 import { ErrorState } from "@/components/feedback/states";
 import { Card, CardBody, CardHeader, Select, Skeleton } from "@/components/ui";
@@ -5,16 +7,20 @@ import { useCategoryOptions } from "@/features/categories";
 import { useFormatters } from "@/features/settings";
 import { useProductReport } from "../hooks/use-reports";
 import type { CategoryRow, ProductRow, ReportRange } from "../types/report.types";
-import { HorizontalBarChart } from "./report-charts";
-import { METRIC_DEFINITIONS } from "./metric-definitions";
-import { ReportTable, type ReportTableColumn } from "./report-table";
+import { HorizontalBarChart } from "../components/report-charts";
+import { METRIC_DEFINITIONS } from "../components/metric-definitions";
+import { ReportTable, type ReportTableColumn } from "../components/report-table";
 
-export function ProductsTab({ range }: { range: ReportRange }) {
+function ProductsReport({ range }: { range: ReportRange }) {
   const { money } = useFormatters();
   const categoryOptionsQuery = useCategoryOptions();
   const [categoryId, setCategoryId] = useState("");
   const [limit, setLimit] = useState(25);
-  const productReportQuery = useProductReport({ ...range, categoryId: categoryId || undefined, limit });
+  const productReportQuery = useProductReport({
+    ...range,
+    categoryId: categoryId || undefined,
+    limit,
+  });
   const productRows = productReportQuery.data?.products ?? [];
   const categoryRows = productReportQuery.data?.categories ?? [];
 
@@ -35,7 +41,13 @@ export function ProductsTab({ range }: { range: ReportRange }) {
     { header: "Item sales", align: "right", cell: (categoryRow) => money(categoryRow.sales) },
   ];
 
-  if (productReportQuery.error) return <ErrorState error={productReportQuery.error} onRetry={() => void productReportQuery.refetch()} />;
+  if (productReportQuery.error)
+    return (
+      <ErrorState
+        error={productReportQuery.error}
+        onRetry={() => void productReportQuery.refetch()}
+      />
+    );
 
   return (
     <div className="space-y-6">
@@ -49,7 +61,10 @@ export function ProductsTab({ range }: { range: ReportRange }) {
           <CardBody>
             <HorizontalBarChart
               isLoading={productReportQuery.isLoading}
-              data={categoryRows.map((categoryRow) => ({ label: categoryRow.name, value: Number(categoryRow.sales) }))}
+              data={categoryRows.map((categoryRow) => ({
+                label: categoryRow.name,
+                value: Number(categoryRow.sales),
+              }))}
               ariaLabel="Item sales by category; values listed in the table below"
               valueLabel="Item sales"
               format={money}
@@ -114,5 +129,19 @@ export function ProductsTab({ range }: { range: ReportRange }) {
         </Card>
       </div>
     </div>
+  );
+}
+
+export default function ProductsReportPage() {
+  const filters = useReportFilters();
+
+  return (
+    <ReportPageLayout
+      title="Products Report"
+      description="Product sales and best-selling menu items."
+      filters={filters}
+    >
+      <ProductsReport range={filters.queryParams} />
+    </ReportPageLayout>
   );
 }

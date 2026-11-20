@@ -1,12 +1,20 @@
+import { useReportFilters } from "../hooks/use-report-filters";
+import { ReportPageLayout } from "../components/report-page-layout";
 import { ErrorState } from "@/components/feedback/states";
 import { Card, CardBody, CardHeader, Skeleton } from "@/components/ui";
 import { useCashierReport } from "../hooks/use-reports";
 import type { ReportRange } from "../types/report.types";
-import { CashierTable } from "./cashier-table";
+import { CashierTable } from "../components/cashier-table";
 
-export function CashiersTab({ range }: { range: ReportRange }) {
+function StaffReport({ range }: { range: ReportRange }) {
   const cashierReportQuery = useCashierReport(range);
-  if (cashierReportQuery.error) return <ErrorState error={cashierReportQuery.error} onRetry={() => void cashierReportQuery.refetch()} />;
+  if (cashierReportQuery.error)
+    return (
+      <ErrorState
+        error={cashierReportQuery.error}
+        onRetry={() => void cashierReportQuery.refetch()}
+      />
+    );
   const rows = cashierReportQuery.data ?? [];
   return (
     <Card>
@@ -24,5 +32,19 @@ export function CashiersTab({ range }: { range: ReportRange }) {
         <CashierTable rows={rows} />
       )}
     </Card>
+  );
+}
+
+export default function StaffReportPage() {
+  const filters = useReportFilters();
+
+  return (
+    <ReportPageLayout
+      title="Staff Report"
+      description="Staff sales and cashier performance."
+      filters={filters}
+    >
+      <StaffReport range={filters.queryParams} />
+    </ReportPageLayout>
   );
 }

@@ -23,10 +23,16 @@ const CustomerDetailPage = lazy(() => import("@/features/customers/pages/custome
 const PaymentsPage = lazy(() => import("@/features/payments/pages/payments-page"));
 const ShiftsPage = lazy(() => import("@/features/payments/pages/shifts-page"));
 const ExpensesPage = lazy(() => import("@/features/expenses/pages/expenses-page"));
+const DiscountsPage = lazy(() => import("@/features/orders/pages/discounts-page"));
+const RefundsPage = lazy(() => import("@/features/payments/pages/refunds-page"));
 const InventoryPurchasesPage = lazy(
   () => import("@/features/inventory/pages/inventory-purchases-page"),
 );
-const ReportsPage = lazy(() => import("@/features/reports/pages/reports-page"));
+const SalesReportPage = lazy(() => import("@/features/reports/pages/sales-report-page"));
+const ProfitLossReportPage = lazy(() => import("@/features/reports/pages/profit-loss-report-page"));
+const ProductsReportPage = lazy(() => import("@/features/reports/pages/products-report-page"));
+const PaymentsReportPage = lazy(() => import("@/features/reports/pages/payments-report-page"));
+const StaffReportPage = lazy(() => import("@/features/reports/pages/staff-report-page"));
 const StaffPage = lazy(() => import("@/features/staff/pages/staff-page"));
 const SettingsPage = lazy(() => import("@/features/settings/pages/settings-page"));
 const AuditLogsPage = lazy(() => import("@/features/audit-logs/pages/audit-logs-page"));
@@ -80,11 +86,36 @@ export const router = createBrowserRouter([
       },
       { path: "payments", element: withPermissionGuard("reports:read", <PaymentsPage />) },
       { path: "expenses", element: withPermissionGuard("expenses:read", <ExpensesPage />) },
+      { path: "discounts", element: withPermissionGuard("orders:read", <DiscountsPage />) },
+      { path: "refunds", element: withPermissionGuard("reports:read", <RefundsPage />) },
       {
         path: "inventory",
         element: withPermissionGuard("inventory:read", <InventoryPurchasesPage />),
       },
-      { path: "reports", element: withPermissionGuard("reports:read", <ReportsPage />) },
+      {
+        path: "reports",
+        element: withPermissionGuard("reports:read", <Navigate to="/reports/sales" replace />),
+      },
+      {
+        path: "reports/sales",
+        element: withPermissionGuard("reports:read", <SalesReportPage />),
+      },
+      {
+        path: "reports/profit-loss",
+        element: withPermissionGuard("reports:read", <ProfitLossReportPage />),
+      },
+      {
+        path: "reports/products",
+        element: withPermissionGuard("reports:read", <ProductsReportPage />),
+      },
+      {
+        path: "reports/payments",
+        element: withPermissionGuard("reports:read", <PaymentsReportPage />),
+      },
+      {
+        path: "reports/staff",
+        element: withPermissionGuard("reports:read", <StaffReportPage />),
+      },
       { path: "staff", element: withPermissionGuard("staff:read", <StaffPage />) },
       { path: "settings", element: withPermissionGuard("settings:write", <SettingsPage />) },
       { path: "audit-logs", element: withPermissionGuard("audit:read", <AuditLogsPage />) },

@@ -47,6 +47,24 @@ export interface PaymentListResult {
   totals: { collected: Money; refunded: Money };
 }
 
+/** A refund event, dated independently of its original payment. */
+export interface RefundRecord extends PaymentRefund {
+  issuedBy: { id: string; name: string };
+  payment: Pick<Payment, "id" | "amount" | "amountRefunded" | "method" | "order">;
+}
+
+export interface RefundQueryParams extends ListParams {
+  method?: PaymentMethod;
+  from?: string;
+  to?: string;
+}
+
+export interface RefundListResult {
+  items: RefundRecord[];
+  meta: PaginationMeta;
+  totalAmount: Money;
+}
+
 export interface RecordPaymentPayload {
   method: PaymentMethod;
   amount: Money;

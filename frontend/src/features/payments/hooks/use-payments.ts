@@ -5,6 +5,7 @@ import type {
   PaymentQueryParams,
   RecordPaymentPayload,
   RefundPayload,
+  RefundQueryParams,
   ShiftQueryParams,
 } from "../types/payment.types";
 
@@ -20,10 +21,20 @@ export function useInvalidateMoney() {
   };
 }
 
-export function usePayments(paymentQueryParams: PaymentQueryParams) {
+export function usePayments(paymentQueryParams: PaymentQueryParams, enabled = true) {
   return useQuery({
     queryKey: paymentKeys.list(paymentQueryParams),
     queryFn: ({ signal }) => paymentApi.list(paymentQueryParams, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useRefunds(refundQueryParams: RefundQueryParams, enabled = true) {
+  return useQuery({
+    queryKey: paymentKeys.refunds(refundQueryParams),
+    queryFn: ({ signal }) => paymentApi.refunds(refundQueryParams, signal),
+    enabled,
     placeholderData: keepPreviousData,
   });
 }
