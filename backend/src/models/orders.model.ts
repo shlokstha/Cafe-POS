@@ -1,6 +1,6 @@
 import { Prisma, type Order, type OrderItem, type OrderType } from "@prisma/client";
 import { z } from "zod";
-import type { TransactionClient } from "../db.js";
+import type { DatabaseClient, TransactionClient } from "../db.js";
 import { ApiError } from "../lib/http.js";
 import { money, toMoneyString, toNullableMoneyString } from "../lib/money.js";
 import { calculateOrderTotals, derivePaymentStatus } from "../lib/order-math.js";
@@ -325,8 +325,8 @@ export function rateSnapshot(settings: Awaited<ReturnType<typeof getSettings>>, 
 }
 
 /** Full order DTO; used after every change so clients always get the fresh server state. */
-export async function loadOrderDetail(transaction: TransactionClient, id: string) {
-  const order = await transaction.order.findUnique({ where: { id }, include: orderDetailInclude });
+export async function loadOrderDetail(database: DatabaseClient, id: string) {
+  const order = await database.order.findUnique({ where: { id }, include: orderDetailInclude });
   if (!order) throw ApiError.notFound("Order");
   return toOrderDetailDto(order);
 }

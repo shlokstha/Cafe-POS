@@ -98,7 +98,12 @@ function SettingsForm({ settings }: { settings: BusinessSettings }) {
   });
 
   const saveButton = (
-    <Button type="submit" form="settings-form" disabled={!isDirty} loading={updateSettingsMutation.isPending}>
+    <Button
+      type="submit"
+      form="settings-form"
+      disabled={!isDirty}
+      loading={updateSettingsMutation.isPending}
+    >
       <Save className="size-4" />
       Save changes
     </Button>

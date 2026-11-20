@@ -53,6 +53,9 @@ import {
   type UpdateOrderInput,
 } from "../models/orders.model.js";
 import { getSettings, toSettingsDto } from "../models/settings.model.js";
+import type { PrintOrderInput } from "../models/printers.model.js";
+import { createNetworkPrinter } from "../services/printing/printer.js";
+import { renderOrderReceipt } from "../services/printing/layouts/order-receipt.js";
 
 /*
  * Every change to an order runs in one transaction that first locks the order row
@@ -82,7 +85,11 @@ function assertOrderEditable(order: Order) {
   }
 }
 
-async function assertTableAvailable(transaction: TransactionClient, tableId: string, excludeOrderId?: string) {
+async function assertTableAvailable(
+  transaction: TransactionClient,
+  tableId: string,
+  excludeOrderId?: string,
+) {
   // Serialize assignment changes with availability checks; the parent SHARE lock
   // below remains held until the order is committed (or rolled back).
   await transaction.$queryRaw`SELECT "id" FROM "RestaurantTable" WHERE "id" = ${tableId}::uuid FOR UPDATE`;
@@ -102,7 +109,9 @@ async function assertTableAvailable(transaction: TransactionClient, tableId: str
     select: { orderNumber: true },
   });
   if (occupyingOrder) {
-    throw ApiError.conflict(`Table ${table.name} is occupied by order ${occupyingOrder.orderNumber}`);
+    throw ApiError.conflict(
+      `Table ${table.name} is occupied by order ${occupyingOrder.orderNumber}`,
+    );
   }
   return table;
 }
@@ -140,7 +149,10 @@ async function assertDiscountAllowed(
     discount.type === "PERCENTAGE"
       ? money(subtotal).times(discount.value).div(100)
       : money(discount.value);
-  if (maximumDiscountPercent.lte(0) || discountPercentOf(subtotal, discountAmount).gt(maximumDiscountPercent)) {
+  if (
+    maximumDiscountPercent.lte(0) ||
+    discountPercentOf(subtotal, discountAmount).gt(maximumDiscountPercent)
+  ) {
     throw ApiError.forbidden(
       maximumDiscountPercent.gt(0)
         ? `Discounts above ${maximumDiscountPercent.toFixed(2)}% require a manager`
@@ -149,7 +161,10 @@ async function assertDiscountAllowed(
   }
 }
 
-async function assertCustomerExists(transaction: TransactionClient, customerId: string | null | undefined) {
+async function assertCustomerExists(
+  transaction: TransactionClient,
+  customerId: string | null | undefined,
+) {
   if (!customerId) return null;
   const customer = await transaction.customer.findUnique({ where: { id: customerId } });
   if (!customer) {
@@ -199,9 +214,16 @@ export async function listDiscountOrders(request: Request, response: Response) {
     prisma.order.count({ where }),
     prisma.order.aggregate({ where, _sum: { discountAmount: true } }),
   ]);
-  sendPaginatedResponse(response, orders.map(toDiscountOrderDto), total, query, "Discounts retrieved successfully", {
-    totalAmount: money(totals._sum.discountAmount).toFixed(2),
-  });
+  sendPaginatedResponse(
+    response,
+    orders.map(toDiscountOrderDto),
+    total,
+    query,
+    "Discounts retrieved successfully",
+    {
+      totalAmount: money(totals._sum.discountAmount).toFixed(2),
+    },
+  );
 }
 
 export async function listOrders(request: Request, response: Response) {
@@ -248,7 +270,13 @@ export async function listOrders(request: Request, response: Response) {
     }),
     prisma.order.count({ where }),
   ]);
-  sendPaginatedResponse(response, matchingOrders.map(toOrderListDto), total, orderQuery, "Orders retrieved successfully");
+  sendPaginatedResponse(
+    response,
+    matchingOrders.map(toOrderListDto),
+    total,
+    orderQuery,
+    "Orders retrieved successfully",
+  );
 }
 
 /** Open and held orders for the POS "active orders" panel. */
@@ -264,7 +292,11 @@ export async function listActiveOrders(_request: Request, response: Response) {
 
 export async function getOrder(request: Request, response: Response) {
   const { id } = validParams<IdParams>(request);
-  sendSuccessResponse(response, await prisma.$transaction((transaction) => loadOrderDetail(transaction, id)), "Order retrieved");
+  sendSuccessResponse(
+    response,
+    await loadOrderDetail(prisma, id),
+    "Order retrieved",
+  );
 }
 
 /** Server-side pricing for an unsaved cart, using the same rules as a real order. */
@@ -304,10 +336,48 @@ export async function quoteOrder(request: Request, response: Response) {
 export async function getOrderReceipt(request: Request, response: Response) {
   const { id } = validParams<IdParams>(request);
   const [order, settings] = await Promise.all([
-    prisma.$transaction((transaction) => loadOrderDetail(transaction, id)),
+    loadOrderDetail(prisma, id),
     getSettings(),
   ]);
   sendSuccessResponse(response, { order, business: toSettingsDto(settings) }, "Receipt retrieved");
+}
+
+export async function printOrderReceipt(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const { printerId } = validBody<PrintOrderInput>(request);
+
+  const [order, settings, printer] = await Promise.all([
+    loadOrderDetail(prisma, id),
+    getSettings(),
+    prisma.printer.findFirst({
+      where: {
+        isActive: true,
+        archivedAt: null,
+        ...(printerId ? { id: printerId } : { isDefault: true }),
+      },
+    }),
+  ]);
+
+  if (!printer)
+    throw ApiError.badRequest(
+      "Configure an active receipt printer and set it as default, or select a printer",
+    );
+
+  const thermalPrinter = createNetworkPrinter(printer);
+  renderOrderReceipt(thermalPrinter, {
+    order,
+    business: toSettingsDto(settings),
+  });
+
+  try {
+    await thermalPrinter.execute();
+  } catch {
+    throw new ApiError(
+      502,
+      "Could not confirm receipt delivery. Check the printer before trying again to avoid a duplicate",
+    );
+  }
+  await recordOrderReceiptPrint(request, response);
 }
 
 /** Records a print; any print after the first is audited as a reprint. */
@@ -339,7 +409,10 @@ export async function createOrder(request: Request, response: Response) {
       const customer = await assertCustomerExists(transaction, input.customerId);
       const pricedItems = await priceItems(transaction, input.items, input.type);
 
-      const subtotal = pricedItems.reduce((subtotalAmount, pricedItem) => subtotalAmount.plus(pricedItem.lineTotal), money(0));
+      const subtotal = pricedItems.reduce(
+        (subtotalAmount, pricedItem) => subtotalAmount.plus(pricedItem.lineTotal),
+        money(0),
+      );
       if (input.discount) {
         await assertDiscountAllowed(transaction, user.role, input.discount, subtotal.toFixed(2));
       }
@@ -393,7 +466,9 @@ export async function updateOrder(request: Request, response: Response) {
     const lockedOrder = await lockOrder(transaction, id);
     assertOrderActive(lockedOrder);
     const customer =
-      input.customerId !== undefined ? await assertCustomerExists(transaction, input.customerId) : undefined;
+      input.customerId !== undefined
+        ? await assertCustomerExists(transaction, input.customerId)
+        : undefined;
     if (input.deliveryFee !== undefined) {
       if (lockedOrder.type !== "DELIVERY") {
         throw ApiError.badRequest("Delivery fee applies only to delivery orders");
@@ -444,9 +519,15 @@ export async function updateOrderItem(request: Request, response: Response) {
     assertOrderEditable(lockedOrder);
     const item = lockedOrder.items.find((orderItem) => orderItem.id === itemId);
     if (!item) throw ApiError.notFound("Order item");
-    const [pricedItem] = await priceItems(transaction, [{ ...input, productId: item.productId }], lockedOrder.type);
+    const [pricedItem] = await priceItems(
+      transaction,
+      [{ ...input, productId: item.productId }],
+      lockedOrder.type,
+    );
     await transaction.orderItem.delete({ where: { id: itemId } });
-    await transaction.orderItem.create({ data: { orderId: id, ...pricedItemCreateData(pricedItem!) } });
+    await transaction.orderItem.create({
+      data: { orderId: id, ...pricedItemCreateData(pricedItem!) },
+    });
     await recalculateOrder(transaction, id);
     return loadOrderDetail(transaction, id);
   });
@@ -458,7 +539,8 @@ export async function removeOrderItem(request: Request, response: Response) {
   const order = await prisma.$transaction(async (transaction) => {
     const lockedOrder = await lockOrder(transaction, id);
     assertOrderEditable(lockedOrder);
-    if (!lockedOrder.items.some((orderItem) => orderItem.id === itemId)) throw ApiError.notFound("Order item");
+    if (!lockedOrder.items.some((orderItem) => orderItem.id === itemId))
+      throw ApiError.notFound("Order item");
     if (lockedOrder.items.length === 1) {
       throw ApiError.conflict("An order needs at least one item. Cancel the order instead.");
     }
@@ -476,7 +558,8 @@ export async function setOrderDiscount(request: Request, response: Response) {
   const order = await prisma.$transaction(async (transaction) => {
     const lockedOrder = await lockOrder(transaction, id);
     assertOrderEditable(lockedOrder);
-    if (input.discount) await assertDiscountAllowed(transaction, user.role, input.discount, lockedOrder.subtotal);
+    if (input.discount)
+      await assertDiscountAllowed(transaction, user.role, input.discount, lockedOrder.subtotal);
     await transaction.order.update({
       where: { id },
       data: {
@@ -544,7 +627,14 @@ export async function cancelOrder(request: Request, response: Response) {
         cancelReason: input.reason,
       },
     });
-    await recordStatusChange(transaction, id, lockedOrder.status, "CANCELLED", user.id, input.reason);
+    await recordStatusChange(
+      transaction,
+      id,
+      lockedOrder.status,
+      "CANCELLED",
+      user.id,
+      input.reason,
+    );
     const metadata = {
       orderNumber: lockedOrder.orderNumber,
       total: lockedOrder.total.toFixed(2),
@@ -570,7 +660,13 @@ export async function completeOrder(request: Request, response: Response) {
       where: { id },
       data: { status: "COMPLETED", completedAt: new Date() },
     });
-    await recordStatusChange(transaction, id, lockedOrder.status, "COMPLETED", currentUser(request).id);
+    await recordStatusChange(
+      transaction,
+      id,
+      lockedOrder.status,
+      "COMPLETED",
+      currentUser(request).id,
+    );
     return loadOrderDetail(transaction, id);
   });
   sendSuccessResponse(response, order, "Order completed");
@@ -610,18 +706,33 @@ export async function transferOrderTable(request: Request, response: Response) {
 export async function mergeOrders(request: Request, response: Response) {
   const { id: targetOrderId } = validParams<IdParams>(request);
   const { sourceOrderId } = validBody<MergeOrderInput>(request);
-  if (targetOrderId === sourceOrderId) throw ApiError.badRequest("Cannot merge an order into itself");
+  if (targetOrderId === sourceOrderId)
+    throw ApiError.badRequest("Cannot merge an order into itself");
   const order = await prisma.$transaction(async (transaction) => {
-    const [targetOrder, sourceOrder] = await lockOrderPair(transaction, targetOrderId, sourceOrderId);
+    const [targetOrder, sourceOrder] = await lockOrderPair(
+      transaction,
+      targetOrderId,
+      sourceOrderId,
+    );
     assertOrderEditable(targetOrder);
     assertOrderEditable(sourceOrder);
-    await transaction.orderItem.updateMany({ where: { orderId: sourceOrderId }, data: { orderId: targetOrderId } });
+    await transaction.orderItem.updateMany({
+      where: { orderId: sourceOrderId },
+      data: { orderId: targetOrderId },
+    });
     await transaction.order.update({
       where: { id: sourceOrderId },
       data: { status: "MERGED", mergedIntoId: targetOrderId, tableId: null },
     });
     const note = `Merged into ${targetOrder.orderNumber}`;
-    await recordStatusChange(transaction, sourceOrderId, sourceOrder.status, "MERGED", currentUser(request).id, note);
+    await recordStatusChange(
+      transaction,
+      sourceOrderId,
+      sourceOrder.status,
+      "MERGED",
+      currentUser(request).id,
+      note,
+    );
     await recalculateOrder(transaction, sourceOrderId);
     await recalculateOrder(transaction, targetOrderId);
     const metadata = { target: targetOrder.orderNumber, source: sourceOrder.orderNumber };
@@ -637,11 +748,17 @@ export async function moveOrderItems(request: Request, response: Response) {
   const { targetOrderId, items: moves } = validBody<MoveItemsInput>(request);
   if (targetOrderId === sourceOrderId) throw ApiError.badRequest("Choose a different order");
   const order = await prisma.$transaction(async (transaction) => {
-    const [sourceOrder, targetOrder] = await lockOrderPair(transaction, sourceOrderId, targetOrderId);
+    const [sourceOrder, targetOrder] = await lockOrderPair(
+      transaction,
+      sourceOrderId,
+      targetOrderId,
+    );
     assertOrderEditable(sourceOrder);
     assertOrderEditable(targetOrder);
 
-    const remainingItemQuantities = new Map(sourceOrder.items.map((orderItem) => [orderItem.id, orderItem.quantity]));
+    const remainingItemQuantities = new Map(
+      sourceOrder.items.map((orderItem) => [orderItem.id, orderItem.quantity]),
+    );
     for (const move of moves) {
       const availableQuantity = remainingItemQuantities.get(move.itemId);
       if (availableQuantity === undefined) throw ApiError.notFound("Order item");
@@ -650,7 +767,9 @@ export async function moveOrderItems(request: Request, response: Response) {
       }
       remainingItemQuantities.set(move.itemId, availableQuantity - move.quantity);
     }
-    if ([...remainingItemQuantities.values()].every((remainingQuantity) => remainingQuantity === 0)) {
+    if (
+      [...remainingItemQuantities.values()].every((remainingQuantity) => remainingQuantity === 0)
+    ) {
       throw ApiError.conflict("Moving every item would empty the order. Merge the orders instead.");
     }
 
@@ -660,23 +779,40 @@ export async function moveOrderItems(request: Request, response: Response) {
         include: { addons: true },
       });
       if (move.quantity === item.quantity) {
-        await transaction.orderItem.update({ where: { id: item.id }, data: { orderId: targetOrderId } });
+        await transaction.orderItem.update({
+          where: { id: item.id },
+          data: { orderId: targetOrderId },
+        });
         continue;
       }
       // Partial move: shrink the original line and copy its price snapshot to the target order.
       const retainedQuantity = item.quantity - move.quantity;
       await transaction.orderItem.update({
         where: { id: item.id },
-        data: { quantity: retainedQuantity, lineTotal: money(item.unitPrice).times(retainedQuantity).toFixed(2) },
+        data: {
+          quantity: retainedQuantity,
+          lineTotal: money(item.unitPrice).times(retainedQuantity).toFixed(2),
+        },
       });
-      const { id: _id, orderId: _orderId, createdAt: _createdAt, updatedAt: _updatedAt, addons, ...snapshot } = item;
+      const {
+        id: _id,
+        orderId: _orderId,
+        createdAt: _createdAt,
+        updatedAt: _updatedAt,
+        addons,
+        ...snapshot
+      } = item;
       await transaction.orderItem.create({
         data: {
           ...snapshot,
           orderId: targetOrderId,
           quantity: move.quantity,
           lineTotal: money(item.unitPrice).times(move.quantity).toFixed(2),
-          addons: { create: addons.map(({ id: _addonId, orderItemId: _orderItemId, ...addonSnapshot }) => addonSnapshot) },
+          addons: {
+            create: addons.map(
+              ({ id: _addonId, orderItemId: _orderItemId, ...addonSnapshot }) => addonSnapshot,
+            ),
+          },
         },
       });
     }

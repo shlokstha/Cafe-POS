@@ -35,6 +35,7 @@ const PaymentsReportPage = lazy(() => import("@/features/reports/pages/payments-
 const StaffReportPage = lazy(() => import("@/features/reports/pages/staff-report-page"));
 const StaffPage = lazy(() => import("@/features/staff/pages/staff-page"));
 const SettingsPage = lazy(() => import("@/features/settings/pages/settings-page"));
+const PrintersPage = lazy(() => import("@/features/printers/pages/printers-page"));
 const AuditLogsPage = lazy(() => import("@/features/audit-logs/pages/audit-logs-page"));
 
 const withSuspense = (node: ReactNode) => <Suspense fallback={<PageLoader />}>{node}</Suspense>;
@@ -118,6 +119,7 @@ export const router = createBrowserRouter([
       },
       { path: "staff", element: withPermissionGuard("staff:read", <StaffPage />) },
       { path: "settings", element: withPermissionGuard("settings:write", <SettingsPage />) },
+      { path: "printers", element: withPermissionGuard("settings:write", <PrintersPage />) },
       { path: "audit-logs", element: withPermissionGuard("audit:read", <AuditLogsPage />) },
       { path: "*", element: <Navigate to="/" replace /> },
     ],
