@@ -6,6 +6,7 @@ import {
   Coffee,
   LayoutDashboard,
   LogOut,
+  Pause,
   ShoppingBag,
   Truck,
   UtensilsCrossed,
@@ -22,6 +23,7 @@ interface PosHeaderProps {
   onOrderTypeChange: (selectedOrderType: OrderType) => void;
   orderTypeLocked: boolean;
   onShowActive: () => void;
+  onShowHeld?: () => void;
 }
 
 export function PosHeader({
@@ -29,6 +31,7 @@ export function PosHeader({
   onOrderTypeChange,
   orderTypeLocked,
   onShowActive,
+  onShowHeld,
 }: PosHeaderProps) {
   const { user, can } = useAuth();
   const logoutMutation = useLogout();
@@ -36,18 +39,25 @@ export function PosHeader({
   const currentShiftQuery = useCurrentShift();
   const [isShiftDialogOpen, setIsShiftDialogOpen] = useState(false);
   const activeOrderCount = activeOrdersQuery.data?.length ?? 0;
+  const heldOrderCount =
+    activeOrdersQuery.data?.filter((order) => order.status === "HELD").length ?? 0;
 
   return (
-    <header className="flex flex-wrap items-center gap-3 border-b border-stone-200 bg-white px-4 py-2.5">
+    <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-stone-200 bg-stone-50 px-4 py-3 lg:px-5">
       <Link
         to={can("reports:read") ? "/" : "/orders"}
         className="flex items-center gap-2 rounded-lg pr-2"
         aria-label="Back to admin"
       >
-        <span className="bg-brand-600 rounded-lg p-1.5 text-white">
+        <span className="bg-brand-800 rounded-xl p-2 text-[#e4bd7b]">
           <Coffee className="size-5" />
         </span>
-        <span className="hidden text-lg font-semibold md:inline">POS</span>
+        <span className="hidden md:block">
+          <span className="cafe-display block text-xl leading-none">Chaubato</span>
+          <span className="mt-1 block text-[9px] tracking-[0.18em] text-stone-500 uppercase">
+            Point of sale
+          </span>
+        </span>
       </Link>
 
       <SegmentedControl<OrderType>
@@ -63,7 +73,21 @@ export function PosHeader({
         ]}
       />
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        {onShowHeld && (
+          <Button
+            variant="outline"
+            onClick={onShowHeld}
+            aria-label={`Hold orders (${heldOrderCount})`}
+            className="border-amber-200 text-amber-800 hover:bg-amber-50"
+          >
+            <Pause className="size-4" />
+            Hold orders
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs tabular-nums">
+              {heldOrderCount}
+            </span>
+          </Button>
+        )}
         <Button
           variant="outline"
           onClick={onShowActive}
@@ -103,7 +127,12 @@ export function PosHeader({
           </Link>
         )}
         <span className="hidden text-sm text-stone-600 xl:inline">{user?.name}</span>
-        <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => logoutMutation.mutate()}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Sign out"
+          onClick={() => logoutMutation.mutate()}
+        >
           <LogOut className="size-5" />
         </Button>
       </div>

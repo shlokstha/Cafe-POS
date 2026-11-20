@@ -12,12 +12,12 @@ const variants = {
 } as const;
 
 const sizes = {
-  sm: "h-8 px-3 text-sm gap-1.5",
-  md: "h-10 px-4 text-sm gap-2",
+  sm: "h-9 px-3 text-sm gap-1.5",
+  md: "h-11 px-4 text-sm gap-2",
   lg: "h-12 px-5 text-base gap-2",
   xl: "h-14 px-6 text-lg gap-2",
-  icon: "h-10 w-10",
-  "icon-sm": "h-8 w-8",
+  icon: "h-11 w-11",
+  "icon-sm": "h-9 w-9",
 } as const;
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -46,7 +46,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-lg font-medium whitespace-nowrap transition-colors",
+        "inline-flex shrink-0 items-center justify-center rounded-xl font-medium whitespace-nowrap transition-colors",
         "disabled:pointer-events-none disabled:opacity-50",
         variants[variant],
         sizes[size],

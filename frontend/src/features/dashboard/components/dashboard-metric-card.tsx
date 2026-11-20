@@ -11,6 +11,7 @@ interface DashboardMetricCardProps {
   icon?: ReactNode;
   size?: "lg" | "sm";
   isLoading?: boolean;
+  featured?: boolean;
 }
 
 export function DashboardMetricCard({
@@ -21,17 +22,30 @@ export function DashboardMetricCard({
   icon,
   size = "lg",
   isLoading,
+  featured = false,
 }: DashboardMetricCardProps) {
   return (
     <div
       className={cn(
-        "rounded-xl border border-stone-200 bg-white shadow-sm",
+        "cafe-card rounded-2xl border",
+        featured ? "border-brand-800 bg-brand-800 text-white" : "border-stone-200 bg-white",
         size === "lg" ? "p-5" : "px-4 py-3",
       )}
     >
-      <div className="flex items-center gap-2 text-sm text-stone-500">
+      <div
+        className={cn(
+          "flex items-center gap-2 text-sm",
+          featured ? "text-white/75" : "text-stone-500",
+        )}
+      >
         {icon && (
-          <span className="text-stone-400" aria-hidden>
+          <span
+            className={cn(
+              "rounded-lg p-2",
+              featured ? "bg-white/10 text-[#e4bd7b]" : "bg-brand-50 text-brand-600",
+            )}
+            aria-hidden
+          >
             {icon}
           </span>
         )}
@@ -39,7 +53,10 @@ export function DashboardMetricCard({
         <span className="group relative ml-auto">
           <button
             type="button"
-            className="rounded p-0.5 text-stone-300 hover:text-stone-600"
+            className={cn(
+              "rounded p-0.5",
+              featured ? "text-white/60 hover:text-white" : "text-stone-400 hover:text-stone-600",
+            )}
             aria-label={`${label}: ${definition}`}
           >
             <Info className="size-3.5" />
@@ -57,14 +74,17 @@ export function DashboardMetricCard({
       ) : (
         <p
           className={cn(
-            "mt-1 font-semibold tracking-tight text-stone-900 tabular-nums",
-            size === "lg" ? "text-2xl" : "text-base",
+            "mt-3 font-semibold tracking-tight tabular-nums",
+            featured ? "text-white" : "text-stone-900",
+            size === "lg" ? "text-2xl 2xl:text-3xl" : "text-base",
           )}
         >
           {value}
         </p>
       )}
-      {sub && !isLoading && <p className="mt-0.5 text-xs text-stone-500">{sub}</p>}
+      {sub && !isLoading && (
+        <p className={cn("mt-2 text-xs", featured ? "text-white/70" : "text-stone-500")}>{sub}</p>
+      )}
     </div>
   );
 }

@@ -10,7 +10,9 @@ import {
   Play,
   Printer,
   Send,
+  ShoppingBag,
   Split,
+  Trash2,
   UserRound,
   UtensilsCrossed,
   Wallet,
@@ -18,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/common/status-badges";
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Button, DropdownMenu } from "@/components/ui";
 import { useAuth } from "@/features/auth";
 import { useFormatters } from "@/features/settings";
@@ -64,6 +67,8 @@ type PosDialogName =
   | "notes"
   | "payment"
   | "active"
+  | "held"
+  | "clear"
   | "cancel"
   | "merge"
   | "move"
@@ -104,15 +109,19 @@ export default function PosPage() {
   );
 
   const createOrderMutation = useCreateOrder();
-  const addItemsMutation = useOrderMutation((mutationInput: { id: string; customization: LineCustomization; productId: string }) =>
-    orderApi.addItems(mutationInput.id, [{ productId: mutationInput.productId, ...mutationInput.customization }]),
+  const addItemsMutation = useOrderMutation(
+    (mutationInput: { id: string; customization: LineCustomization; productId: string }) =>
+      orderApi.addItems(mutationInput.id, [
+        { productId: mutationInput.productId, ...mutationInput.customization },
+      ]),
   );
   const updateOrderMutation = useOrderMutation(
     (mutationInput: { id: string; body: Parameters<typeof orderApi.update>[1] }) =>
       orderApi.update(mutationInput.id, mutationInput.body),
   );
-  const setDiscountMutation = useOrderMutation((mutationInput: { id: string; discount: DiscountInput | null }) =>
-    orderApi.setDiscount(mutationInput.id, mutationInput.discount),
+  const setDiscountMutation = useOrderMutation(
+    (mutationInput: { id: string; discount: DiscountInput | null }) =>
+      orderApi.setDiscount(mutationInput.id, mutationInput.discount),
   );
   const holdOrderMutation = useOrderMutation((id: string) => orderApi.hold(id));
   const resumeOrderMutation = useOrderMutation((id: string) => orderApi.resume(id));
@@ -127,8 +136,11 @@ export default function PosPage() {
     orderApi.merge(mutationInput.id, mutationInput.sourceId),
   );
   const moveItemsMutation = useOrderMutation(
-    (mutationInput: { id: string; targetId: string; items: { itemId: string; quantity: number }[] }) =>
-      orderApi.moveItems(mutationInput.id, mutationInput.targetId, mutationInput.items),
+    (mutationInput: {
+      id: string;
+      targetId: string;
+      items: { itemId: string; quantity: number }[];
+    }) => orderApi.moveItems(mutationInput.id, mutationInput.targetId, mutationInput.items),
   );
 
   // Deep link: /pos?order=<id> opens an existing order.
@@ -178,7 +190,9 @@ export default function PosPage() {
   const isActive = !order || order.status === "OPEN" || order.status === "HELD";
   const hasPayments = Number(order?.amountPaid ?? 0) > 0;
   const isCartLocked = Boolean(order && (!isActive || hasPayments));
-  const tableName = order?.table?.name ?? tableOccupancyQuery.data?.find((table) => table.id === state.tableId)?.name;
+  const selectedTable = order
+    ? order.table
+    : tableOccupancyQuery.data?.find((table) => table.id === state.tableId);
   const customerLabel = order
     ? (order.customerName ?? order.customer?.name)
     : state.customer?.name || state.customer?.phone;
@@ -258,7 +272,9 @@ export default function PosPage() {
             openOrder(createdOrder.id);
             setDialog("payment");
           } else {
-            toast.success(`Order ${createdOrder.orderNumber} ${mode === "hold" ? "held" : "placed"}`);
+            toast.success(
+              `Order ${createdOrder.orderNumber} ${mode === "hold" ? "held" : "placed"}`,
+            );
             startNewOrder();
           }
         },
@@ -268,7 +284,9 @@ export default function PosPage() {
 
   const startOrderPayment = (orderToPay: OrderDetail) => {
     if (Number(orderToPay.balanceDue) <= 0 && orderToPay.status !== "COMPLETED")
-      completeOrderMutation.mutate(orderToPay.id, { onSuccess: (completedOrder) => finishPaidOrder(completedOrder, null) });
+      completeOrderMutation.mutate(orderToPay.id, {
+        onSuccess: (completedOrder) => finishPaidOrder(completedOrder, null),
+      });
     else setDialog("payment");
   };
 
@@ -278,7 +296,9 @@ export default function PosPage() {
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold">{order ? order.orderNumber : "New order"}</h2>
+          <h2 className="text-brand-800 text-lg font-semibold">
+            {order ? order.orderNumber : "New order"}
+          </h2>
           {order && (
             <div className="mt-0.5 flex gap-1.5">
               <OrderStatusBadge status={order.status} />
@@ -286,10 +306,21 @@ export default function PosPage() {
             </div>
           )}
         </div>
-        {order && (
+        {state.activeOrderId ? (
           <Button variant="ghost" size="sm" onClick={startNewOrder}>
             <FilePlus2 className="size-4" />
             New
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-stone-500 hover:text-red-700"
+            disabled={!state.lines.length || createOrderMutation.isPending}
+            onClick={() => setDialog("clear")}
+          >
+            <Trash2 className="size-4" />
+            Clear cart
           </Button>
         )}
       </div>
@@ -297,8 +328,12 @@ export default function PosPage() {
         {orderType === "DINE_IN" && (
           <ContextChip
             icon={<UtensilsCrossed className="size-4" />}
-            label={tableName ? `Table ${tableName}` : "Choose table"}
-            warn={!tableName}
+            label={
+              selectedTable
+                ? `Table ${selectedTable.name} · ${selectedTable.section ?? "Unassigned floor"}`
+                : "Choose table"
+            }
+            warn={!selectedTable}
             disabled={Boolean(order && !isActive)}
             onClick={() => setDialog(order ? "transfer" : "table")}
           />
@@ -331,7 +366,7 @@ export default function PosPage() {
       <button
         type="button"
         onClick={() => setDialog("discount")}
-        className="mb-2 flex w-full items-center gap-2 rounded-lg border border-dashed border-stone-300 px-3 py-2 text-sm text-stone-600 hover:bg-white"
+        className="hover:text-brand-700 mb-2 flex min-h-9 w-full items-center gap-2 rounded-xl border border-dashed border-stone-200 px-3 py-1.5 text-xs text-stone-500 hover:bg-white"
       >
         <Percent className="size-4" />
         {discountValue
@@ -346,7 +381,11 @@ export default function PosPage() {
       isActive={isActive}
       hasPayments={hasPayments}
       canCancel={can("orders:cancel")}
-      busy={holdOrderMutation.isPending || resumeOrderMutation.isPending || completeOrderMutation.isPending}
+      busy={
+        holdOrderMutation.isPending ||
+        resumeOrderMutation.isPending ||
+        completeOrderMutation.isPending
+      }
       onPay={() => startOrderPayment(order)}
       onHold={() =>
         holdOrderMutation.mutate(order.id, {
@@ -364,10 +403,11 @@ export default function PosPage() {
       onNew={startNewOrder}
     />
   ) : (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-[1fr_1fr_1.6fr] items-center gap-2">
       <Button
         variant="outline"
-        size="lg"
+        size="md"
+        className="px-2"
         disabled={!state.lines.length || createOrderMutation.isPending}
         onClick={() => saveDraft("hold")}
       >
@@ -375,8 +415,9 @@ export default function PosPage() {
         Hold
       </Button>
       <Button
-        variant="secondary"
-        size="lg"
+        variant="outline"
+        className="px-2"
+        size="md"
         disabled={!state.lines.length || createOrderMutation.isPending}
         onClick={() => saveDraft("place")}
       >
@@ -385,33 +426,37 @@ export default function PosPage() {
       </Button>
       <Button
         size="lg"
-        variant="success"
+        variant="primary"
+        className="shadow-brand-800/15 px-3 shadow-md"
         disabled={!state.lines.length}
         loading={createOrderMutation.isPending}
         onClick={() => saveDraft("pay")}
       >
         <Wallet className="size-4" />
-        Pay
+        Pay now
       </Button>
     </div>
   );
 
   return (
-    <div className="flex h-dvh flex-col bg-stone-100">
+    <div className="flex h-dvh flex-col bg-stone-50">
       <PosHeader
         orderType={orderType}
         orderTypeLocked={Boolean(order)}
-        onOrderTypeChange={(selectedOrderType) => dispatch({ type: "setOrderType", orderType: selectedOrderType })}
+        onOrderTypeChange={(selectedOrderType) =>
+          dispatch({ type: "setOrderType", orderType: selectedOrderType })
+        }
         onShowActive={() => setDialog("active")}
+        onShowHeld={() => setDialog("held")}
       />
 
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 gap-3 lg:p-3">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden lg:rounded-[22px] lg:border lg:border-stone-200">
           {orderType === "DINE_IN" && (
             <div
               role="tablist"
               aria-label="POS view"
-              className="flex gap-1 border-b border-stone-200 bg-white px-4 pt-2"
+              className="flex shrink-0 gap-2 border-b border-stone-200 bg-white px-4 py-2"
             >
               {(["tables", "menu"] as const).map((viewOption) => (
                 <button
@@ -421,19 +466,27 @@ export default function PosPage() {
                   aria-selected={view === viewOption}
                   onClick={() => setView(viewOption)}
                   className={cn(
-                    "-mb-px border-b-2 px-4 py-2 text-sm font-semibold",
+                    "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
                     view === viewOption
-                      ? "border-brand-600 text-brand-700"
-                      : "border-transparent text-stone-500 hover:text-stone-800",
+                      ? "bg-brand-800 text-white"
+                      : "text-stone-500 hover:bg-stone-50 hover:text-stone-800",
                   )}
                 >
+                  {viewOption === "tables" ? (
+                    <UtensilsCrossed className="size-4" aria-hidden />
+                  ) : (
+                    <ShoppingBag className="size-4" aria-hidden />
+                  )}
                   {viewOption === "tables" ? "Tables" : "Menu"}
                 </button>
               ))}
             </div>
           )}
           {orderType === "DINE_IN" && view === "tables" ? (
-            <TableSeatingPanel selectedId={order?.table?.id ?? state.tableId} onSelect={selectTable} />
+            <TableSeatingPanel
+              selectedId={order?.table?.id ?? state.tableId}
+              onSelect={selectTable}
+            />
           ) : (
             <ProductGrid
               orderType={orderType}
@@ -445,7 +498,7 @@ export default function PosPage() {
 
         <aside
           className={cn(
-            "flex w-full flex-col border-l border-stone-200 bg-white lg:static lg:flex lg:w-[400px] xl:w-[440px]",
+            "flex min-h-0 w-full shrink-0 flex-col bg-white lg:static lg:flex lg:w-[380px] lg:overflow-hidden lg:rounded-[22px] lg:border lg:border-stone-200 lg:shadow-sm xl:w-[410px]",
             isMobileCartOpen ? "fixed inset-0 top-[env(safe-area-inset-top)] z-30 flex" : "hidden",
           )}
         >
@@ -483,7 +536,9 @@ export default function PosPage() {
       {!isMobileCartOpen && (
         <div className="border-t border-stone-200 bg-white p-3 lg:hidden">
           <Button size="lg" className="w-full" onClick={() => setIsMobileCartOpen(true)}>
-            View order · {cart.lines.reduce((totalQuantity, cartLine) => totalQuantity + cartLine.quantity, 0)} item(s)
+            View order ·{" "}
+            {cart.lines.reduce((totalQuantity, cartLine) => totalQuantity + cartLine.quantity, 0)}{" "}
+            item(s)
             {cart.totals ? ` · ${money(cart.totals.total)}` : ""}
           </Button>
         </div>
@@ -559,7 +614,9 @@ export default function PosPage() {
               customerName: customer?.name || null,
               customerPhone: customer?.phone || null,
               ...(order.type === "DELIVERY" ? { deliveryAddress: customer?.address || null } : {}),
-              ...(order.type === "DELIVERY" && deliveryFee && !hasPayments ? { deliveryFee: deliveryFee } : {}),
+              ...(order.type === "DELIVERY" && deliveryFee && !hasPayments
+                ? { deliveryFee: deliveryFee }
+                : {}),
             },
           });
         }}
@@ -588,7 +645,10 @@ export default function PosPage() {
         onClose={() => setDialog(null)}
         onApply={(discount) => {
           if (order)
-            setDiscountMutation.mutate({ id: order.id, discount }, { onSuccess: () => setDialog(null) });
+            setDiscountMutation.mutate(
+              { id: order.id, discount },
+              { onSuccess: () => setDialog(null) },
+            );
           else {
             dispatch({ type: "setDiscount", discount });
             setDialog(null);
@@ -610,10 +670,25 @@ export default function PosPage() {
         }}
       />
       <ActiveOrdersDialog
-        open={dialog === "active"}
+        key={dialog === "held" ? "held" : "active"}
+        open={dialog === "active" || dialog === "held"}
+        initialStatus={dialog === "held" ? "HELD" : "all"}
         currentId={state.activeOrderId}
         onClose={() => setDialog(null)}
         onOpen={openOrder}
+      />
+      <ConfirmDialog
+        open={dialog === "clear"}
+        title="Clear cart?"
+        description="Remove all items and reset this unsaved draft, including its table, customer, notes and discount? Saved and held orders will not be changed."
+        confirmLabel="Clear cart"
+        onClose={() => setDialog(null)}
+        onConfirm={() => {
+          if (state.activeOrderId || createOrderMutation.isPending) return;
+          dispatch({ type: "reset", keepType: true });
+          setDialog(null);
+          toast.success("Cart cleared");
+        }}
       />
       {order && (
         <>
@@ -693,11 +768,12 @@ function ContextChip({
       type="button"
       onClick={onClick}
       disabled={disabled}
+      title={label}
       className={cn(
-        "inline-flex h-9 max-w-full items-center gap-1.5 rounded-lg border px-3 text-sm font-medium disabled:opacity-60",
+        "inline-flex h-9 max-w-full items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium disabled:opacity-60",
         warn
           ? "border-amber-300 bg-amber-50 text-amber-800"
-          : "border-stone-200 bg-white text-stone-700 hover:bg-stone-50",
+          : "border-transparent bg-stone-50 text-stone-600 hover:border-stone-200 hover:bg-white",
       )}
     >
       {icon}
@@ -753,14 +829,14 @@ function SavedOrderActions({
     );
   }
   return (
-    <div className="flex gap-2">
+    <div className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-2">
       {order.status === "HELD" ? (
-        <Button variant="outline" size="lg" onClick={onResume} disabled={busy}>
+        <Button variant="outline" size="md" className="px-2.5" onClick={onResume} disabled={busy}>
           <Play className="size-4" />
           Resume
         </Button>
       ) : (
-        <Button variant="outline" size="lg" onClick={onHold} disabled={busy}>
+        <Button variant="outline" size="md" className="px-2.5" onClick={onHold} disabled={busy}>
           <Pause className="size-4" />
           Hold
         </Button>
@@ -791,14 +867,21 @@ function SavedOrderActions({
           },
         ]}
         trigger={(props) => (
-          <Button {...props} variant="outline" size="lg" aria-label="More order actions">
+          <Button {...props} variant="outline" size="icon" aria-label="More order actions">
             <MoreHorizontal className="size-5" />
           </Button>
         )}
       />
-      <Button size="lg" variant="success" className="flex-1" onClick={onPay} disabled={busy}>
+      <Button
+        size="lg"
+        variant="primary"
+        className="shadow-brand-800/15 min-w-0 px-3 shadow-md"
+        title={Number(order.balanceDue) > 0 ? `Pay ${money(order.balanceDue)}` : "Complete order"}
+        onClick={onPay}
+        disabled={busy}
+      >
         <Wallet className="size-4" />
-        {Number(order.balanceDue) > 0 ? `Pay ${money(order.balanceDue)}` : "Complete"}
+        {Number(order.balanceDue) > 0 ? "Pay now" : "Complete"}
       </Button>
     </div>
   );

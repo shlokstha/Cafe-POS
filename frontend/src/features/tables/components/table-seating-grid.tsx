@@ -1,4 +1,4 @@
-import { Users } from "lucide-react";
+import { Check, CircleCheck, Layers3, Users, UtensilsCrossed } from "lucide-react";
 import { useFormatters } from "@/features/settings";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/format";
@@ -13,7 +13,12 @@ interface TableSeatingGridProps {
 }
 
 /** Touch-friendly table map grouped by section. */
-export function TableSeatingGrid({ tables, selectedId, onSelect, isDisabled }: TableSeatingGridProps) {
+export function TableSeatingGrid({
+  tables,
+  selectedId,
+  onSelect,
+  isDisabled,
+}: TableSeatingGridProps) {
   const { money, timeZone } = useFormatters();
   const tablesBySection = new Map<string, RestaurantTable[]>();
   for (const table of tables) {
@@ -28,28 +33,38 @@ export function TableSeatingGrid({ tables, selectedId, onSelect, isDisabled }: T
           <h3 className="mb-2 text-xs font-semibold tracking-wide text-stone-500 uppercase">
             {section}
           </h3>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2.5">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4">
             {sectionTables.map((table) => {
               const disabled = isDisabled?.(table) ?? false;
+              const isSelected = selectedId === table.id;
               return (
                 <button
                   key={table.id}
                   type="button"
                   disabled={disabled}
                   onClick={() => onSelect(table)}
-                  aria-pressed={selectedId === table.id}
-                  aria-label={`Table ${table.name}, ${table.capacity} seats, ${table.isOccupied ? `occupied by ${table.activeOrder?.orderNumber}` : "available"}`}
+                  aria-pressed={isSelected}
+                  aria-label={`Table ${table.name}, floor ${table.section ?? "unassigned"}, ${table.capacity} seats, ${table.isOccupied ? `occupied by ${table.activeOrder?.orderNumber}` : "available"}`}
                   className={cn(
-                    "flex min-h-24 flex-col items-start justify-between rounded-xl border-2 p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-                    table.isOccupied
-                      ? "border-amber-300 bg-amber-50 hover:bg-amber-100"
-                      : "border-emerald-200 bg-emerald-50 hover:bg-emerald-100",
-                    selectedId === table.id && "ring-brand-600 ring-2 ring-offset-2",
+                    "cafe-card flex min-h-36 flex-col items-start justify-between gap-4 rounded-2xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                    isSelected
+                      ? "border-brand-600 bg-brand-50 ring-brand-200 ring-2"
+                      : table.isOccupied
+                        ? "border-amber-300 bg-amber-50 hover:bg-amber-100"
+                        : "border-brand-200 hover:bg-brand-50 bg-white",
                   )}
                 >
-                  <div className="flex w-full items-center justify-between">
-                    <span className="text-lg font-semibold">{table.name}</span>
-                    <span className="flex items-center gap-1 text-xs text-stone-500">
+                  <div className="flex w-full items-start justify-between gap-2">
+                    <span className="min-w-0">
+                      <span className="block text-3xl font-semibold tracking-tight break-words tabular-nums">
+                        {table.name}
+                      </span>
+                      <span className="mt-1 flex items-start gap-1 text-xs text-stone-500">
+                        <Layers3 className="mt-0.5 size-3 shrink-0" aria-hidden />
+                        <span className="break-words">{table.section ?? "Unassigned floor"}</span>
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1 text-xs text-stone-500">
                       <Users className="size-3.5" aria-hidden />
                       {table.activeOrder?.guestCount ?? table.capacity}
                     </span>
@@ -62,9 +77,30 @@ export function TableSeatingGrid({ tables, selectedId, onSelect, isDisabled }: T
                         {formatTime(table.activeOrder.createdAt, timeZone)}
                       </p>
                     </div>
-                  ) : (
-                    <span className="text-xs font-medium text-emerald-700">Available</span>
-                  )}
+                  ) : null}
+                  <span className="mt-auto flex w-full flex-wrap items-center justify-between gap-1.5">
+                    <span
+                      className={cn(
+                        "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+                        table.isOccupied
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-brand-50 text-brand-700",
+                      )}
+                    >
+                      {table.isOccupied ? (
+                        <UtensilsCrossed className="size-3.5" aria-hidden />
+                      ) : (
+                        <CircleCheck className="size-3.5" aria-hidden />
+                      )}
+                      {table.isOccupied ? "Occupied" : "Available"}
+                    </span>
+                    {isSelected && (
+                      <span className="text-brand-800 flex items-center gap-1 text-[11px] font-semibold">
+                        <Check className="size-3.5" aria-hidden />
+                        Selected
+                      </span>
+                    )}
+                  </span>
                 </button>
               );
             })}
