@@ -43,14 +43,12 @@ export const navigation: NavSection[] = [
     items: [
       { to: "/pos", label: "Point of Sale", icon: ShoppingCart, permission: "orders:create" },
       { to: "/orders", label: "Orders", icon: ClipboardList, permission: "orders:read" },
-      { to: "/discounts", label: "Order Discounts", icon: Percent, permission: "orders:read" },
     ],
   },
   {
     title: "Payments",
     items: [
       { to: "/payments", label: "Payments", icon: CreditCard, permission: "reports:read" },
-      { to: "/refunds", label: "Order Refunds", icon: RotateCcw, permission: "reports:read" },
       { to: "/shifts", label: "Shifts", icon: Clock, permission: "payments:record" },
     ],
   },
@@ -67,13 +65,20 @@ export const navigation: NavSection[] = [
     items: [
       { to: "/tables", label: "Tables", icon: Table2, permission: "tables:write" },
       { to: "/customers", label: "Customers", icon: Users, permission: "customers:read" },
+    ],
+  },
+  {
+    title: "Expenses",
+    items: [
+      { to: "/discounts", label: "Order Discounts", icon: Percent, permission: "orders:read" },
+      { to: "/refunds", label: "Order Refunds", icon: RotateCcw, permission: "reports:read" },
+      { to: "/expenses", label: "Operating Expenses", icon: Wallet, permission: "expenses:read" },
       {
         to: "/inventory",
         label: "Inventory Purchases",
         icon: Package,
         permission: "inventory:read",
       },
-      { to: "/expenses", label: "Operating Expenses", icon: Wallet, permission: "expenses:read" },
     ],
   },
   {
