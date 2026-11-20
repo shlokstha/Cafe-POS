@@ -183,6 +183,30 @@ Covers currency (default NPR / `Rs.`), time zone (default `Asia/Kathmandu`), tax
 
 > **Tax rates are configuration, not law.** The seed fills in 13% VAT and a 10% dine-in service charge as demo values but leaves both switched off; enable them in Settings. Nothing is hard-coded per country. Verify local requirements before going live.
 
+### Network receipt printers
+
+An owner can add, edit and delete printers on the dedicated **Administration → Printers** page (`/printers`): enter a friendly name and the printer's private IPv4 address, choose Epson-compatible ESC/POS or Star and 58 mm or 80 mm paper, then optionally make it the default. Deleting a printer archives its configuration and removes it from the list and receipt chooser; deleting the default does not automatically select a replacement. Network printing uses TCP port **9100**. Assign the printer a static address or a DHCP reservation so the saved address stays valid.
+
+- **Test connection** checks reachability without printing paper. A saved configuration is not a live connection indicator.
+- **Test print** sends a small test receipt to an active printer through `node-thermal-printer`, without needing an order. It is a separate action from Test connection and is never automatically retried. Check the device for paper output.
+- Open an order receipt, select an active printer and choose direct printing. Cashiers can use configured printers without permission to manage them.
+- Direct printing calls `POST /orders/:id/print`: the backend loads that order from the database, formats its saved prices and sends it using `node-thermal-printer`. No request body is needed for the default printer; send `{ "printerId": "…" }` only to choose another saved printer. There is no print-job queue or delivery-status endpoint.
+- **Sent** means the backend handed off receipt data; it does not confirm paper output. A timeout or interrupted response can leave delivery uncertain. Check the printer before explicitly starting another attempt to avoid duplicate receipts. Print requests are not automatically retried.
+- **Browser print** remains a separate, explicit action; a network failure never opens it automatically.
+- Direct receipts are text-only. Receipt logos and characters unsupported by the device's character set may require browser printing instead. USB/Bluetooth and operating-system printer queues are not configured here.
+
+The **backend**, not the browser, connects to the printer. It must have a route to the printer's private network with outbound TCP 9100 allowed. A cloud-hosted API cannot reach a café LAN printer merely because the cashier's browser is on that LAN; use a backend on the local network or a properly secured network connection. For Docker, verify reachability from the backend container, not only from the host. Never expose the printer's port to the public internet.
+
+Printing code lives in `backend/src/services/printing/`:
+
+- `printer.ts` — shared network configuration, connection timeout and safe text handling.
+- `layouts/order-receipt.ts` — customer receipt layout, including its date, status labels, items and totals.
+- `layouts/test-receipt.ts` — the small printer-test layout.
+
+For another receipt type, add one file under `layouts/` with its own input type and render function. The controller loads the required data, creates a printer with `createNetworkPrinter`, calls the chosen render function, then calls `await printer.execute()` once. Layouts only build receipt content; they do not query the database, connect to devices or send data. Reuse `sanitizePrinterText` for dynamic text. Kitchen tickets and other future layouts are not implemented until needed.
+
+The printer feature uses one migration: `20261120120000_network_printers`. It creates the final printer schema directly, without print-job tables or repair migrations. This consolidated history is for fresh/reset databases or installations that have not applied the earlier printer migrations. Databases that already applied the previous three printer migrations need a separate migration-history reconciliation before using this history; do not simply deploy the rewritten migration or reset a database containing needed data.
+
 ---
 
 ## 4. Everyday commands
@@ -480,6 +504,8 @@ Routes check **permissions**, defined once in `backend/src/config.ts`, never rol
 | Inventory purchases | `GET /inventory-purchases` · `POST /inventory-purchases` · `PATCH /inventory-purchases/:id` · `DELETE /inventory-purchases/:id` |
 | Reports | `GET /reports/dashboard` · `GET /reports/sales?groupBy=day\|week\|month` · `GET /reports/profit-loss` · `GET /reports/products` · `GET /reports/payments` · `GET /reports/cashiers` |
 | Settings | `GET /settings` · `PATCH /settings` |
+| Printers | `GET /printers` · `POST /printers` · `PATCH /printers/:id` · `DELETE /printers/:id` (archive) · `GET /printers/options` · `POST /printers/:id/test` (connection only) · `POST /printers/:id/test-print` (paper test receipt) |
+| Direct receipt printing | `POST /orders/:id/print` (order ID; optional `printerId` body field, otherwise uses the default printer) |
 | Audit | `GET /audit-logs` · `GET /audit-logs/actions` |
 | Uploads | `POST /uploads` (multipart field `file`) |
 
@@ -537,6 +563,6 @@ These checks were run on the final code:
 - **One business per installation.** Multi-branch support would need a `Branch` model scoped across orders, tables and settings.
 - **No payment provider.** Card, QR and wallet payments are only recorded. Reconcile them against terminal or provider statements; shift summaries list them per method for this.
 - **Password reset is admin-initiated.** There is no email delivery.
-- **Receipts** print through the browser (`window.print`, 80 mm layout). There is no direct ESC/POS printer driver.
+- **Receipts** support direct network printing through the Node backend using `node-thermal-printer`, plus explicit browser printing (`window.print`, 80 mm layout). Direct printing requires a supported Epson-compatible ESC/POS or Star network printer reachable from the backend on TCP 9100; physical paper output cannot be confirmed by the application.
 - **Expense dates** are calendar dates. The audit-log page filters by the browser's time zone.
 - **Purchase ledger, not stock control.** No remaining quantities, recipes, wastage tracking or cost-of-goods-sold valuation. Profit/loss is the purchase-based estimate described in §6.

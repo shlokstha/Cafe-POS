@@ -8,6 +8,7 @@ import {
   Layers,
   ListPlus,
   Package,
+  Printer,
   type LucideIcon,
   ScrollText,
   Settings,
@@ -111,6 +112,7 @@ export const navigation: NavSection[] = [
     items: [
       { to: "/staff", label: "Staff", icon: UserCog, permission: "staff:read" },
       { to: "/settings", label: "Settings", icon: Settings, permission: "settings:write" },
+      { to: "/printers", label: "Printers", icon: Printer, permission: "settings:write" },
       { to: "/audit-logs", label: "Audit logs", icon: ScrollText, permission: "audit:read" },
     ],
   },

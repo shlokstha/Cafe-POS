@@ -11,6 +11,7 @@ import { floorRoutes } from "./floors.routes.js";
 import { inventoryPurchaseRoutes } from "./inventory-purchases.routes.js";
 import { orderRoutes } from "./orders.routes.js";
 import { paymentRoutes } from "./payments.routes.js";
+import { printerRoutes } from "./printers.routes.js";
 import { productRoutes } from "./products.routes.js";
 import { reportRoutes } from "./reports.routes.js";
 import { settingRoutes } from "./settings.routes.js";
@@ -58,6 +59,7 @@ protectedRouter.use("/expenses", expenseRoutes);
 protectedRouter.use("/inventory-purchases", inventoryPurchaseRoutes);
 protectedRouter.use("/reports", reportRoutes);
 protectedRouter.use("/settings", settingRoutes);
+protectedRouter.use("/printers", printerRoutes);
 protectedRouter.use("/audit-logs", auditLogRoutes);
 protectedRouter.use("/uploads", uploadRoutes);
 
