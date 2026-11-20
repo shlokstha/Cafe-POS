@@ -1,6 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
+import { ArrowRight, LockKeyhole } from "lucide-react";
 import { FormField, applyServerErrors } from "@/components/forms";
 import { Button, Input } from "@/components/ui";
 import { useChangePassword } from "../hooks/use-auth";
@@ -31,11 +32,17 @@ export function ChangePasswordForm({ onSuccess }: { onSuccess?: () => void }) {
   );
 
   return (
-    <form onSubmit={handleChangePasswordSubmit} className="space-y-4" noValidate>
+    <form
+      onSubmit={handleChangePasswordSubmit}
+      className="space-y-5"
+      noValidate
+      aria-label="Change password"
+    >
       <FormField label="Current password" error={errors.currentPassword?.message} required>
         <Input
           type="password"
           autoComplete="current-password"
+          placeholder="Enter your current password"
           {...form.register("currentPassword")}
         />
       </FormField>
@@ -45,13 +52,29 @@ export function ChangePasswordForm({ onSuccess }: { onSuccess?: () => void }) {
         hint="At least 10 characters with letters and numbers"
         required
       >
-        <Input type="password" autoComplete="new-password" {...form.register("newPassword")} />
+        <Input
+          type="password"
+          autoComplete="new-password"
+          placeholder="Create a new password"
+          {...form.register("newPassword")}
+        />
       </FormField>
       <FormField label="Confirm new password" error={errors.confirmPassword?.message} required>
-        <Input type="password" autoComplete="new-password" {...form.register("confirmPassword")} />
+        <Input
+          type="password"
+          autoComplete="new-password"
+          placeholder="Enter your new password again"
+          {...form.register("confirmPassword")}
+        />
       </FormField>
-      <Button type="submit" loading={changePasswordMutation.isPending}>
+      <Button
+        type="submit"
+        className="w-full justify-center"
+        loading={changePasswordMutation.isPending}
+      >
+        <LockKeyhole className="size-4" aria-hidden />
         Update password
+        <ArrowRight className="ml-auto size-4" aria-hidden />
       </Button>
     </form>
   );
