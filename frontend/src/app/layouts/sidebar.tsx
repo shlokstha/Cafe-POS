@@ -13,12 +13,15 @@ export function SidebarNav({
 }) {
   const { can } = useAuth();
   return (
-    <nav aria-label="Main" className="flex flex-col gap-5">
+    <nav aria-label="Main" className="flex flex-col gap-4">
       {navigation.map((section, sectionIndex) => {
         const items = section.items.filter((item) => !item.permission || can(item.permission));
         if (!items.length) return null;
         return (
-          <div key={section.title ?? sectionIndex}>
+          <div
+            key={section.title ?? sectionIndex}
+            className="border-t border-white/10 pt-4 first:border-t-0 first:pt-0"
+          >
             {section.title && !collapsed && (
               <p className="mb-2 px-3 text-[10px] font-semibold tracking-[0.18em] text-white/50 uppercase">
                 {section.title}
