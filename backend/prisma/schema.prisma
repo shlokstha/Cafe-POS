@@ -354,9 +354,10 @@ model Order {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  items         OrderItem[]
-  payments      Payment[]
-  statusHistory OrderStatusHistory[]
+  items          OrderItem[]
+  payments       Payment[]
+  statusHistory  OrderStatusHistory[]
+  kitchenOrders KitchenOrder[]
 
   @@index([status, createdAt])
   @@index([completedAt])
@@ -387,6 +388,7 @@ model OrderItem {
   /// basePrice + addonsPrice.
   unitPrice    Decimal  @db.Decimal(12, 2)
   quantity     Int
+  kitchenQuantity Int     @default(0)
   /// unitPrice × quantity (before order-level discount).
   lineTotal    Decimal  @db.Decimal(12, 2)
   isTaxable    Boolean
@@ -398,6 +400,27 @@ model OrderItem {
 
   @@index([orderId])
   @@index([productId])
+}
+
+enum KitchenOrderStatus {
+  SENDING
+  SENT
+  UNCONFIRMED
+}
+
+/// Immutable rendered preparation snapshot. Only the initial delivery status may settle.
+model KitchenOrder {
+  id            String              @id @default(uuid()) @db.Uuid
+  orderId       String              @db.Uuid
+  order         Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  status        KitchenOrderStatus @default(SENDING)
+  printerId     String              @db.Uuid
+  printerName   String              @db.VarChar(120)
+  itemCount     Int
+  renderedBytes Bytes
+  createdAt     DateTime            @default(now())
+
+  @@index([orderId, createdAt])
 }
 
 model OrderItemAddon {

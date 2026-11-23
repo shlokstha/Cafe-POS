@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import {
   Combine,
@@ -47,7 +47,14 @@ import { TableSeatingPanel } from "../components/pos/table-seating-panel";
 import { ProductGrid } from "../components/pos/product-grid";
 import { TablePickerDialog } from "../components/pos/table-picker-dialog";
 import { ReceiptDialog } from "../components/receipt-dialog";
-import { useCatalog, useCreateOrder, useOrder, useOrderMutation } from "../hooks/use-orders";
+import { canSendKitchenOrder } from "../utils/kitchen-order";
+import {
+  useCatalog,
+  useCreateOrder,
+  useOrder,
+  useOrderMutation,
+  usePrintKitchenOrder,
+} from "../hooks/use-orders";
 import { usePosCart, type EditTarget } from "../hooks/use-pos-cart";
 import { usePosState } from "../hooks/use-pos-state";
 import type { CatalogProduct, DiscountInput, OrderDetail } from "../types/order.types";
@@ -109,6 +116,29 @@ export default function PosPage() {
   );
 
   const createOrderMutation = useCreateOrder();
+  const savingDraft = useRef(false);
+  const sendingKitchen = useRef(false);
+  const kitchenPrintMutation = usePrintKitchenOrder();
+  const sendToKitchen = async (savedOrder: OrderDetail) => {
+    if (sendingKitchen.current || kitchenPrintMutation.isPending || !can("orders:create")) return;
+    sendingKitchen.current = true;
+    try {
+      const result = await kitchenPrintMutation.mutateAsync({ orderId: savedOrder.id });
+      if (result.sent) toast.success("Kitchen order sent. Check the printer for physical output.");
+      else if (result.reason === "UNCONFIRMED")
+        toast.warning(
+          "Kitchen delivery is unconfirmed. Check the printer and kitchen; these quantities will not be sent again automatically.",
+        );
+      else if (result.reason === "NO_NEW_ITEMS") toast.info("No new items to send to the kitchen.");
+    } catch {
+      toast.warning(
+        `Order ${savedOrder.orderNumber} saved. Kitchen delivery is unconfirmed. Check the printer and kitchen before sending again.`,
+      );
+    } finally {
+      sendingKitchen.current = false;
+    }
+  };
+  const isSavingDraft = createOrderMutation.isPending || kitchenPrintMutation.isPending;
   const addItemsMutation = useOrderMutation(
     (mutationInput: { id: string; customization: LineCustomization; productId: string }) =>
       orderApi.addItems(mutationInput.id, [
@@ -246,11 +276,16 @@ export default function PosPage() {
     return true;
   };
 
-  const saveDraft = (mode: "place" | "hold" | "pay") => {
-    if (!validateDraftForSave()) return;
+  const saveDraft = async (mode: "place" | "hold" | "pay") => {
+    if (savingDraft.current || isSavingDraft || !validateDraftForSave()) return;
+    if (!navigator.onLine) {
+      toast.error("You are offline. Reconnect before saving an order.");
+      return;
+    }
+    savingDraft.current = true;
     const draftCustomer = state.customer;
-    createOrderMutation.mutate(
-      {
+    try {
+      const createdOrder = await createOrderMutation.mutateAsync({
         type: state.orderType,
         items: state.lines.map(toItemInput),
         tableId: state.orderType === "DINE_IN" ? state.tableId : null,
@@ -265,21 +300,23 @@ export default function PosPage() {
         notes: state.notes || null,
         discount: state.discount,
         hold: mode === "hold",
-      },
-      {
-        onSuccess: (createdOrder) => {
-          if (mode === "pay") {
-            openOrder(createdOrder.id);
-            setDialog("payment");
-          } else {
-            toast.success(
-              `Order ${createdOrder.orderNumber} ${mode === "hold" ? "held" : "placed"}`,
-            );
-            startNewOrder();
-          }
-        },
-      },
-    );
+      });
+      if (mode === "pay") {
+        openOrder(createdOrder.id);
+        setDialog("payment");
+      } else {
+        toast.success(`Order ${createdOrder.orderNumber} ${mode === "hold" ? "held" : "placed"}`);
+        if (mode === "place") {
+          openOrder(createdOrder.id);
+          setView("menu");
+          await sendToKitchen(createdOrder);
+        } else startNewOrder();
+      }
+    } catch {
+      // Mutation handlers report failures. A print failure never retries order creation.
+    } finally {
+      savingDraft.current = false;
+    }
   };
 
   const startOrderPayment = (orderToPay: OrderDetail) => {
@@ -316,7 +353,7 @@ export default function PosPage() {
             variant="ghost"
             size="sm"
             className="text-stone-500 hover:text-red-700"
-            disabled={!state.lines.length || createOrderMutation.isPending}
+            disabled={!state.lines.length || isSavingDraft}
             onClick={() => setDialog("clear")}
           >
             <Trash2 className="size-4" />
@@ -381,7 +418,15 @@ export default function PosPage() {
       isActive={isActive}
       hasPayments={hasPayments}
       canCancel={can("orders:cancel")}
+      canUseKitchen={can("orders:create")}
+      canSendKitchen={can("orders:create") && canSendKitchenOrder(order)}
+      onKitchen={() => void sendToKitchen(order)}
       busy={
+        orderQuery.isFetching ||
+        isSavingDraft ||
+        Boolean(cart.busyKey) ||
+        addItemsMutation.isPending ||
+        updateOrderMutation.isPending ||
         holdOrderMutation.isPending ||
         resumeOrderMutation.isPending ||
         completeOrderMutation.isPending
@@ -408,7 +453,7 @@ export default function PosPage() {
         variant="outline"
         size="md"
         className="px-2"
-        disabled={!state.lines.length || createOrderMutation.isPending}
+        disabled={!state.lines.length || isSavingDraft}
         onClick={() => saveDraft("hold")}
       >
         <Pause className="size-4" />
@@ -418,18 +463,19 @@ export default function PosPage() {
         variant="outline"
         className="px-2"
         size="md"
-        disabled={!state.lines.length || createOrderMutation.isPending}
+        disabled={!state.lines.length || isSavingDraft}
         onClick={() => saveDraft("place")}
+        title="Save order and send new kitchen items if an active printer is configured"
       >
         <Send className="size-4" />
-        Place
+        Kitchen print
       </Button>
       <Button
         size="lg"
         variant="primary"
         className="shadow-brand-800/15 px-3 shadow-md"
         disabled={!state.lines.length}
-        loading={createOrderMutation.isPending}
+        loading={isSavingDraft}
         onClick={() => saveDraft("pay")}
       >
         <Wallet className="size-4" />
@@ -491,7 +537,7 @@ export default function PosPage() {
             <ProductGrid
               orderType={orderType}
               onPick={pickProduct}
-              disabled={isCartLocked || addItemsMutation.isPending}
+              disabled={isCartLocked || isSavingDraft || addItemsMutation.isPending}
             />
           )}
         </div>
@@ -518,7 +564,7 @@ export default function PosPage() {
               totals={cart.totals}
               totalsLoading={cart.totalsLoading}
               totalsError={cart.totalsError}
-              locked={isCartLocked}
+              locked={isCartLocked || kitchenPrintMutation.isPending}
               busyKey={cart.busyKey}
               taxName={settings?.taxName}
               onIncrement={cart.increment}
@@ -684,7 +730,7 @@ export default function PosPage() {
         confirmLabel="Clear cart"
         onClose={() => setDialog(null)}
         onConfirm={() => {
-          if (state.activeOrderId || createOrderMutation.isPending) return;
+          if (state.activeOrderId || isSavingDraft) return;
           dispatch({ type: "reset", keepType: true });
           setDialog(null);
           toast.success("Cart cleared");
@@ -787,6 +833,9 @@ interface SavedOrderActionsProps {
   isActive: boolean;
   hasPayments: boolean;
   canCancel: boolean;
+  canUseKitchen: boolean;
+  canSendKitchen: boolean;
+  onKitchen: () => void;
   busy: boolean;
   onPay: () => void;
   onHold: () => void;
@@ -803,6 +852,9 @@ function SavedOrderActions({
   isActive,
   hasPayments,
   canCancel,
+  canUseKitchen,
+  canSendKitchen,
+  onKitchen,
   busy,
   onPay,
   onHold,
@@ -817,6 +869,17 @@ function SavedOrderActions({
   if (!isActive) {
     return (
       <div className="grid grid-cols-2 gap-2">
+        {canUseKitchen && order.status === "COMPLETED" && (
+          <Button
+            variant="outline"
+            className="col-span-2"
+            onClick={onKitchen}
+            disabled={busy || !canSendKitchen}
+          >
+            <Send className="size-4" />
+            Kitchen print
+          </Button>
+        )}
         <Button variant="outline" size="lg" onClick={onPrint}>
           <Printer className="size-4" />
           Receipt
@@ -830,6 +893,18 @@ function SavedOrderActions({
   }
   return (
     <div className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-2">
+      {canUseKitchen && (
+        <Button
+          variant="outline"
+          className="col-span-3"
+          onClick={onKitchen}
+          disabled={busy || !canSendKitchen}
+          title={canSendKitchen ? "Send only new items to the kitchen" : "No new items to send"}
+        >
+          <Send className="size-4" />
+          Kitchen print
+        </Button>
+      )}
       {order.status === "HELD" ? (
         <Button variant="outline" size="md" className="px-2.5" onClick={onResume} disabled={busy}>
           <Play className="size-4" />
@@ -849,13 +924,13 @@ function SavedOrderActions({
             label: "Merge another order",
             icon: <Combine className="size-4" />,
             onSelect: onMerge,
-            disabled: hasPayments,
+            disabled: hasPayments || order.items.some((item) => item.kitchenQuantity > 0),
           },
           {
             label: "Move items / split bill",
             icon: <Split className="size-4" />,
             onSelect: onMove,
-            disabled: hasPayments,
+            disabled: hasPayments || order.items.some((item) => item.kitchenQuantity > 0),
           },
           {
             label: "Cancel order",

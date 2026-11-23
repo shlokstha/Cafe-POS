@@ -1,7 +1,7 @@
 import { Router } from "express";
 import * as orders from "../controllers/orders.controller.js";
 import * as payments from "../controllers/payments.controller.js";
-import { printOrderSchema } from "../models/printers.model.js";
+import { printKitchenOrderSchema, printOrderSchema } from "../models/printers.model.js";
 import { authorize } from "../middlewares/auth.js";
 import { validate, validateId } from "../middlewares/validate.js";
 import { uuidParam } from "../lib/validation.js";
@@ -48,6 +48,12 @@ orderRoutes.post(
   orders.printOrderReceipt,
 );
 orderRoutes.post("/:id/receipt-prints", canRead, validateId, orders.recordOrderReceiptPrint);
+orderRoutes.post(
+  "/:id/kitchen-print",
+  canSell,
+  validate({ params: uuidParam, body: printKitchenOrderSchema }),
+  orders.printKitchenOrder,
+);
 
 // Creating and editing
 orderRoutes.post("/quote", canSell, validate({ body: quoteOrderSchema }), orders.quoteOrder);

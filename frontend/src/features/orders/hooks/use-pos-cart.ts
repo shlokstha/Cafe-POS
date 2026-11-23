@@ -25,15 +25,19 @@ export function usePosCart(
   order: OrderDetail | undefined,
 ) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const productById = useMemo(() => new Map((catalog ?? []).map((product) => [product.id, product])), [catalog]);
+  const productById = useMemo(
+    () => new Map((catalog ?? []).map((product) => [product.id, product])),
+    [catalog],
+  );
 
-  const updateItemMutation = useOrderMutation((mutationInput: { id: string; itemId: string; customization: LineCustomization }) =>
-    orderApi.updateItem(mutationInput.id, mutationInput.itemId, {
-      variantId: mutationInput.customization.variantId,
-      quantity: mutationInput.customization.quantity,
-      notes: mutationInput.customization.notes,
-      addons: mutationInput.customization.addons,
-    }),
+  const updateItemMutation = useOrderMutation(
+    (mutationInput: { id: string; itemId: string; customization: LineCustomization }) =>
+      orderApi.updateItem(mutationInput.id, mutationInput.itemId, {
+        variantId: mutationInput.customization.variantId,
+        quantity: mutationInput.customization.quantity,
+        notes: mutationInput.customization.notes,
+        addons: mutationInput.customization.addons,
+      }),
   );
   const removeItemMutation = useOrderMutation((mutationInput: { id: string; itemId: string }) =>
     orderApi.removeItem(mutationInput.id, mutationInput.itemId),
@@ -49,7 +53,9 @@ export function usePosCart(
           ? { deliveryFee: state.deliveryFee }
           : {}),
       };
-  const orderQuoteQuery = useOrderQuote(quotePayload && quotePayload.items.length ? quotePayload : null);
+  const orderQuoteQuery = useOrderQuote(
+    quotePayload && quotePayload.items.length ? quotePayload : null,
+  );
 
   const runCartMutation = async (key: string, mutateCart: () => Promise<unknown>) => {
     setBusyKey(key);
@@ -70,14 +76,23 @@ export function usePosCart(
       addonNames: orderItem.addons.map((addon) => addon.addonName),
       notes: orderItem.notes,
       quantity: orderItem.quantity,
+      kitchenQuantity: orderItem.kitchenQuantity ?? 0,
       lineTotal: orderItem.lineTotal,
     }));
     const totals: CartTotalsView = { ...order };
     const findOrderItem = (key: string) => order.items.find((orderItem) => orderItem.id === key)!;
     const setItemQuantity = (key: string, quantity: number) => {
       const orderItem = findOrderItem(key);
+      if (quantity < (orderItem.kitchenQuantity ?? 0)) {
+        toast.error(
+          "These portions were already submitted to the kitchen. Coordinate changes manually.",
+        );
+        return;
+      }
       if (quantity <= 0)
-        return runCartMutation(key, () => removeItemMutation.mutateAsync({ id: order.id, itemId: key }));
+        return runCartMutation(key, () =>
+          removeItemMutation.mutateAsync({ id: order.id, itemId: key }),
+        );
       return runCartMutation(key, () =>
         updateItemMutation.mutateAsync({
           id: order.id,
@@ -95,9 +110,17 @@ export function usePosCart(
       increment: (key: string) => void setItemQuantity(key, findOrderItem(key).quantity + 1),
       decrement: (key: string) => void setItemQuantity(key, findOrderItem(key).quantity - 1),
       remove: (key: string) =>
-        void runCartMutation(key, () => removeItemMutation.mutateAsync({ id: order.id, itemId: key })),
+        void runCartMutation(key, () =>
+          removeItemMutation.mutateAsync({ id: order.id, itemId: key }),
+        ),
       editTarget: (key: string): EditTarget | null => {
         const orderItem = findOrderItem(key);
+        if (orderItem.kitchenQuantity > 0) {
+          toast.info(
+            "Add a separate item for different options or notes; submitted portions cannot be changed.",
+          );
+          return null;
+        }
         const product = productById.get(orderItem.productId);
         if (!product) {
           toast.error(
@@ -108,12 +131,15 @@ export function usePosCart(
         return { product, initial: itemCustomization(orderItem), key };
       },
       saveEdit: (key: string, customization: LineCustomization) =>
-        runCartMutation(key, () => updateItemMutation.mutateAsync({ id: order.id, itemId: key, customization })),
+        runCartMutation(key, () =>
+          updateItemMutation.mutateAsync({ id: order.id, itemId: key, customization }),
+        ),
     };
   }
 
   const quoteItems = orderQuoteQuery.data?.items;
-  const hasMatchingQuoteItems = quoteItems?.length === state.lines.length && !orderQuoteQuery.isPlaceholderData;
+  const hasMatchingQuoteItems =
+    quoteItems?.length === state.lines.length && !orderQuoteQuery.isPlaceholderData;
   const lines: CartLineView[] = state.lines.map((draftLine, lineIndex) => ({
     key: draftLine.key,
     name: draftLine.productName,
@@ -142,7 +168,12 @@ export function usePosCart(
       if (!product) return null;
       return {
         product,
-        initial: { variantId: draftLine.variantId, quantity: draftLine.quantity, notes: draftLine.notes, addons: draftLine.addons },
+        initial: {
+          variantId: draftLine.variantId,
+          quantity: draftLine.quantity,
+          notes: draftLine.notes,
+          addons: draftLine.addons,
+        },
         key,
       };
     },

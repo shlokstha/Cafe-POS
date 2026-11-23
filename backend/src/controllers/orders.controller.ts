@@ -53,9 +53,10 @@ import {
   type UpdateOrderInput,
 } from "../models/orders.model.js";
 import { getSettings, toSettingsDto } from "../models/settings.model.js";
-import type { PrintOrderInput } from "../models/printers.model.js";
+import type { PrintKitchenOrderInput, PrintOrderInput } from "../models/printers.model.js";
 import { createNetworkPrinter } from "../services/printing/printer.js";
 import { renderOrderReceipt } from "../services/printing/layouts/order-receipt.js";
+import { renderKitchenOrder } from "../services/printing/layouts/kitchen-order.js";
 
 /*
  * Every change to an order runs in one transaction that first locks the order row
@@ -380,6 +381,100 @@ export async function printOrderReceipt(request: Request, response: Response) {
   await recordOrderReceiptPrint(request, response);
 }
 
+/** Reserve additions durably before touching hardware. Uncertain portions are never retried. */
+export async function printKitchenOrder(request: Request, response: Response) {
+  const { id } = validParams<IdParams>(request);
+  const { printerId } = validBody<PrintKitchenOrderInput>(request);
+  const reservation = await prisma.$transaction(async (transaction) => {
+    const lockedOrder = await lockOrder(transaction, id);
+    if (lockedOrder.status === "CANCELLED" || lockedOrder.status === "MERGED")
+      throw ApiError.conflict("Cancelled or merged orders cannot be sent to the kitchen");
+    if (!lockedOrder.items.length)
+      throw ApiError.conflict("Add items before sending an order to the kitchen");
+    const printer = await transaction.printer.findFirst({
+      where: { ...(printerId ? { id: printerId } : {}), isActive: true, archivedAt: null },
+      orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }, { id: "asc" }],
+    });
+    if (!printer) {
+      if (printerId) throw ApiError.badRequest("Select an active saved kitchen printer");
+      return { reason: "NO_PRINTER" as const };
+    }
+    const order = await loadOrderDetail(transaction, id);
+    const additions = order.items
+      .map((item) => ({ ...item, quantity: item.quantity - item.kitchenQuantity }))
+      .filter((item) => item.quantity > 0);
+    if (!additions.length) return { reason: "NO_NEW_ITEMS" as const };
+    const settings = await getSettings(transaction);
+    const thermalPrinter = createNetworkPrinter(printer);
+    renderKitchenOrder(thermalPrinter, {
+      business: { businessName: settings.businessName, timezone: settings.timezone },
+      order: {
+        orderNumber: order.orderNumber,
+        type: order.type,
+        table: order.table,
+        guestCount: order.guestCount,
+        createdBy: order.createdBy,
+        notes: order.notes,
+        items: additions.map((item) => ({
+          quantity: item.quantity,
+          productName: item.productName,
+          variantName: item.variantName,
+          notes: item.notes,
+          addons: item.addons.map(({ groupName, addonName }) => ({ groupName, addonName })),
+        })),
+      },
+    });
+    const kitchenOrder = await transaction.kitchenOrder.create({
+      data: {
+        orderId: id,
+        printerId: printer.id,
+        printerName: printer.name,
+        itemCount: additions.reduce((count, item) => count + item.quantity, 0),
+        renderedBytes: Uint8Array.from(thermalPrinter.getBuffer()),
+      },
+    });
+    for (const item of additions) {
+      await transaction.orderItem.update({
+        where: { id: item.id },
+        data: { kitchenQuantity: { increment: item.quantity } },
+      });
+    }
+    await audit(request, "order.kitchen_order_reserved", "Order", id,
+      { kitchenOrderId: kitchenOrder.id, printerId: printer.id, itemCount: kitchenOrder.itemCount }, transaction);
+    return { kitchenOrder, thermalPrinter };
+  });
+
+  if ("reason" in reservation) {
+    sendSuccessResponse(response,
+      { sent: false, reason: reservation.reason, order: await loadOrderDetail(prisma, id) },
+      reservation.reason === "NO_PRINTER" ? "No kitchen printer configured" : "No new kitchen items");
+    return;
+  }
+  const { kitchenOrder, thermalPrinter } = reservation;
+  let status: "SENT" | "UNCONFIRMED" = "SENT";
+  try {
+    await thermalPrinter.execute();
+  } catch {
+    status = "UNCONFIRMED";
+  }
+  await prisma.$transaction(async (transaction) => {
+    await transaction.kitchenOrder.update({ where: { id: kitchenOrder.id }, data: { status } });
+    await audit(request, status === "SENT" ? "order.kitchen_order_sent" : "order.kitchen_order_unconfirmed",
+      "Order", id, { kitchenOrderId: kitchenOrder.id, printerId: kitchenOrder.printerId, itemCount: kitchenOrder.itemCount }, transaction);
+  });
+  sendSuccessResponse(
+    response,
+    {
+      sent: status === "SENT",
+      ...(status === "UNCONFIRMED" ? { reason: "UNCONFIRMED" as const } : {}),
+      kitchenOrderId: kitchenOrder.id,
+      order: await loadOrderDetail(prisma, id),
+    },
+    status === "SENT" ? "Sent to printer. Check the device for physical output"
+      : "Delivery unconfirmed. Coordinate with the kitchen manually; these quantities will not be sent again",
+  );
+}
+
 /** Records a print; any print after the first is audited as a reprint. */
 export async function recordOrderReceiptPrint(request: Request, response: Response) {
   const { id } = validParams<IdParams>(request);
@@ -510,7 +605,7 @@ export async function addOrderItems(request: Request, response: Response) {
   sendSuccessResponse(response, order, "Items added");
 }
 
-/** Changing quantity or customization re-prices the line at current menu prices. */
+/** Preserve line identity. Reserved portions keep their preparation and price snapshots. */
 export async function updateOrderItem(request: Request, response: Response) {
   const { id, itemId } = validParams<ItemParams>(request);
   const input = validBody<UpdateItemInput>(request);
@@ -519,15 +614,31 @@ export async function updateOrderItem(request: Request, response: Response) {
     assertOrderEditable(lockedOrder);
     const item = lockedOrder.items.find((orderItem) => orderItem.id === itemId);
     if (!item) throw ApiError.notFound("Order item");
-    const [pricedItem] = await priceItems(
-      transaction,
-      [{ ...input, productId: item.productId }],
-      lockedOrder.type,
-    );
-    await transaction.orderItem.delete({ where: { id: itemId } });
-    await transaction.orderItem.create({
-      data: { orderId: id, ...pricedItemCreateData(pricedItem!) },
-    });
+    if (item.kitchenQuantity > 0) {
+      const savedAddons = await transaction.orderItemAddon.findMany({ where: { orderItemId: itemId } });
+      const canonicalAddons = (addons: { addonGroupId: string; addonId: string }[]) =>
+        addons.map((addon) => `${addon.addonGroupId}:${addon.addonId}`).sort().join(",");
+      if (input.quantity < item.kitchenQuantity ||
+          (input.variantId ?? null) !== item.variantId || (input.notes ?? null) !== item.notes ||
+          canonicalAddons(input.addons) !== canonicalAddons(savedAddons)) {
+        throw ApiError.conflict("Kitchen-reserved items cannot be removed, reduced below reserved quantities or customized. Add a separate line and coordinate changes with the kitchen manually");
+      }
+      await transaction.orderItem.update({
+        where: { id: itemId },
+        data: { quantity: input.quantity, lineTotal: money(item.unitPrice).times(input.quantity).toFixed(2) },
+      });
+    } else {
+      const [pricedItem] = await priceItems(
+        transaction,
+        [{ ...input, productId: item.productId }],
+        lockedOrder.type,
+      );
+      await transaction.orderItemAddon.deleteMany({ where: { orderItemId: itemId } });
+      await transaction.orderItem.update({
+        where: { id: itemId },
+        data: pricedItemCreateData(pricedItem!),
+      });
+    }
     await recalculateOrder(transaction, id);
     return loadOrderDetail(transaction, id);
   });
@@ -541,6 +652,8 @@ export async function removeOrderItem(request: Request, response: Response) {
     assertOrderEditable(lockedOrder);
     if (!lockedOrder.items.some((orderItem) => orderItem.id === itemId))
       throw ApiError.notFound("Order item");
+    if (lockedOrder.items.some((orderItem) => orderItem.id === itemId && orderItem.kitchenQuantity > 0))
+      throw ApiError.conflict("Kitchen-reserved items cannot be removed. Coordinate cancellation with the kitchen manually");
     if (lockedOrder.items.length === 1) {
       throw ApiError.conflict("An order needs at least one item. Cancel the order instead.");
     }
@@ -716,6 +829,8 @@ export async function mergeOrders(request: Request, response: Response) {
     );
     assertOrderEditable(targetOrder);
     assertOrderEditable(sourceOrder);
+    if ([targetOrder, sourceOrder].some((order) => order.items.some((item) => item.kitchenQuantity > 0)))
+      throw ApiError.conflict("Orders with kitchen-reserved quantities cannot be merged or split. Coordinate with the kitchen manually");
     await transaction.orderItem.updateMany({
       where: { orderId: sourceOrderId },
       data: { orderId: targetOrderId },
@@ -755,6 +870,8 @@ export async function moveOrderItems(request: Request, response: Response) {
     );
     assertOrderEditable(sourceOrder);
     assertOrderEditable(targetOrder);
+    if ([sourceOrder, targetOrder].some((order) => order.items.some((item) => item.kitchenQuantity > 0)))
+      throw ApiError.conflict("Orders with kitchen-reserved quantities cannot be merged or split. Coordinate with the kitchen manually");
 
     const remainingItemQuantities = new Map(
       sourceOrder.items.map((orderItem) => [orderItem.id, orderItem.quantity]),

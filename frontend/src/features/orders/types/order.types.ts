@@ -196,6 +196,7 @@ export interface OrderItem {
   addonsPrice: Money;
   unitPrice: Money;
   quantity: number;
+  kitchenQuantity: number;
   lineTotal: Money;
   isTaxable: boolean;
   notes: string | null;
@@ -243,6 +244,13 @@ export interface OrderDetail {
   notes: string | null;
   items: OrderItem[];
   subtotal: Money;
+  kitchenOrders: {
+    id: string;
+    status: "SENDING" | "SENT" | "UNCONFIRMED";
+    printerName: string;
+    createdAt: string;
+    itemCount: number;
+  }[];
   discountType: DiscountTypeValue | null;
   discountValue: Money | null;
   discountAmount: Money;
@@ -280,4 +288,11 @@ export interface OrderDetail {
 export interface OrderReceipt {
   order: OrderDetail;
   business: BusinessSettings;
+}
+
+export interface KitchenPrintResult {
+  sent: boolean;
+  reason?: "NO_PRINTER" | "NO_NEW_ITEMS" | "UNCONFIRMED";
+  kitchenOrderId?: string;
+  order: OrderDetail;
 }

@@ -2,7 +2,7 @@
 
 A full-stack point-of-sale system for a small café or restaurant: order taking (dine-in, takeaway, delivery), menu management with variants and reusable add-on groups, tables, billing, split payments, refunds, cashier shifts, customers, inventory purchases, operating expenses, staff, reports and audit logs.
 
-> Inventory is a purchase ledger only. Remaining stock, recipe deductions, stock valuation and kitchen order management (KDS) are out of scope.
+> Inventory is a purchase ledger only. Remaining stock, recipe deductions, stock valuation and kitchen preparation-status management (KDS) are out of scope. Kitchen orders track submitted quantities and print only additions.
 
 | Layer    | Stack |
 | -------- | ----- |
@@ -183,7 +183,7 @@ Covers currency (default NPR / `Rs.`), time zone (default `Asia/Kathmandu`), tax
 
 > **Tax rates are configuration, not law.** The seed fills in 13% VAT and a 10% dine-in service charge as demo values but leaves both switched off; enable them in Settings. Nothing is hard-coded per country. Verify local requirements before going live.
 
-### Network receipt printers
+### Network printers and kitchen orders
 
 An owner can add, edit and delete printers on the dedicated **Administration → Printers** page (`/printers`): enter a friendly name and the printer's private IPv4 address, choose Epson-compatible ESC/POS or Star and 58 mm or 80 mm paper, then optionally make it the default. Deleting a printer archives its configuration and removes it from the list and receipt chooser; deleting the default does not automatically select a replacement. Network printing uses TCP port **9100**. Assign the printer a static address or a DHCP reservation so the saved address stays valid.
 
@@ -202,8 +202,22 @@ Printing code lives in `backend/src/services/printing/`:
 - `printer.ts` — shared network configuration, connection timeout and safe text handling.
 - `layouts/order-receipt.ts` — customer receipt layout, including its date, status labels, items and totals.
 - `layouts/test-receipt.ts` — the small printer-test layout.
+- `layouts/kitchen-order.ts` — new kitchen quantities and their saved preparation details, without prices, customer contact or payment information.
 
-For another receipt type, add one file under `layouts/` with its own input type and render function. The controller loads the required data, creates a printer with `createNetworkPrinter`, calls the chosen render function, then calls `await printer.execute()` once. Layouts only build receipt content; they do not query the database, connect to devices or send data. Reuse `sanitizePrinterText` for dynamic text. Kitchen tickets and other future layouts are not implemented until needed.
+For another receipt type, add one file under `layouts/` with its own input type and render function. The controller loads the required data, creates a printer with `createNetworkPrinter`, calls the chosen render function, then calls `await printer.execute()` once. Layouts only build receipt content; they do not query the database, connect to devices or send data. Reuse `sanitizePrinterText` for dynamic text.
+
+**Kitchen orders:** the draft POS **Kitchen print** button replaces Place. It saves the order and sends its new quantities to the active default printer, or the first active configured printer if there is no default. **The same order stays open.** Add another item (or increase a quantity), then click **Kitchen print** again: only the additions are sent, not the earlier portions. With no active printer, the order stays saved and the quantities remain unsent; no chooser or print attempt occurs. Hold and payment actions do not send kitchen orders.
+
+Example: send two coffees, add one tea, then send again. The second kitchen order contains only one tea. Increasing the coffees from two to three sends only one additional coffee. Reloading or opening the order on another device retains the submitted-quantity tracking.
+
+- `POST /orders/:id/kitchen-print` requires `orders:create`. An empty body uses the default/first active printer; optional `{ "printerId": "…" }` selects an active saved printer. Open, held and completed orders with items are allowed; cancelled, merged and empty orders are rejected. No new quantities means no kitchen order or network send.
+- Under the existing order-row lock, the backend reserves the new quantities and saves an immutable kitchen order snapshot before opening the printer socket. Concurrent clicks cannot reserve the same portions twice. Kitchen orders contain quantities, variants, add-on groups, item/order notes, order type and table/area when present, but never customer contact, prices or payment data.
+- **Submitted is not proof of physical output.** A successful transport is labeled Sent. A failed or interrupted delivery stays Unconfirmed (including a crash-left SENDING record); its reserved portions are not resent automatically. Check the printer and coordinate any missing food/kitchen order manually. Order details → **Kitchen orders** shows pending additions and submission history. There is no automatic retry, offline replay, browser fallback or full-order reprint action.
+- Already-submitted portions cannot be removed, reduced below their submitted quantity or customized. Add a separate item for different notes/options. Unsent portions can still be edited, and submitted lines can increase in quantity. Existing paid-order editing restrictions remain unchanged.
+- Merge/split is blocked once either order has kitchen submissions. Cancellations, table transfers and order-note changes need manual kitchen coordination; no cancellation/correction kitchen order is generated. There is no preparation-status board, station routing or background dispatch.
+- The forward Kitchen Order rename migration preserves saved submissions. Older migration files retain their original names and SQL to preserve migration history.
+- Kitchen sends are audited separately and do not increment customer receipt counts. A printing error never retries order creation or discards the saved order.
+- **Database update required:** apply pending migrations with `npm run db:deploy` in `backend/`, then regenerate Prisma Client with `npm run prisma:generate` before starting the updated API. No existing order/item/payment is deleted. For orders with earlier untracked full-order kitchen audit entries, current quantities are conservatively treated as submitted to avoid duplicate preparation; verify those legacy orders with the kitchen, since unsent historical additions cannot be reconstructed.
 
 The printer feature uses one migration: `20261120120000_network_printers`. It creates the final printer schema directly, without print-job tables or repair migrations. This consolidated history is for fresh/reset databases or installations that have not applied the earlier printer migrations. Databases that already applied the previous three printer migrations need a separate migration-history reconciliation before using this history; do not simply deploy the rewritten migration or reset a database containing needed data.
 

@@ -22,6 +22,7 @@ import type {
   OrderQueryParams,
   OrderQuote,
   OrderReceipt,
+  KitchenPrintResult,
   QuotePayload,
 } from "../types/order.types";
 
@@ -91,6 +92,10 @@ export const orderApi = {
     targetOrderId: string,
     items: { itemId: string; quantity: number }[],
   ) => postData<OrderDetail>(`/orders/${orderId}/move-items`, { targetOrderId, items }),
+  printKitchenOrder: (
+    orderId: string,
+    payload: { printerId?: string } = {},
+  ) => postData<KitchenPrintResult>(`/orders/${orderId}/kitchen-print`, payload),
   receipt: (orderId: string) => getData<OrderReceipt>(`/orders/${orderId}/receipt`),
   recordPrint: (orderId: string) =>
     postData<{ printCount: number }>(`/orders/${orderId}/receipt-prints`),

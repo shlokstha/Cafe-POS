@@ -115,13 +115,16 @@ export type QuoteOrderInput = z.infer<typeof quoteOrderSchema>;
 export const updateOrderSchema = z
   .object(orderHeaderFields)
   .omit({ tableId: true })
-  .refine((orderChanges) => Object.keys(orderChanges).length > 0, "Provide at least one field to update");
+  .refine(
+    (orderChanges) => Object.keys(orderChanges).length > 0,
+    "Provide at least one field to update",
+  );
 export type UpdateOrderInput = z.infer<typeof updateOrderSchema>;
 
 export const addItemsSchema = z.object({ items: z.array(orderItemSchema).min(1).max(100) });
 export type AddItemsInput = z.infer<typeof addItemsSchema>;
 
-/** Updating an item re-prices it, so the full customization is sent again. */
+/** Full customization is required; reserved lines allow quantity-only edits at saved prices. */
 export const updateItemSchema = orderItemSchema.omit({ productId: true });
 export type UpdateItemInput = z.infer<typeof updateItemSchema>;
 
@@ -215,6 +218,10 @@ export function toDiscountOrderDto(order: DiscountOrderRow) {
 // ─── Data access ─────────────────────────────────────────────────────────────
 
 export const orderDetailInclude = {
+  kitchenOrders: {
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { id: true, status: true, printerName: true, createdAt: true, itemCount: true },
+  },
   items: { orderBy: { createdAt: "asc" }, include: { addons: true } },
   table: { select: { id: true, name: true, section: true } },
   customer: { select: { id: true, name: true, phone: true, email: true, address: true } },
@@ -394,6 +401,7 @@ export function toOrderDetailDto(order: OrderDetailRow) {
       addonsPrice: toMoneyString(orderItem.addonsPrice),
       unitPrice: toMoneyString(orderItem.unitPrice),
       quantity: orderItem.quantity,
+      kitchenQuantity: orderItem.kitchenQuantity,
       lineTotal: toMoneyString(orderItem.lineTotal),
       isTaxable: orderItem.isTaxable,
       notes: orderItem.notes,
@@ -452,6 +460,7 @@ export function toOrderDetailDto(order: OrderDetailRow) {
     cancelReason: order.cancelReason,
     mergedIntoId: order.mergedIntoId,
     receiptPrintCount: order.receiptPrintCount,
+    kitchenOrders: order.kitchenOrders,
     heldAt: order.heldAt,
     completedAt: order.completedAt,
     cancelledAt: order.cancelledAt,
