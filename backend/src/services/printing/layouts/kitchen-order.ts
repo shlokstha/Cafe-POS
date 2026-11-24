@@ -28,38 +28,68 @@ export function renderKitchenOrder(
   sentAt = new Date(),
 ): void {
   const line = (value: unknown) => printer.println(sanitizePrinterText(value));
+  printer.setTextNormal();
+  printer.alignLeft();
+  printer.bold(true);
+  line(`Order No: ${order.orderNumber}`);
+  printer.bold(false);
+  printer.drawLine("=");
   printer.alignCenter();
   printer.bold(true);
+  printer.setTextDoubleHeight();
   line("KITCHEN ORDER");
-  line("ADDITIONS / NEW ITEMS ONLY");
+  printer.setTextNormal();
   printer.bold(false);
   line(business.businessName);
+  printer.drawLine("=");
   printer.alignLeft();
+  printer.bold(true);
+  if (order.table) line(`Table: ${order.table.name}`);
+  printer.bold(false);
+  line(`Order type: ${{ DINE_IN: "Dine in", TAKEAWAY: "Takeaway", DELIVERY: "Delivery" }[order.type]}`);
   printer.drawLine();
-  line(`Order: ${order.orderNumber}`);
-  line(`Type: ${{ DINE_IN: "Dine in", TAKEAWAY: "Takeaway", DELIVERY: "Delivery" }[order.type]}`);
-  line(`Sent: ${sentAt.toLocaleString("en-GB", { timeZone: business.timezone, hour12: false })}`);
-  if (order.table) {
-    line(`Table: ${order.table.name}`);
-    if (order.table.section) line(`Area: ${order.table.section}`);
-  }
+  line(
+    `Sent: ${sentAt.toLocaleString("en-GB", {
+      timeZone: business.timezone,
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    })}`,
+  );
+  if (order.table?.section) line(`Area: ${order.table.section}`);
   if (order.guestCount) line(`Guests: ${order.guestCount}`);
   line(`Taken by: ${order.createdBy.name}`);
   printer.drawLine();
+  printer.bold(true);
+  line("QTY x ITEM / PREPARATION");
+  printer.bold(false);
+  printer.drawLine();
   for (const item of order.items) {
     printer.bold(true);
+    printer.setTextDoubleHeight();
     line(`${item.quantity} x ${item.productName}`);
+    printer.setTextNormal();
     printer.bold(false);
     if (item.variantName) line(`  Variant: ${item.variantName}`);
     for (const addon of item.addons) line(`  + ${addon.groupName}: ${addon.addonName}`);
-    if (item.notes) line(`  Note: ${item.notes}`);
+    if (item.notes) {
+      printer.bold(true);
+      line(`  NOTE: ${item.notes}`);
+      printer.bold(false);
+    }
     printer.newLine();
   }
   if (order.notes) {
     printer.drawLine();
-    line(`Order note: ${order.notes}`);
+    printer.bold(true);
+    line("ORDER NOTE");
+    line(order.notes);
+    printer.bold(false);
   }
-  printer.drawLine();
-  line("Prepare only the quantities above.");
+  printer.drawLine("=");
+  printer.newLine();
   printer.cut();
 }
