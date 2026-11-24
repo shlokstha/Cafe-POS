@@ -5,6 +5,17 @@ import { ApiError, currentUser, sendSuccessResponse, validBody } from "../lib/ht
 import { burnPasswordCheck, hashPassword, verifyPassword } from "../lib/password.js";
 import { SESSION_COOKIE, sessionCookieOptions, sessionService } from "../lib/session.js";
 import { toSessionUser, type ChangePasswordInput, type LoginInput } from "../models/auth.model.js";
+import { SETTINGS_ID } from "../models/settings.model.js";
+
+/** Only the display name is public; business settings remain session-protected. */
+export async function getBranding(_request: Request, response: Response) {
+  const settings = await prisma.businessSetting.findUnique({
+    where: { id: SETTINGS_ID },
+    select: { businessName: true },
+  });
+  response.setHeader("Cache-Control", "no-store");
+  sendSuccessResponse(response, { businessName: settings?.businessName ?? "Café POS" }, "Business name retrieved");
+}
 
 export async function login(request: Request, response: Response) {
   const input = validBody<LoginInput>(request);

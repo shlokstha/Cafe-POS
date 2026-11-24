@@ -5,9 +5,11 @@ import type { ChangePasswordRequest, LoginRequest, SessionUser } from "../types/
 export const authKeys = {
   all: ["auth"] as const,
   me: () => [...authKeys.all, "me"] as const,
+  branding: () => [...authKeys.all, "branding"] as const,
 };
 
 export const authApi = {
+  branding: () => getData<{ businessName: string }>("/auth/branding"),
   /** Returns null when not signed in (401) instead of throwing. */
   async me(): Promise<SessionUser | null> {
     try {

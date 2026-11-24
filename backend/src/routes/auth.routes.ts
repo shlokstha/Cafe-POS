@@ -7,6 +7,7 @@ import { changePasswordSchema, loginSchema } from "../models/auth.model.js";
 
 export const authRoutes = Router();
 
+authRoutes.get("/branding", auth.getBranding);
 authRoutes.post("/login", loginLimiter, validate({ body: loginSchema }), auth.login);
 authRoutes.post("/logout", authenticate, auth.logout);
 authRoutes.get("/me", authenticate, auth.getCurrentUser);
