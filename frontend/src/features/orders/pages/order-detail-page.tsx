@@ -17,6 +17,7 @@ import { ORDER_STATUS_LABEL, ORDER_TYPE_LABEL, formatDateTime } from "@/lib/form
 import { orderApi } from "../api/order-api";
 import { CancelOrderDialog } from "../components/pos/cancel-order-dialog";
 import { ReceiptDialog } from "../components/receipt-dialog";
+import { KitchenOrderDialog } from "../components/kitchen-order-dialog";
 import { useOrder, useOrderMutation } from "../hooks/use-orders";
 import type { OrderDetail } from "../types/order.types";
 
@@ -30,6 +31,7 @@ export default function OrderDetailPage() {
     orderApi.cancel(mutationInput.id, mutationInput.reason),
   );
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
+  const [kitchenOrderId, setKitchenOrderId] = useState<string | null>(null);
   const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false);
   const [paymentToRefund, setPaymentToRefund] = useState<RefundablePayment | null>(null);
 
@@ -63,6 +65,12 @@ export default function OrderDetailPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {can("orders:create") && (
+            <Button variant="outline" onClick={() => setKitchenOrderId(order.id)}>
+              <Printer className="size-4" />
+              Kitchen orders
+            </Button>
+          )}
           {isOrderActive && can("orders:create") && (
             <Button onClick={() => navigate(`/pos?order=${order.id}`)}>
               <ShoppingCart className="size-4" />
@@ -100,7 +108,9 @@ export default function OrderDetailPage() {
             money={money}
             timeZone={timeZone}
             canRefund={can("payments:refund")}
-            onRefund={(payment) => setPaymentToRefund({ ...payment, orderNumber: order.orderNumber })}
+            onRefund={(payment) =>
+              setPaymentToRefund({ ...payment, orderNumber: order.orderNumber })
+            }
           />
         </div>
         <div className="space-y-6">
@@ -110,7 +120,11 @@ export default function OrderDetailPage() {
         </div>
       </div>
 
-      <ReceiptDialog orderId={isReceiptOpen ? order.id : null} onClose={() => setIsReceiptOpen(false)} />
+      <ReceiptDialog
+        orderId={isReceiptOpen ? order.id : null}
+        onClose={() => setIsReceiptOpen(false)}
+      />
+      <KitchenOrderDialog orderId={kitchenOrderId} onClose={() => setKitchenOrderId(null)} />
       <RefundDialog payment={paymentToRefund} onClose={() => setPaymentToRefund(null)} />
       <CancelOrderDialog
         open={isCancelDialogOpen}
@@ -174,15 +188,20 @@ function OrderItemsCard({ order, money }: { order: OrderDetail; money: MoneyForm
                 <td className="px-5 py-3">
                   <p className="font-medium">
                     {orderItem.productName}
-                    {orderItem.variantName && <span className="text-stone-500"> · {orderItem.variantName}</span>}
+                    {orderItem.variantName && (
+                      <span className="text-stone-500"> · {orderItem.variantName}</span>
+                    )}
                   </p>
                   {orderItem.addons.map((addon) => (
                     <p key={addon.id} className="text-xs text-stone-500">
-                      + {addon.addonName} <span className="text-stone-400">({addon.groupName})</span>{" "}
+                      + {addon.addonName}{" "}
+                      <span className="text-stone-400">({addon.groupName})</span>{" "}
                       {Number(addon.price) > 0 && money(addon.price)}
                     </p>
                   ))}
-                  {orderItem.notes && <p className="text-xs text-amber-700 italic">“{orderItem.notes}”</p>}
+                  {orderItem.notes && (
+                    <p className="text-xs text-amber-700 italic">“{orderItem.notes}”</p>
+                  )}
                   {!orderItem.isTaxable && <Badge className="mt-1">Tax exempt</Badge>}
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums">{orderItem.quantity}</td>
@@ -305,7 +324,9 @@ function OrderPaymentsCard({
                   <div className="flex items-center gap-2">
                     <PaymentMethodBadge method={payment.method} />
                     <span className="font-medium tabular-nums">{money(payment.amount)}</span>
-                    {payment.reference && <span className="text-stone-500">#{payment.reference}</span>}
+                    {payment.reference && (
+                      <span className="text-stone-500">#{payment.reference}</span>
+                    )}
                   </div>
                   <div className="flex items-center gap-3 text-stone-500">
                     <span>
@@ -326,8 +347,9 @@ function OrderPaymentsCard({
                 )}
                 {payment.refunds.map((refund) => (
                   <p key={refund.id} className="mt-1 text-xs text-red-600">
-                    Refunded {money(refund.amount)} ({refund.method.toLowerCase()}) — {refund.reason} ·{" "}
-                    {refund.issuedBy.name}, {formatDateTime(refund.createdAt, timeZone)}
+                    Refunded {money(refund.amount)} ({refund.method.toLowerCase()}) —{" "}
+                    {refund.reason} · {refund.issuedBy.name},{" "}
+                    {formatDateTime(refund.createdAt, timeZone)}
                   </p>
                 ))}
               </li>

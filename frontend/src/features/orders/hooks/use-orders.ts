@@ -90,7 +90,12 @@ function useOrderCacheSync() {
 export function useCreateOrder() {
   const syncOrderCache = useOrderCacheSync();
   return useMutation({
-    mutationFn: (payload: CreateOrderPayload) => orderApi.create(payload),
+    retry: false,
+    networkMode: "always",
+    mutationFn: (payload: CreateOrderPayload) => {
+      if (!navigator.onLine) throw new Error("You are offline. Reconnect before saving an order.");
+      return orderApi.create(payload);
+    },
     onSuccess: syncOrderCache,
   });
 }
@@ -108,6 +113,28 @@ export function useOrderMutation<TMutationVariables>(
     mutationFn: mutateOrder,
     meta: options.silent ? { skipErrorToast: true } : undefined,
     onSuccess: syncOrderCache,
+  });
+}
+
+/** A fresh explicit click sends only server-owned, unreserved item quantities. */
+export function usePrintKitchenOrder() {
+  const syncOrderCache = useOrderCacheSync();
+  const queryClient = useQueryClient();
+  return useMutation({
+    retry: false,
+    networkMode: "always",
+    meta: { skipErrorToast: true },
+    mutationFn: ({ orderId, printerId }: { orderId: string; printerId?: string }) => {
+      if (!navigator.onLine) throw new Error("You are offline. Reconnect before sending.");
+      return orderApi.printKitchenOrder(orderId, printerId ? { printerId } : {});
+    },
+    onSuccess: async (result) => {
+      await queryClient.cancelQueries({ queryKey: orderKeys.detail(result.order.id) });
+      syncOrderCache(result.order);
+    },
+    // Recovery is GET-only: never replay a POST to discover whether a kitchen order was reserved.
+    onError: (_error, { orderId }) =>
+      queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) }),
   });
 }
 

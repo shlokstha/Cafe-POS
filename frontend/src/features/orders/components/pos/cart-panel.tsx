@@ -11,6 +11,7 @@ export interface CartLineView {
   addonNames: string[];
   notes: string | null;
   quantity: number;
+  kitchenQuantity?: number;
   lineTotal: string | null;
 }
 
@@ -139,7 +140,10 @@ export function CartPanel({
                       <CartItemActionButton
                         label={`Decrease quantity of ${cartLine.name}`}
                         onClick={() => onDecrement(cartLine.key)}
-                        disabled={busyKey === cartLine.key}
+                        disabled={
+                          busyKey === cartLine.key ||
+                          cartLine.quantity <= (cartLine.kitchenQuantity ?? 0)
+                        }
                       >
                         <Minus className="size-4" />
                       </CartItemActionButton>
@@ -158,14 +162,14 @@ export function CartPanel({
                       <CartItemActionButton
                         label={`Edit ${cartLine.name}`}
                         onClick={() => onEdit(cartLine.key)}
-                        disabled={busyKey === cartLine.key}
+                        disabled={busyKey === cartLine.key || (cartLine.kitchenQuantity ?? 0) > 0}
                       >
                         <Pencil className="size-4" />
                       </CartItemActionButton>
                       <CartItemActionButton
                         label={`Remove ${cartLine.name}`}
                         onClick={() => onRemove(cartLine.key)}
-                        disabled={busyKey === cartLine.key}
+                        disabled={busyKey === cartLine.key || (cartLine.kitchenQuantity ?? 0) > 0}
                         danger
                       >
                         <Trash2 className="size-4" />

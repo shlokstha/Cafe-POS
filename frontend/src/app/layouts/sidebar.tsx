@@ -2,6 +2,7 @@ import { NavLink } from "react-router";
 import { Coffee } from "lucide-react";
 import { navigation } from "@/app/config/navigation";
 import { useAuth } from "@/features/auth";
+import { useSettings } from "@/features/settings";
 import { cn } from "@/lib/cn";
 
 export function SidebarNav({
@@ -54,14 +55,19 @@ export function SidebarNav({
 }
 
 export function Brand({ collapsed = false }: { collapsed?: boolean }) {
+  const { data: settings } = useSettings();
+  const businessName = settings?.businessName ?? "Café POS";
+
   return (
     <div className={cn("flex items-center gap-2.5 px-2", collapsed && "justify-center px-0")}>
-      <div className="rounded-xl border border-white/20 bg-white/10 p-2 text-[#e4bd7b]">
+      <div className="shrink-0 rounded-xl border border-white/20 bg-white/10 p-2 text-[#e4bd7b]">
         <Coffee className="size-5" />
       </div>
       {!collapsed && (
-        <div>
-          <span className="cafe-display text-xl text-white">Chaubato</span>
+        <div className="min-w-0">
+          <span className="cafe-display block truncate text-xl text-white" title={businessName}>
+            {businessName}
+          </span>
           <span className="mt-0.5 block text-[9px] tracking-[0.24em] text-white/60 uppercase">
             Café workspace
           </span>

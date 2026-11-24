@@ -53,6 +53,8 @@ export const updatePrinterSchema = fields
   .refine(activeDefault, "Default printer must be active");
 
 export const printOrderSchema = z.object({ printerId: z.uuid().optional() }).strict();
+export const printKitchenOrderSchema = z.object({ printerId: z.uuid().optional() }).strict();
+export type PrintKitchenOrderInput = z.infer<typeof printKitchenOrderSchema>;
 export type CreatePrinterInput = z.infer<typeof createPrinterSchema>;
 export type UpdatePrinterInput = z.infer<typeof updatePrinterSchema>;
 export type PrintOrderInput = z.infer<typeof printOrderSchema>;

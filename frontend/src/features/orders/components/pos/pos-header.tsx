@@ -14,6 +14,7 @@ import {
 import { Button, SegmentedControl } from "@/components/ui";
 import { useAuth, useLogout } from "@/features/auth";
 import { OpenShiftDialog, useCurrentShift } from "@/features/payments";
+import { useSettings } from "@/features/settings";
 import { cn } from "@/lib/cn";
 import type { OrderType } from "@/types/api";
 import { useActiveOrders } from "../../hooks/use-orders";
@@ -34,6 +35,8 @@ export function PosHeader({
   onShowHeld,
 }: PosHeaderProps) {
   const { user, can } = useAuth();
+  const { data: settings } = useSettings();
+  const businessName = settings?.businessName ?? "Café POS";
   const logoutMutation = useLogout();
   const activeOrdersQuery = useActiveOrders();
   const currentShiftQuery = useCurrentShift();
@@ -49,11 +52,13 @@ export function PosHeader({
         className="flex items-center gap-2 rounded-lg pr-2"
         aria-label="Back to admin"
       >
-        <span className="bg-brand-800 rounded-xl p-2 text-[#e4bd7b]">
+        <span className="bg-brand-800 shrink-0 rounded-xl p-2 text-[#e4bd7b]">
           <Coffee className="size-5" />
         </span>
-        <span className="hidden md:block">
-          <span className="cafe-display block text-xl leading-none">Chaubato</span>
+        <span className="hidden min-w-0 md:block">
+          <span className="cafe-display block max-w-48 truncate text-xl leading-none" title={businessName}>
+            {businessName}
+          </span>
           <span className="mt-1 block text-[9px] tracking-[0.18em] text-stone-500 uppercase">
             Point of sale
           </span>

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Coffee, Receipt, ShieldCheck, Zap } from "lucide-react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../hooks/use-auth";
 import { LoginForm } from "../components/login-form";
+import { authApi, authKeys } from "../api/auth-api";
 
 function useNow(intervalMs = 1000) {
   const [now, setNow] = useState(() => new Date());
@@ -47,6 +49,12 @@ function SteamingCup() {
 
 export default function LoginPage() {
   const { user } = useAuth();
+  const { data: branding } = useQuery({
+    queryKey: authKeys.branding(),
+    queryFn: authApi.branding,
+    enabled: !user,
+  });
+  const businessName = branding?.businessName ?? "Café POS";
   const navigate = useNavigate();
   const location = useLocation();
   const redirectPath = (location.state as { from?: string } | null)?.from ?? "/";
@@ -71,8 +79,8 @@ export default function LoginPage() {
 
         <div className="flex items-center justify-center gap-4 lg:justify-start">
           <SteamingCup />
-          <div>
-            <p className="cafe-display text-3xl">Chaubato</p>
+          <div className="min-w-0">
+            <p className="cafe-display text-3xl [overflow-wrap:anywhere]">{businessName}</p>
             <p className="text-xs tracking-[0.2em] text-amber-200/60 uppercase">Point of sale</p>
           </div>
         </div>
